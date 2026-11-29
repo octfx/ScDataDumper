@@ -56,7 +56,7 @@ final class MountingPositionBuilderTest extends ScDataTestCase
         $gunPort = $this->port([$gun], ['stdItem' => ['Type' => $gun, 'Weapon' => ['Damage' => ['DpsTotal' => 683.6, 'Sustained' => 0]]]], null);
         $loaded = $this->port([$missile], ['stdItem' => ['Type' => $missile, 'Missile' => ['Damage' => ['Physical' => 1600]]]], null);
         $unknown = $this->port([$missile], ['stdItem' => ['Type' => $missile]], null);
-        $rackPort = $this->port([$rack], ['stdItem' => ['Type' => $rack, 'Ports' => [$loaded, $unknown, $loaded]]], null);
+        $rackPort = $this->port([$rack], ['stdItem' => ['Type' => $rack, 'Ports' => [$unknown, $loaded, $loaded]]], null);
 
         $sourcePortsById = [$directId => $gunPort, $rackId => $rackPort, $loadedId => $loaded, $unknownId => $unknown, $repeatedId => $loaded];
         [[$gunPosition, $rackPosition]] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, []);

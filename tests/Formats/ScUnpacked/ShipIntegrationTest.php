@@ -150,17 +150,18 @@ final class ShipIntegrationTest extends ScDataTestCase
             if ($hardpoint === 'gun_turret') {
                 $payload['Weapon']['Damage'] = ['DpsTotal' => 100];
             }
+            $installedItem = ['type' => explode('.', $type)[0], 'stdItem' => $payload];
             $payloadPort = [
                 'PortName' => 'payload',
                 'Types' => [$type],
                 'Uneditable' => false,
-                'InstalledItem' => ['type' => explode('.', $type)[0], 'stdItem' => $payload],
+                'InstalledItem' => $installedItem,
             ];
             $ports = [$payloadPort];
             $entries = [[
                 'portName' => 'payload',
                 'className' => $type,
-                'Item' => ['type' => explode('.', $type)[0], 'stdItem' => $payload],
+                'Item' => $installedItem,
                 'entries' => [],
             ]];
             if ($repeatHardpoint && $hardpoint === 'gun_turret') {
@@ -216,12 +217,15 @@ final class ShipIntegrationTest extends ScDataTestCase
             self::assertSame(200.0, $turrets['gun_turret']['DpsTotal']);
             $expectedDps = ['first_gun' => 60.0, 'second_gun' => 40.0];
             foreach ($gunPositions as $position) {
-                $childPorts = array_column($ports[$position['PortId']]['Loadout'], null, 'PortId');
+                $parentPort = $ports[$position['PortId']];
+                self::assertArrayNotHasKey('SourcePort', $parentPort);
+                $childPorts = array_column($parentPort['Loadout'], null, 'PortId');
                 self::assertSame(['payload', 'payload'], array_column($childPorts, 'HardpointName'));
                 self::assertSame(array_keys($expectedDps), array_column($childPorts, 'ClassName'));
                 self::assertSame(array_keys($childPorts), array_column($position['Payload'], 'PortId'));
                 foreach ($position['Payload'] as $payload) {
                     $gun = $childPorts[$payload['PortId']];
+                    self::assertArrayNotHasKey('SourcePort', $gun);
                     self::assertSame($gun['ClassName'], $payload['ClassName']);
                     self::assertSame(['Dps' => $expectedDps[$gun['ClassName']]], $payload['CombatStats']);
                 }
