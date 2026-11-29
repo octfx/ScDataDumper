@@ -186,21 +186,7 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         $stdItem = $item['stdItem'] ?? [];
 
         if ($this->isWeaponType($type)) {
-            $damage = Arr::get($stdItem, 'Weapon.Damage');
-            $metrics = [
-                'Dps' => $damage['DpsTotal'] ?? $damage['Burst'] ?? null,
-                'SustainedDps' => $damage['Sustained'] ?? null,
-                'Alpha' => $damage['AlphaTotal'] ?? null,
-            ];
-            if ($damage === null) {
-                foreach (Arr::get($stdItem, 'Weapon.Modes') ?? [] as $mode) {
-                    foreach (['Dps' => $mode['Dps'] ?? $mode['DamagePerSecond'] ?? null, 'Alpha' => $mode['Alpha'] ?? null] as $key => $value) {
-                        if (is_numeric($value)) {
-                            $metrics[$key] = max($metrics[$key] ?? 0.0, (float) $value);
-                        }
-                    }
-                }
-            }
+            ['metrics' => $metrics] = $this->selectWeaponMetrics($stdItem);
 
             return array_map(static fn ($value): float => round((float) $value, 1), array_filter($metrics, 'is_numeric'));
         }
@@ -264,34 +250,43 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
     }
 
     /**
-     * Extract weapon damage from the aggregate block or alternate fire modes.
-     *
-     * @return array{ClassName: string|null, Dps: float, SustainedDps: float|null, Alpha: float}|null
+     * @return array{metrics: array{Dps: mixed, SustainedDps: mixed, Alpha: mixed}, usesModeFallback: bool}
      */
-    private function extractWeaponData(array $stdItem): ?array
+    private function selectWeaponMetrics(array $stdItem): array
     {
         $damage = Arr::get($stdItem, 'Weapon.Damage');
-        $dps = (float) ($damage['DpsTotal'] ?? $damage['Burst'] ?? 0.0);
-        $alpha = (float) ($damage['AlphaTotal'] ?? 0.0);
-        $sustained = isset($damage['Sustained']) && is_numeric($damage['Sustained'])
-            ? (float) $damage['Sustained']
-            : null;
+        $metrics = [
+            'Dps' => $damage['DpsTotal'] ?? $damage['Burst'] ?? null,
+            'SustainedDps' => $damage['Sustained'] ?? null,
+            'Alpha' => $damage['AlphaTotal'] ?? null,
+        ];
 
         if ($damage === null) {
-            $dps = null;
             foreach (Arr::get($stdItem, 'Weapon.Modes') ?? [] as $mode) {
-                $modeDps = $mode['Dps'] ?? $mode['DamagePerSecond'] ?? null;
-                if (is_numeric($modeDps)) {
-                    $dps = max($dps ?? 0.0, (float) $modeDps);
+                foreach (['Dps' => $mode['Dps'] ?? $mode['DamagePerSecond'] ?? null, 'Alpha' => $mode['Alpha'] ?? null] as $key => $value) {
+                    if (is_numeric($value)) {
+                        $metrics[$key] = max($metrics[$key] ?? 0.0, (float) $value);
+                    }
                 }
-                $alpha = max($alpha, (float) ($mode['Alpha'] ?? 0.0));
-            }
-
-            if ($dps === null) {
-                return null;
             }
         }
 
+        return ['metrics' => $metrics, 'usesModeFallback' => $damage === null];
+    }
+
+    /**
+     * @return array{UUID: ?string, ClassName: ?string, Name: ?string, Dps: float, SustainedDps: ?float, Alpha: float}|null
+     */
+    private function extractWeaponData(array $stdItem): ?array
+    {
+        ['metrics' => $metrics, 'usesModeFallback' => $usesModeFallback] = $this->selectWeaponMetrics($stdItem);
+        // Legacy rows require reported DPS from modes, even when alpha is available.
+        if ($usesModeFallback && $metrics['Dps'] === null) {
+            return null;
+        }
+
+        $dps = (float) ($metrics['Dps'] ?? 0.0);
+        $alpha = (float) ($metrics['Alpha'] ?? 0.0);
         if ($dps <= 0 && $alpha <= 0) {
             return null;
         }
@@ -301,7 +296,7 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
             'ClassName' => Arr::get($stdItem, 'ClassName'),
             'Name' => Arr::get($stdItem, 'Name'),
             'Dps' => round($dps, 1),
-            'SustainedDps' => $sustained !== null ? round($sustained, 1) : null,
+            'SustainedDps' => is_numeric($metrics['SustainedDps']) ? round((float) $metrics['SustainedDps'], 1) : null,
             'Alpha' => round($alpha, 1),
         ];
     }

@@ -6,6 +6,10 @@ namespace Octfx\ScDataDumper\Tests\Formats\ScUnpacked;
 
 use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\Formats\ScUnpacked\Weapon;
+use Octfx\ScDataDumper\Services\Vehicle\MountingPositionBuilder;
+use Octfx\ScDataDumper\Services\Vehicle\StandardisedPartWalker;
+use Octfx\ScDataDumper\Services\Vehicle\VehicleDataContext;
+use Octfx\ScDataDumper\Services\Vehicle\WeaponDpsAggregator;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
 /**
@@ -23,6 +27,51 @@ final class WeaponRegenCapacityTest extends ScDataTestCase
     private const string WEAPON_CLASS = 'TEST_REGEN_WEAPON';
 
     public function test_regen_fed_weapon_capacity_is_used_for_max_damage_per_magazine(): void
+    {
+        $result = $this->formatS9Beam();
+
+        self::assertSame(100, $result['Capacity']);
+        self::assertSame(100.0, $result['Consumption']['RequestedAmmoLoad']);
+        self::assertSame(1.0, $result['Consumption']['CostPerBullet']);
+
+        $mode = $result['Modes'][0];
+        self::assertSame(27500.0, $mode['DamagePerSecond']);
+        self::assertSame(2750000.0, $mode['MaxDamagePerMagazine']);
+    }
+
+    public function test_formatted_s9_beam_reports_damage_in_payload_and_ship_summary(): void
+    {
+        $type = 'WeaponGun.Gun';
+        $port = [
+            'PortName' => 'beam',
+            'Types' => [$type],
+            'InstalledItem' => ['stdItem' => ['Type' => $type, 'Weapon' => $this->formatS9Beam()]],
+        ];
+        $loadout = [['PortId' => 'loadout.0', 'HardpointName' => 'beam', 'Type' => $type, 'MinSize' => 9, 'MaxSize' => 9]];
+        [[$position]] = (new MountingPositionBuilder)->build($loadout, [$port], []);
+
+        self::assertSame(['Dps' => 27500.0, 'Alpha' => 0.0], $position['Payload'][0]['CombatStats']);
+
+        $context = new VehicleDataContext(
+            standardisedParts: [['Name' => 'beam', 'Port' => $port]],
+            portSummary: [],
+            ifcsLoadoutEntry: null,
+            mass: 0.0,
+            loadoutMass: 0.0,
+            isVehicle: false,
+            isGravlev: false,
+            isSpaceship: true,
+        );
+        $weaponry = (new WeaponDpsAggregator(new StandardisedPartWalker))->calculate($context)['Weaponry'];
+        $row = $weaponry['FixedWeapons']['Weapons'][0];
+
+        self::assertSame(27500.0, $row['Dps']);
+        self::assertSame(0.0, $row['Alpha']);
+        self::assertNull($row['SustainedDps']);
+        self::assertSame(27500.0, $weaponry['PilotDps']);
+    }
+
+    private function formatS9Beam(): array
     {
         $class = self::WEAPON_CLASS;
         $uuid = self::WEAPON_UUID;
@@ -63,12 +112,7 @@ final class WeaponRegenCapacityTest extends ScDataTestCase
         $result = (new Weapon($item))->toArray();
 
         self::assertNotNull($result);
-        self::assertSame(100, $result['Capacity']);
-        self::assertSame(100.0, $result['Consumption']['RequestedAmmoLoad']);
-        self::assertSame(1.0, $result['Consumption']['CostPerBullet']);
 
-        $mode = $result['Modes'][0];
-        self::assertSame(27500.0, $mode['DamagePerSecond']);
-        self::assertSame(2750000.0, $mode['MaxDamagePerMagazine']);
+        return $result;
     }
 }
