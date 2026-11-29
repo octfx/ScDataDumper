@@ -500,8 +500,9 @@ final class SocpakMappingGenerator extends BaseService
         ];
 
         foreach ($searchDirs as $dir) {
-            if ($this->reader->fileExistsInDir($filename, $dir)) {
-                return $dir.DIRECTORY_SEPARATOR.$filename;
+            $matchedName = $this->reader->findFileInDir($filename, $dir);
+            if ($matchedName !== null) {
+                return $dir.DIRECTORY_SEPARATOR.$matchedName;
             }
         }
 
@@ -510,9 +511,9 @@ final class SocpakMappingGenerator extends BaseService
             $basePath = dirname($systemDir, 2);
             $fullPath = $basePath.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
             $dir = dirname($fullPath);
-            $base = basename($fullPath);
-            if ($this->reader->fileExistsInDir($base, $dir)) {
-                return $fullPath;
+            $matchedName = $this->reader->findFileInDir(basename($fullPath), $dir);
+            if ($matchedName !== null) {
+                return $dir.DIRECTORY_SEPARATOR.$matchedName;
             }
         }
 
