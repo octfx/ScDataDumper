@@ -23,7 +23,7 @@ abstract class BaseService
 
     protected readonly string $entityMetadataMapPath;
 
-    private static ?string $recordMapsPath = null;
+    private static ?string $recordMapsSourceDir = null;
 
     /**
      * Maps UUID to a file Path
@@ -92,7 +92,8 @@ abstract class BaseService
             }
         }
 
-        if (self::$recordMapsPath !== $this->scDataDir) {
+        $sourceDir = self::resolveRecordMapsSourceDir($this->scDataDir);
+        if (self::$recordMapsSourceDir !== $sourceDir) {
             self::resetSharedState();
         }
 
@@ -129,7 +130,7 @@ abstract class BaseService
         }
 
         $this->validateCachePaths();
-        self::$recordMapsPath = $this->scDataDir;
+        self::$recordMapsSourceDir = $sourceDir;
     }
 
     /**
@@ -263,16 +264,28 @@ abstract class BaseService
         }
     }
 
+    public static function hasSelectedRecordMaps(string $scDataDir): bool
+    {
+        return self::$recordMapsSourceDir === self::resolveRecordMapsSourceDir($scDataDir);
+    }
+
     public static function invalidateRecordMaps(string $scDataDir): void
     {
-        if (self::$recordMapsPath === $scDataDir) {
+        if (self::hasSelectedRecordMaps($scDataDir)) {
             self::resetSharedState();
         }
     }
 
+    private static function resolveRecordMapsSourceDir(string $scDataDir): string
+    {
+        $resolvedDir = realpath($scDataDir);
+
+        return str_replace('\\', '/', $resolvedDir === false ? $scDataDir : $resolvedDir);
+    }
+
     public static function resetSharedState(): void
     {
-        self::$recordMapsPath = null;
+        self::$recordMapsSourceDir = null;
         self::$uuidToPathMap = [];
         self::$uuidToClassMap = [];
         self::$classToUuidMap = [];

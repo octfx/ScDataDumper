@@ -21,24 +21,48 @@ final class GenerateCacheCommandTest extends ScDataTestCase
         $this->writePlanet('build-b', 'PlanetB');
         $this->writeCaveArchive('build-b');
 
-        $this->generateCache('build-a');
-        $this->warmPlanetLookup('build-a');
+        $this->generateCache($this->tempDir.'/build-a');
+        $this->warmPlanetLookup($this->tempDir.'/build-a');
 
-        $this->generateCache('build-b');
+        $this->generateCache($this->tempDir.'/build-b');
 
         $this->assertPlanetMaps('build-b', 'PlanetB');
+    }
+
+    public function test_generate_cache_resolves_relative_inputs_for_cave_mappings(): void
+    {
+        $this->writePlanet('build-a/input', 'PlanetA');
+        $this->writePlanet('build-b/input', 'PlanetB');
+        $this->generateCache($this->tempDir.'/build-a/input');
+        $this->generateCache($this->tempDir.'/build-b/input');
+        $this->writeCaveArchive('build-b/input');
+
+        $originalDir = getcwd();
+        self::assertNotFalse($originalDir);
+
+        try {
+            self::assertTrue(chdir($this->tempDir.'/build-a'));
+            $this->warmPlanetLookup('input');
+
+            self::assertTrue(chdir($this->tempDir.'/build-b'));
+            $this->generateCache('input');
+        } finally {
+            self::assertTrue(chdir($originalDir));
+        }
+
+        $this->assertPlanetMaps('build-b/input', 'PlanetB');
     }
 
     public function test_generate_cache_overwrite_uses_rebuilt_records_for_cave_mappings(): void
     {
         $this->writePlanet('build-a', 'PlanetA');
         $this->writeCaveArchive('build-a');
-        $this->generateCache('build-a');
+        $this->generateCache($this->tempDir.'/build-a');
         $this->assertPlanetMaps('build-a', 'PlanetA');
-        $this->warmPlanetLookup('build-a');
+        $this->warmPlanetLookup($this->tempDir.'/build-a');
 
         $this->writePlanet('build-a', 'PlanetB');
-        $this->generateCache('build-a', overwrite: true);
+        $this->generateCache($this->tempDir.'/build-a/.', overwrite: true);
 
         $this->assertPlanetMaps('build-a', 'PlanetB');
     }
@@ -71,16 +95,16 @@ final class GenerateCacheCommandTest extends ScDataTestCase
         self::assertTrue($archive->close());
     }
 
-    private function generateCache(string $build, bool $overwrite = false): void
+    private function generateCache(string $path, bool $overwrite = false): void
     {
         $tester = new CommandTester(new GenerateCache);
-        $tester->execute(['path' => $this->tempDir.'/'.$build, '--overwrite' => $overwrite]);
+        $tester->execute(['path' => $path, '--overwrite' => $overwrite]);
         self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
     }
 
-    private function warmPlanetLookup(string $build): void
+    private function warmPlanetLookup(string $path): void
     {
-        new ServiceFactory($this->tempDir.'/'.$build)->initialize();
+        new ServiceFactory($path)->initialize();
         self::assertSame('PlanetA', ServiceFactory::getFoundryLookupService()->getStarMapObjectByReference(self::PLANET_UUID)?->getClassName());
     }
 

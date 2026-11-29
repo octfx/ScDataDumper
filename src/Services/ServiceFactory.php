@@ -23,7 +23,7 @@ final class ServiceFactory
     private static ?string $activeJsonOutPath = null;
 
     /**
-     * @var BaseService[]
+     * @var array<string, object>
      */
     private static array $services = [];
 
@@ -206,7 +206,13 @@ final class ServiceFactory
 
     private static function bootService(string $serviceName): void
     {
-        if (isset(self::$services[$serviceName])) {
+        $service = self::$services[$serviceName] ?? null;
+        if (
+            $service !== null
+            && (! $service instanceof BaseService || (
+                self::$activeScDataPath !== null && BaseService::hasSelectedRecordMaps(self::$activeScDataPath)
+            ))
+        ) {
             return;
         }
 
