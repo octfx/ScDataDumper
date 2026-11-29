@@ -193,9 +193,7 @@ final class Contract extends BaseFormat
             }
         }
 
-        $displayTitle = $this->buildDisplayTextFromMissionTokens($title, $missionTokens);
-        $displayDescription = $this->buildDisplayTextFromMissionTokens($description, $missionTokens);
-        $missionTokens = $this->resolveTokenValueReferences($missionTokens ?? []);
+        $missionText = $this->renderMissionTextFields($title, $description, $missionTokens);
 
         return $this->transformArrayKeysToPascalCase($this->removeNullValuesPreservingEmptyArrays([
             'uuid' => $this->entry->getId(),
@@ -205,12 +203,10 @@ final class Contract extends BaseFormat
             'mission_giver' => $missionGiver,
             'title' => $title,
             'title_key' => $titleKey,
-            'display_title' => $displayTitle,
             'description' => $description,
             'description_key' => $descriptionKey,
-            'display_description' => $displayDescription,
+            ...$missionText,
             'location_pools' => $locationPools,
-            'mission_tokens' => $missionTokens,
             ...$mergedRewards,
             'hauling_orders' => $haulingOrders,
             ...$this->buildRequirements(),
@@ -2199,121 +2195,19 @@ final class Contract extends BaseFormat
     }
 
     /**
-     * Resolve StringHash override values for a contract property.
-     *
-     * @return list<string>|null Resolved display strings, or null.
-     */
-    private function resolveContractStringHashValues(MissionPropertyOverride $override): ?array
-    {
-        $value = $override->getValue();
-
-        if (! ($value instanceof StringHashValue)) {
-            return null;
-        }
-
-        $values = [];
-
-        foreach ($value->getOptions() as $option) {
-            $raw = $option['textId'] ?? $option['value'] ?? null;
-
-            if (! is_string($raw) || $raw === '' || $raw === '@LOC_UNINITIALIZED' || $raw === '@LOC_EMPTY') {
-                continue;
-            }
-
-            $translated = str_starts_with($raw, '@')
-                ? ServiceFactory::getLocalizationService()->translateValue($raw, true)
-                : $raw;
-
-            if ($translated !== null && $translated !== '') {
-                $values[] = $translated;
-            }
-        }
-
-        return $values !== [] ? $values : null;
-    }
-
-    /**
-     * @return list<string>|null Resolved org display strings, or null.
-     */
-    private function resolveContractOrgValues(MissionPropertyOverride $override, ?string $variant): ?array
-    {
-        $value = $override->getValue();
-
-        if (! ($value instanceof OrganizationValue)) {
-            return null;
-        }
-
-        $organizationUuids = $value->getOrganizations();
-
-        if ($organizationUuids === []) {
-            return null;
-        }
-
-        $variantTagUuid = $variant !== null ? $this->resolveTagUuidByName($variant) : null;
-
-        if ($variant !== null && $variantTagUuid === null) {
-            return null;
-        }
-
-        $values = [];
-
-        foreach ($organizationUuids as $organizationUuid) {
-            $organization = ServiceFactory::getFoundryLookupService()
-                ->getMissionOrganizationByReference($organizationUuid);
-
-            if ($organization === null) {
-                continue;
-            }
-
-            if ($variantTagUuid !== null) {
-                foreach ($organization->getAll(
-                    sprintf('stringVariants/variants/MissionStringVariant[@tag="%s"]@string', $variantTagUuid),
-                    raw: true,
-                ) as $raw) {
-                    if (! is_string($raw) || $raw === '') {
-                        continue;
-                    }
-
-                    $translated = str_starts_with($raw, '@')
-                        ? ServiceFactory::getLocalizationService()->translateValue($raw, true)
-                        : $raw;
-
-                    if ($translated !== null && $translated !== '') {
-                        $values[] = $translated;
-                    }
-                }
-
-                continue;
-            }
-
-            $raw = $organization->getStringValue('stringVariants/variants/MissionStringVariant@string');
-
-            if ($raw !== null && $raw !== '') {
-                $translated = str_starts_with($raw, '@')
-                    ? ServiceFactory::getLocalizationService()->translateValue($raw, true)
-                    : $raw;
-
-                if ($translated !== null && $translated !== '') {
-                    $values[] = $translated;
-                }
-            }
-        }
-
-        return $values !== [] ? $values : null;
-    }
-
-    /**
-     * Dispatch contract property token resolution by override value type.
-     *
-     * @return list<string>|null Resolved display strings, or null.
+     * @return list<string>|null
      */
     private function resolveContractPropertyTokenValues(MissionPropertyOverride $override, ?string $variant): ?array
     {
-        $typeName = $override->getValueTypeName();
+        if (! in_array($override->getValueTypeName(), ['MissionPropertyValue_Organization', 'MissionPropertyValue_StringHash'], true)) {
+            return null;
+        }
 
-        return match ($typeName) {
-            'MissionPropertyValue_Organization' => $this->resolveContractOrgValues($override, $variant),
-            'MissionPropertyValue_StringHash' => $this->resolveContractStringHashValues($override),
+        $value = $override->getValue();
+
+        return match (true) {
+            $value instanceof OrganizationValue => $this->resolveOrganizationTokenValues($value->getOrganizations(), $variant),
+            $value instanceof StringHashValue => $this->resolveTokenOptionValues($value->getOptions()),
             default => null,
         };
     }

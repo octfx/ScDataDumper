@@ -341,6 +341,23 @@ trait FormatsMissionBrokerEntries
     }
 
     /**
+     * @param  array<string, list<string>>|null  $missionTokens
+     * @return array{display_title: ?string, display_description: ?string, mission_tokens: array<string, list<string>>}
+     */
+    private function renderMissionTextFields(string $title, string $description, ?array $missionTokens): array
+    {
+        // Resolve token values last so distinct options that render alike stay ambiguous.
+        $displayTitle = $this->buildDisplayTextFromMissionTokens($title, $missionTokens);
+        $displayDescription = $this->buildDisplayTextFromMissionTokens($description, $missionTokens);
+
+        return [
+            'display_title' => $displayTitle,
+            'display_description' => $displayDescription,
+            'mission_tokens' => $this->resolveTokenValueReferences($missionTokens ?? []),
+        ];
+    }
+
+    /**
      * Resolve ~mission() references inside token values.
      *
      * @param  array<string, list<string>>  $tokenMap
@@ -365,17 +382,16 @@ trait FormatsMissionBrokerEntries
 
         return array_map(function ($values) use ($tokenMap) {
             return array_map(
-                fn ($v) => is_string($v) ? $this->resolveTokenValue($v, $tokenMap) : $v,
+                fn ($v) => is_string($v) ? $this->renderMissionTokenReferences($v, $tokenMap) : $v,
                 $values,
             );
         }, $tokenMap);
     }
 
     /**
-     * Resolve ~mission() references in a single token value string.
-     * <EM4> tags are preserved for the API to style.
+     * Render ~mission() references in text. Preserve <EM4> tags for the API.
      */
-    private function resolveTokenValue(string $value, array $tokenMap): string
+    private function renderMissionTokenReferences(string $value, array $tokenMap): string
     {
         for ($i = 0; $i < 5 && str_contains($value, '~mission('); $i++) {
             $next = preg_replace_callback(
@@ -394,39 +410,17 @@ trait FormatsMissionBrokerEntries
         return $value;
     }
 
-    protected function buildDisplayTextFromMissionTokens(string $text, ?array $missionTokens): ?string
+    private function buildDisplayTextFromMissionTokens(string $text, ?array $missionTokens): ?string
     {
-        if (! str_contains($text, '~mission(')) {
-            return null;
-        }
+        $displayText = $this->renderMissionTokenReferences($text, $missionTokens ?? []);
 
-        $displayText = $text;
-        $replaced = false;
-
-        for ($i = 0; $i < 5 && str_contains($displayText, '~mission('); $i++) {
-            $next = preg_replace_callback(
-                '/~mission\(([^)]+)\)/',
-                fn (array $matches): string => $this->renderMissionTokenReference($matches[1], $missionTokens),
-                $displayText,
-            );
-
-            if ($next === null || $next === $displayText) {
-                break;
-            }
-
-            $displayText = $next;
-            $replaced = true;
-        }
-
-        return $replaced && $displayText !== $text ? $displayText : null;
+        return $displayText !== $text ? $displayText : null;
     }
 
-    private function renderMissionTokenReference(string $tokenContent, ?array $missionTokens): string
+    private function renderMissionTokenReference(string $tokenContent, array $missionTokens): string
     {
-        $lookupKey = $this->missionTokenLookupKey($tokenContent, $missionTokens ?? []);
-        $values = $missionTokens !== null
-            ? $this->missionTokenValues($missionTokens[$lookupKey] ?? null)
-            : [];
+        $lookupKey = $this->missionTokenLookupKey($tokenContent, $missionTokens);
+        $values = $this->missionTokenValues($missionTokens[$lookupKey] ?? null);
 
         return count($values) === 1 ? $values[0] : $this->tokenBracket($lookupKey);
     }
@@ -651,23 +645,36 @@ trait FormatsMissionBrokerEntries
         }
 
         if (($property['valueTypeName'] ?? null) === 'MissionPropertyValue_Organization') {
-            return $this->resolveMbeOrganizationTokenValues($property, $this->missionTokenVariant($tokenContent));
+            $organizationUuids = $property['organizations'];
+
+            if ($organizationUuids === [] && is_string($property['value'])) {
+                $organizationUuids = [$property['value']];
+            }
+
+            return $this->resolveOrganizationTokenValues($organizationUuids, $this->missionTokenVariant($tokenContent));
         }
 
+        return $this->resolveTokenOptionValues($property['options']);
+    }
+
+    /**
+     * @param  list<array{textId: ?string, value: mixed}>  $options
+     * @return list<string>|null
+     */
+    private function resolveTokenOptionValues(array $options): ?array
+    {
         $values = [];
 
-        foreach ($property['options'] as $option) {
+        foreach ($options as $option) {
             $raw = $option['textId'] ?? $option['value'] ?? null;
 
             if (! is_string($raw) || $raw === '' || $raw === '@LOC_UNINITIALIZED' || $raw === '@LOC_EMPTY') {
                 continue;
             }
 
-            $translated = str_starts_with($raw, '@')
-                ? ServiceFactory::getLocalizationService()->translateValue($raw, true)
-                : $raw;
+            $translated = $this->translateMissionTokenValue($raw);
 
-            if ($translated !== null && $translated !== '') {
+            if ($translated !== '') {
                 $values[] = $translated;
             }
         }
@@ -675,19 +682,22 @@ trait FormatsMissionBrokerEntries
         return $values !== [] ? $values : null;
     }
 
-    protected function resolveMbeOrganizationTokenValues(array $property, ?string $variant): ?array
+    private function translateMissionTokenValue(string $raw): string
     {
-        $organizationUuids = $property['organizations'];
+        return str_starts_with($raw, '@') ? $this->translateLocalizationValue($raw, excludePlaceholder: true) : $raw;
+    }
 
-        if ($organizationUuids === [] && is_string($property['value'])) {
-            $organizationUuids = [$property['value']];
-        }
-
+    /**
+     * @param  list<string>  $organizationUuids
+     * @return list<string>|null
+     */
+    private function resolveOrganizationTokenValues(array $organizationUuids, ?string $variant): ?array
+    {
         if ($organizationUuids === []) {
             return null;
         }
 
-        $variantTagUuid = $variant !== null ? $this->resolveTagUuidByName($variant) : null;
+        $variantTagUuid = $variant !== null ? ServiceFactory::getTagDatabaseService()->getTagUuidByName($variant) : null;
         if ($variant !== null && $variantTagUuid === null) {
             return null;
         }
@@ -701,43 +711,16 @@ trait FormatsMissionBrokerEntries
                 continue;
             }
 
-            if ($variantTagUuid !== null) {
-                foreach ($organization->getAll(sprintf('stringVariants/variants/MissionStringVariant[@tag="%s"]@string', $variantTagUuid), raw: true) as $raw) {
-                    if (! is_string($raw) || $raw === '') {
-                        continue;
-                    }
+            foreach ($organization->getMissionOrganizationStrings($variantTagUuid) as $raw) {
+                $translated = $this->translateMissionTokenValue($raw);
 
-                    $translated = str_starts_with($raw, '@')
-                        ? ServiceFactory::getLocalizationService()->translateValue($raw, true)
-                        : $raw;
-
-                    if ($translated !== null && $translated !== '') {
-                        $values[] = $translated;
-                    }
-                }
-
-                continue;
-            }
-
-            $raw = $organization->getStringValue('stringVariants/variants/MissionStringVariant@string');
-
-            if ($raw !== null && $raw !== '') {
-                $translated = str_starts_with($raw, '@')
-                    ? ServiceFactory::getLocalizationService()->translateValue($raw, true)
-                    : $raw;
-
-                if ($translated !== null && $translated !== '') {
+                if ($translated !== '') {
                     $values[] = $translated;
                 }
             }
         }
 
         return $values !== [] ? $values : null;
-    }
-
-    protected function resolveTagUuidByName(string $name): ?string
-    {
-        return ServiceFactory::getTagDatabaseService()->getTagUuidByName($name);
     }
 
     /**
