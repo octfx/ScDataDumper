@@ -127,6 +127,8 @@ final readonly class CacheService
             fwrite($ref, json_encode($array, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
             fclose($ref);
         }
+
+        BaseService::invalidateRecordMaps($this->scDataDir);
     }
 
     /**

@@ -23,6 +23,8 @@ abstract class BaseService
 
     protected readonly string $entityMetadataMapPath;
 
+    private static ?string $recordMapsPath = null;
+
     /**
      * Maps UUID to a file Path
      *
@@ -90,6 +92,10 @@ abstract class BaseService
             }
         }
 
+        if (self::$recordMapsPath !== $this->scDataDir) {
+            self::resetSharedState();
+        }
+
         if (empty(self::$uuidToPathMap)) {
             self::$uuidToPathMap = json_decode(file_get_contents($this->uuidToPathMapPath), true, 512, JSON_THROW_ON_ERROR);
         }
@@ -123,6 +129,7 @@ abstract class BaseService
         }
 
         $this->validateCachePaths();
+        self::$recordMapsPath = $this->scDataDir;
     }
 
     /**
@@ -256,8 +263,16 @@ abstract class BaseService
         }
     }
 
+    public static function invalidateRecordMaps(string $scDataDir): void
+    {
+        if (self::$recordMapsPath === $scDataDir) {
+            self::resetSharedState();
+        }
+    }
+
     public static function resetSharedState(): void
     {
+        self::$recordMapsPath = null;
         self::$uuidToPathMap = [];
         self::$uuidToClassMap = [];
         self::$classToUuidMap = [];
