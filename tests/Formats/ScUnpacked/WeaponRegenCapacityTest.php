@@ -48,7 +48,7 @@ final class WeaponRegenCapacityTest extends ScDataTestCase
             'InstalledItem' => ['stdItem' => ['Type' => $type, 'Weapon' => $this->formatS9Beam()]],
         ];
         $loadout = [['PortId' => 'loadout.0', 'HardpointName' => 'beam', 'Type' => $type, 'MinSize' => 9, 'MaxSize' => 9]];
-        [[$position]] = (new MountingPositionBuilder)->build($loadout, [$port], []);
+        [[$position]] = (new MountingPositionBuilder)->build($loadout, ['loadout.0' => $port], []);
 
         self::assertSame(['Dps' => 27500.0, 'Alpha' => 0.0], $position['Payload'][0]['CombatStats']);
 
