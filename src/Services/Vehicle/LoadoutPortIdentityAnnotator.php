@@ -14,14 +14,24 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
  */
 final class LoadoutPortIdentityAnnotator
 {
-    /** @return list<array<string, mixed>> */
-    public function annotate(array $loadout): array
+    /** @internal Projection field removed when assigning PortId. */
+    public const string SOURCE_PORT = '_sourcePort';
+
+    /**
+     * @param-out array<string, array<string, mixed>> $sourcePortsById
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function annotate(array $loadout, ?array &$sourcePortsById = null): array
     {
-        return $this->annotatePorts($loadout);
+        $sourcePortsById = [];
+
+        return $this->annotatePorts($loadout, $sourcePortsById);
     }
 
     /**
      * @param  list<array<string, mixed>>  $ports
+     * @param  array<string, array<string, mixed>>  $sourcePortsById
      * @param  string  $base  Current PortId prefix (e.g. "loadout" or "loadout.0")
      * @param  string|null  $parentId  Parent's PortId, or null for top-level
      * @param  string|null  $rootId  Root ancestor's PortId, or null for top-level
@@ -30,6 +40,7 @@ final class LoadoutPortIdentityAnnotator
      */
     private function annotatePorts(
         array $ports,
+        array &$sourcePortsById,
         string $base = 'loadout',
         ?string $parentId = null,
         ?string $rootId = null,
@@ -46,14 +57,21 @@ final class LoadoutPortIdentityAnnotator
             $currentPath = array_merge($path, [$port['HardpointName'] ?? null]);
 
             $annotated = $port;
+
+            if (isset($annotated[self::SOURCE_PORT])) {
+                $sourcePortsById[$portId] = $annotated[self::SOURCE_PORT];
+                unset($annotated[self::SOURCE_PORT]);
+            }
+
             $annotated['PortId'] = $portId;
             $annotated['ParentPortId'] = $parentId;
             $annotated['RootPortId'] = $currentRootId;
             $annotated['Path'] = $currentPath;
 
-            if (isset($annotated['Loadout']) && is_array($annotated['Loadout']) && ! empty($annotated['Loadout'])) {
+            if (isset($annotated['Loadout']) && is_array($annotated['Loadout']) && $annotated['Loadout'] !== []) {
                 $annotated['Loadout'] = $this->annotatePorts(
                     $annotated['Loadout'],
+                    $sourcePortsById,
                     $portId,
                     $portId,
                     $currentRootId,

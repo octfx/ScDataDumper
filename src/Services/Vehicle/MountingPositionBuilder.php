@@ -24,12 +24,13 @@ final class MountingPositionBuilder
     ) {}
 
     /**
+     * @param  array<string, array<string, mixed>>  $sourcePortsById  Source port for every loadout PortId
      * @param  array  $operatingStations  Verified stations by snapshot port ID
      * @param  array<string, list<array<string, mixed>>>  $legacyBuckets  Exported legacy turret
      *                                                                    summaries (MannedTurrets, RemoteTurrets,
      *                                                                    PdcTurrets) in export order
      */
-    public function build(array &$loadout, array $sourcePorts, array $operatingStations, array $legacyBuckets = []): array
+    public function build(array &$loadout, array $sourcePortsById, array $operatingStations, array $legacyBuckets = []): array
     {
         $positions = [];
         $issues = [];
@@ -42,10 +43,9 @@ final class MountingPositionBuilder
             }
         }
 
-        foreach ($loadout as $i => $entry) {
-            $port = $sourcePorts[$i];
-            $this->indexStatSources($entry, $port, $statSources, true);
-            $this->collect($entry, $port, $positions, $legacyIdentities);
+        foreach ($loadout as $entry) {
+            $this->indexStatSources($entry, $sourcePortsById, $statSources, true);
+            $this->collect($entry, $sourcePortsById, $positions, $legacyIdentities);
         }
 
         $byName = [];
@@ -79,8 +79,9 @@ final class MountingPositionBuilder
         return [array_values($positions), array_values($issues)];
     }
 
-    private function collect(array $entry, array $port, array &$positions, array $legacyIdentities): void
+    private function collect(array $entry, array $sourcePortsById, array &$positions, array $legacyIdentities): void
     {
+        $port = $sourcePortsById[$entry['PortId']];
         $item = $port['InstalledItem']['stdItem'] ?? [];
         $name = $entry['HardpointName'] ?? null;
         $type = strtolower($entry['Type'] ?? '');
@@ -94,10 +95,8 @@ final class MountingPositionBuilder
         $extendsHull = in_array($type, ['attachedpart.undefined', 'container.cargo', 'module.undefined'], true);
 
         if ($extendsHull) {
-            $children = array_values($item['Ports'] ?? []);
-
-            foreach ($entry['Loadout'] ?? [] as $i => $child) {
-                $this->collect($child, $children[$i], $positions, $legacyIdentities);
+            foreach ($entry['Loadout'] ?? [] as $child) {
+                $this->collect($child, $sourcePortsById, $positions, $legacyIdentities);
             }
         }
 
@@ -111,7 +110,7 @@ final class MountingPositionBuilder
             return;
         }
 
-        $payload = $extendsHull ? [] : $this->payload($entry, $port);
+        $payload = $extendsHull ? [] : $this->payload($entry, $sourcePortsById);
         $role = match ($port['Category'] ?? null) {
             'Manned turrets', 'Mining turrets' => 'Manned',
             'Remote turrets' => 'Remote',
@@ -189,8 +188,9 @@ final class MountingPositionBuilder
         }
     }
 
-    private function indexStatSources(array $entry, array $port, array &$ids, bool $isHullPort): void
+    private function indexStatSources(array $entry, array $sourcePortsById, array &$ids, bool $isHullPort): void
     {
+        $port = $sourcePortsById[$entry['PortId']];
         $installed = $port['InstalledItem'] ?? null;
         $type = (new ItemTypeResolver)->resolveSemanticType($installed);
         // Match the aggregator's hull-port context; nested items do not get their parent's category.
@@ -198,10 +198,8 @@ final class MountingPositionBuilder
             $ids[$entry['HardpointName'] ?? null][] = $entry['PortId'];
         }
 
-        $children = array_values($installed['stdItem']['Ports'] ?? []);
-
-        foreach ($entry['Loadout'] ?? [] as $i => $child) {
-            $this->indexStatSources($child, $children[$i], $ids, false);
+        foreach ($entry['Loadout'] ?? [] as $child) {
+            $this->indexStatSources($child, $sourcePortsById, $ids, false);
         }
     }
 
@@ -326,29 +324,26 @@ final class MountingPositionBuilder
         return self::TYPES[strtolower(explode('.', $type ?? '', 2)[0])] ?? null;
     }
 
-    private function payload(array $entry, array $port): array
+    private function payload(array $entry, array $sourcePortsById): array
     {
         $payload = [];
-        $item = $port['InstalledItem']['stdItem'] ?? [];
         $type = $entry['Type'] ?? '';
 
         if (strtolower($type) === 'bomb.utility' || in_array($this->mountType($type), ['Fixed', 'Missile', 'Tool', 'Device'], true)) {
+            $installed = $sourcePortsById[$entry['PortId']]['InstalledItem'] ?? [];
             $payload[] = [
                 ...array_intersect_key($entry, array_flip(['PortId', 'HardpointName', 'UUID', 'ClassName', 'Name', 'Type'])),
-                'Size' => $item['Size'] ?? null,
+                'Size' => $installed['stdItem']['Size'] ?? null,
             ];
-            // The paired source port carries the same installation as this exported PortId, independent of the stat walk's path.
-            $stats = $this->weaponStats->installedCombatStats($port['InstalledItem'] ?? []);
+            $stats = $this->weaponStats->installedCombatStats($installed);
 
             if ($stats !== []) {
                 $payload[0]['CombatStats'] = $stats;
             }
         }
 
-        $children = array_values($item['Ports'] ?? []);
-
-        foreach ($entry['Loadout'] ?? [] as $i => $child) {
-            $payload = [...$payload, ...$this->payload($child, $children[$i])];
+        foreach ($entry['Loadout'] ?? [] as $child) {
+            $payload = [...$payload, ...$this->payload($child, $sourcePortsById)];
         }
 
         return $payload;
