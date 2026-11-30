@@ -613,7 +613,7 @@ final class Ship extends BaseFormat
             return $parentEditable;
         }
 
-        return array_any($nestedLoadout, fn ($childEntry) => ($childEntry['editable'] ?? false) === true);
+        return array_any($nestedLoadout, fn ($childEntry) => ($childEntry['Editable'] ?? false) === true);
     }
 
     /**
