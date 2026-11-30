@@ -47,6 +47,91 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame(['8'], $contract['MissionTokens']['KillCount']);
     }
 
+    #[TestWith(['hasPersonalCooldown="1" instanceHasLifeTime="0"', ['HasPersonalCooldown' => true], ['InstanceHasLifeTime' => false]], 'enabled cooldown and disabled lifetime')]
+    #[TestWith(['hasPersonalCooldown="0" instanceHasLifeTime="1"', ['HasPersonalCooldown' => false], ['InstanceHasLifeTime' => true]], 'disabled cooldown and enabled lifetime')]
+    #[TestWith(['', [], []], 'no authored timer flags')]
+    public function test_broker_exports_authored_timer_flags_without_changing_durations(
+        string $timerFlags,
+        array $expectedCooldownFlag,
+        array $expectedLifetimeFlag,
+    ): void {
+        $uuid = 'ee000000-0000-0000-0000-000000000075';
+        $broker = $this->writeFile('Game2/libs/foundry/records/missionbroker/test_timers.xml', <<<XML
+        <MissionBrokerEntry.TestTimers __type="MissionBrokerEntry" __ref="{$uuid}" {$timerFlags}
+            personalCooldownTime="60" personalCooldownTimeVariation="0"
+            abandonedCooldownTime="60" abandonedCooldownTimeVariation="0"
+            instanceLifeTime="45" instanceLifeTimeVariation="15" />
+        XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['MissionBrokerEntry' => ['TestTimers' => $broker]],
+            uuidToPathMap: [$uuid => $broker],
+        );
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$uuid.'.json');
+
+        self::assertSame([
+            'AbandonedSeconds' => 60,
+            'AbandonedVariationSeconds' => 0,
+            'PersonalSeconds' => 60,
+            'PersonalVariationSeconds' => 0,
+            ...$expectedCooldownFlag,
+        ], $contract['Cooldown']);
+
+        self::assertSame([
+            'InstanceLifeTime' => 45,
+            'InstanceLifeTimeVariation' => 15,
+            ...$expectedLifetimeFlag,
+        ], $contract['Lifetime']);
+    }
+
+    #[TestWith(['hasPersonalCooldown="0"', ['HasPersonalCooldown' => false]], 'Rayari disabled cooldown')]
+    #[TestWith(['hasPersonalCooldown="1"', ['HasPersonalCooldown' => true]], 'enabled handler cooldown')]
+    #[TestWith(['', []], 'no authored handler flag')]
+    public function test_generated_contract_exports_handler_cooldown_flag_without_changing_timing(
+        string $cooldownFlag,
+        array $expectedFlag,
+    ): void {
+        $entryUuid = '1035d0f0-82e7-4cee-8d10-789925b3d138';
+        $generatorUuid = '23257f42-2028-46e0-8a5e-9cc5abbbdb49';
+        $generator = $this->writeFile('Game2/libs/foundry/records/contracts/contractgenerator/test_rayari_timers.xml', <<<XML
+        <ContractGenerator.Rayari_RecoverItem __type="ContractGenerator" __ref="{$generatorUuid}">
+            <generators><ContractGeneratorHandler_Career debugName="Rayari_ResourceGathering">
+                <defaultAvailability {$cooldownFlag} personalCooldownTime="60" personalCooldownTimeVariation="0"
+                    abandonedCooldownTime="1" abandonedCooldownTimeVariation="1" />
+                <contracts><CareerContract id="{$entryUuid}" debugName="Rayari_Intro">
+                    <contractLifeTime><ContractLifeTime instanceLifeTime="15" instanceLifeTimeVariation="5" /></contractLifeTime>
+                </CareerContract></contracts>
+            </ContractGeneratorHandler_Career></generators>
+        </ContractGenerator.Rayari_RecoverItem>
+        XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['ContractGenerator' => ['Rayari_RecoverItem' => $generator]],
+            uuidToPathMap: [$generatorUuid => $generator],
+        );
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$entryUuid.'.json');
+
+        self::assertSame([
+            'AbandonedSeconds' => 1,
+            'AbandonedVariationSeconds' => 1,
+            'PersonalSeconds' => 60,
+            'PersonalVariationSeconds' => 0,
+            ...$expectedFlag,
+        ], $contract['Cooldown']);
+
+        self::assertSame(['InstanceLifeTime' => 15, 'InstanceLifeTimeVariation' => 5], $contract['Lifetime']);
+    }
+
     public function test_broker_availability_exports_the_direct_location_and_locality_separately(): void
     {
         $pyro = 'a14bec87-5801-4440-8ca8-35597487ac9a';

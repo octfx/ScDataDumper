@@ -110,6 +110,7 @@ final class MissionBroker extends BaseFormat
                 'abandoned_variation_seconds' => $this->entry->getAbandonedCooldownTimeVariation(),
                 'personal_seconds' => $this->entry->getPersonalCooldownTime(),
                 'personal_variation_seconds' => $this->entry->getPersonalCooldownTimeVariation(),
+                'has_personal_cooldown' => $this->entry->hasPersonalCooldown(),
             ],
             'available_in_prison' => $this->entry->isAvailableInPrison(),
             'fail_if_became_criminal' => $this->entry->failIfBecameCriminal(),
@@ -125,6 +126,7 @@ final class MissionBroker extends BaseFormat
             'respawn_time_variation' => $this->entry->getRespawnTimeVariation(),
             'max_instances' => $this->entry->getMaxInstances(),
             'max_instances_per_player' => $this->entry->getMaxInstancesPerPlayer(),
+            'instance_has_life_time' => $this->entry->hasInstanceLifeTime(),
         ]);
     }
 

@@ -335,6 +335,11 @@ final class MissionBrokerEntry extends RootDocument
         return $this->getBool('@workInProgress');
     }
 
+    public function hasInstanceLifeTime(): ?bool
+    {
+        return $this->getNullableBool('@instanceHasLifeTime');
+    }
+
     public function getInstanceLifeTime(): ?float
     {
         return $this->getFloat('@instanceLifeTime');
@@ -363,6 +368,11 @@ final class MissionBrokerEntry extends RootDocument
     public function getMaxInstancesPerPlayer(): ?int
     {
         return $this->getInt('@maxInstancesPerPlayer');
+    }
+
+    public function hasPersonalCooldown(): ?bool
+    {
+        return $this->getNullableBool('@hasPersonalCooldown');
     }
 
     public function getPersonalCooldownTime(): ?float

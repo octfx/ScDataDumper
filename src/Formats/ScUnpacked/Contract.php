@@ -641,6 +641,7 @@ final class Contract extends BaseFormat
                 'abandoned_variation_seconds' => $this->entry->getAbandonedCooldownTimeVariation() ?? $this->handler->getAbandonedCooldownTimeVariation(),
                 'personal_seconds' => $this->entry->getPersonalCooldownTime() ?? $this->handler->getPersonalCooldownTime(),
                 'personal_variation_seconds' => $this->entry->getPersonalCooldownTimeVariation() ?? $this->handler->getPersonalCooldownTimeVariation(),
+                'has_personal_cooldown' => $this->handler->hasPersonalCooldown(),
             ],
             'available_in_prison' => $this->handler->isAvailableInPrison(),
             'fail_if_became_criminal' => $this->entry->failIfBecameCriminal()

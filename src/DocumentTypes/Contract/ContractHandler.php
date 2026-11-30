@@ -77,9 +77,9 @@ class ContractHandler extends RootDocument
             ?? $this->getNullableBool('defaultAvailability@canReacceptAfterFailing');
     }
 
-    public function hasPersonalCooldown(): bool
+    public function hasPersonalCooldown(): ?bool
     {
-        return $this->getBool('defaultAvailability@hasPersonalCooldown');
+        return $this->getNullableBool('defaultAvailability@hasPersonalCooldown');
     }
 
     public function getPersonalCooldownTime(): ?float
