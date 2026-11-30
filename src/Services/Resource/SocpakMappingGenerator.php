@@ -79,7 +79,11 @@ final class SocpakMappingGenerator extends BaseService
         $this->seedFromManualMapping($baseDir, $queue, $processed, $pinnedSocpaks);
         $this->seedFromSystemSocpaks($baseDir, $queue, $processed, $pinnedSocpaks, $parentMappings);
 
-        $this->walkQueue($queue, $processed, $mappings, $pinnedUuids, $parentMappings);
+        $pinnedQueue = array_values(array_filter($queue, fn (array $item) => $item['pinned']));
+        $automaticQueue = array_values(array_filter($queue, fn (array $item) => ! $item['pinned']));
+
+        $this->walkQueue($pinnedQueue, $processed, $mappings, $pinnedUuids, $parentMappings);
+        $this->walkQueue($automaticQueue, $processed, $mappings, $pinnedUuids, $parentMappings);
 
         $parentMappings = array_merge($parentMappings, self::PARENT_OVERRIDES);
         $parentMappings = array_filter($parentMappings, fn (string $parent, string $child) => $parent !== $child, ARRAY_FILTER_USE_BOTH);
@@ -385,7 +389,6 @@ final class SocpakMappingGenerator extends BaseService
             }
 
             $queue[] = ['socpakPath' => $fullPath, 'className' => $className, 'pinned' => true];
-            $processed[$queueKey] = true;
             $pinnedSocpaks[$fullPath] = true;
         }
     }
