@@ -45,6 +45,84 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame(['8'], $contract['MissionTokens']['KillCount']);
     }
 
+    public function test_repair_o2_kiosk_exports_the_same_fixed_reward_fields_as_a_broker(): void
+    {
+        $kioskUuid = '1464ed09-2099-4102-8672-25f764e278d2';
+        $brokerUuid = 'ee000000-0000-0000-0000-000000000061';
+        $linkedUuid = 'ee000000-0000-0000-0000-000000000062';
+        $broker = $this->writeFile('Game2/libs/foundry/records/missionbroker/test_kiosk.xml', <<<XML
+        <MissionBrokerEntry.TestKiosk __type="MissionBrokerEntry" __ref="{$brokerUuid}">
+            <missionReward reward="3000" max="5000" plusBonuses="0" currencyType="MER" />
+        </MissionBrokerEntry.TestKiosk>
+        XML);
+
+        $this->writeContractGenerator(<<<XML
+        <Contract id="{$kioskUuid}" debugName="RepairO2Kiosk">
+            <generationParams><ContractGenerationParams_Legacy /></generationParams>
+            <contractResults><contractResults><ContractResult_Reward>
+                <missionResults>
+                    <Bool value="1" /><Bool value="0" /><Bool value="0" /><Bool value="0" /><Bool value="0" />
+                </missionResults>
+                <contractReward reward="3000" max="5000" plusBonuses="0" currencyType="MER" />
+            </ContractResult_Reward></contractResults></contractResults>
+        </Contract>
+        <Contract id="{$linkedUuid}" missionBrokerEntry="{$brokerUuid}">
+            <contractResults><contractResults><ContractResult_Reward>
+                <contractReward reward="6000" max="0" plusBonuses="1" currencyType="UEC" />
+            </ContractResult_Reward></contractResults></contractResults>
+        </Contract>
+        XML, [$brokerUuid => $broker], brokerPaths: ['TestKiosk' => $broker]);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $expected = ['Amount' => 3000, 'Max' => 5000, 'BonusEligible' => false, 'Currency' => 'MER'];
+
+        self::assertSame($expected, $this->readJsonFile('contracts/'.$brokerUuid.'.json')['FixedReward']);
+        self::assertSame($expected, $this->readJsonFile('contracts/'.$linkedUuid.'.json')['FixedReward']);
+        self::assertSame($expected, $this->readJsonFile('contracts/'.$kioskUuid.'.json')['FixedReward']);
+    }
+
+    #[TestWith([false], 'calculated only')]
+    #[TestWith([true], 'calculated with reward override')]
+    public function test_calculated_reward_keeps_a_fixed_reward_only_when_authored(bool $hasRewardOverride): void
+    {
+        $entryUuid = '7cecb648-085a-4fd6-9feb-d0c981f00227';
+        $templateUuid = 'ee000000-0000-0000-0000-000000000063';
+        $template = $this->writeFile('Game2/libs/foundry/records/contracts/contracttemplates/test_reward.xml', <<<XML
+        <ContractTemplate.TestReward __type="ContractTemplate" __ref="{$templateUuid}">
+            <contractProperties><MissionProperty missionVariableName="RewardPerKill_BP">
+                <value><MissionPropertyValue_Reward>
+                    <rewardDef reward="0" max="0" plusBonuses="0" currencyType="UEC" />
+                </MissionPropertyValue_Reward></value>
+            </MissionProperty></contractProperties>
+        </ContractTemplate.TestReward>
+        XML);
+        $templateAttribute = $hasRewardOverride ? 'template="'.$templateUuid.'"' : '';
+
+        $this->writeContractGenerator(<<<XML
+        <Contract id="{$entryUuid}" {$templateAttribute}>
+            <generationParams><ContractGenerationParams_Legacy /></generationParams>
+            <contractResults><contractResults><ContractResult_CalculatedReward /></contractResults></contractResults>
+        </Contract>
+        XML, [$templateUuid => $template]);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$entryUuid.'.json');
+
+        self::assertTrue($contract['CalculatedReward']);
+
+        if ($hasRewardOverride) {
+            self::assertSame(['Amount' => 0, 'Max' => 0, 'BonusEligible' => false, 'Currency' => 'UEC'], $contract['FixedReward']);
+        } else {
+            self::assertArrayNotHasKey('FixedReward', $contract);
+        }
+    }
+
     #[TestWith(['Local', 'Local details', false, true, ['Title' => 'Local', 'Description' => 'Local details']], 'literal overrides with broker')]
     #[TestWith(['Local', 'Local details', true, false, ['Title' => 'Local', 'Description' => 'Local details']], 'literal overrides with template')]
     #[TestWith(['@entry_title', '@entry_description', true, true, ['Title' => 'Entry title', 'TitleKey' => 'entry_title', 'Description' => 'Entry details', 'DescriptionKey' => 'entry_description']], 'localized overrides')]
@@ -417,7 +495,12 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame(['MinItems' => 1, 'MaxItems' => 1, 'Items' => $resolvedCargo], $contract['ItemCounts']);
     }
 
-    private function writeContractGenerator(string $contracts, array $references, string $handlerPrerequisites = ''): void
+    private function writeContractGenerator(
+        string $contracts,
+        array $references,
+        string $handlerPrerequisites = '',
+        array $brokerPaths = [],
+    ): void
     {
         $uuid = 'ee000000-0000-0000-0000-000000000002';
         $path = $this->writeFile('Game2/libs/foundry/records/contracts/contractgenerator/test.xml', <<<XML
@@ -430,7 +513,7 @@ final class LoadContractsCommandTest extends ScDataTestCase
         XML);
 
         $this->writeCacheFiles(
-            classToPathMap: ['ContractGenerator' => ['Test' => $path]],
+            classToPathMap: ['ContractGenerator' => ['Test' => $path], 'MissionBrokerEntry' => $brokerPaths],
             uuidToPathMap: [$uuid => $path] + $references,
         );
     }

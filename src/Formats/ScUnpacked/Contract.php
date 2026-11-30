@@ -1585,12 +1585,12 @@ final class Contract extends BaseFormat
             $value = $override->getValue();
 
             if ($value instanceof RewardValue) {
-                return array_filter([
-                    'reward' => $value->getReward(),
+                return [
+                    'amount' => $value->getReward(),
                     'max' => $value->getMax(),
-                    'plusBonuses' => $value->isPlusBonuses() ?: null,
-                    'currencyType' => $value->getCurrencyType(),
-                ], static fn ($v) => $v !== null && $v !== false) ?: null;
+                    'bonus_eligible' => $value->isPlusBonuses(),
+                    'currency' => $value->getCurrencyType(),
+                ];
             }
         }
 
@@ -1621,6 +1621,7 @@ final class Contract extends BaseFormat
         $localization = ServiceFactory::getLocalizationService();
 
         $calcRep = $results->getCalculatedReputation();
+        $fixedReward = $results->getFixedReward();
 
         $rep = $this->collectReputationRewards($lookup, $localization, $results->getLegacyReputationRewards());
 
@@ -1674,7 +1675,12 @@ final class Contract extends BaseFormat
             'calculated_reputation' => $calcRep !== null
                 ? $this->resolveCalculatedReputation($lookup, $calcRep)
                 : null,
-            'fixed_reward' => $results->getFixedReward(),
+            'fixed_reward' => $fixedReward !== null ? [
+                'amount' => $fixedReward['reward'],
+                'max' => $fixedReward['max'],
+                'bonus_eligible' => $fixedReward['plusBonuses'],
+                'currency' => $fixedReward['currencyType'],
+            ] : null,
             'time_to_complete' => ($t = $results->getTimeToComplete()) !== null && $t > 0 ? $t : null,
             'reward_items' => $rewardItems !== [] ? $rewardItems : null,
             'blueprints' => $resolvedBlueprints !== [] ? $resolvedBlueprints : null,
