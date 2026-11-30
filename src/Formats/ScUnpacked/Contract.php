@@ -1657,6 +1657,14 @@ final class Contract extends BaseFormat
         }
 
         $rewardItems = $this->buildRewardItems($results, $itemService);
+        $vehicleRentalRewards = array_map(
+            static fn (array $rental): array => [
+                'vehicle_uuid' => $rental['vehicleEntityClass'],
+                'duration_minutes' => $rental['durationMinutes'],
+                'vehicle_name' => $rental['vehicle']?->getDisplayName() ?: null,
+            ],
+            $results->getVehicleRentalResults(),
+        );
 
         $buyIn = $results->getContractBuyInAmount();
 
@@ -1684,6 +1692,7 @@ final class Contract extends BaseFormat
             ] : null,
             'time_to_complete' => ($t = $results->getTimeToComplete()) !== null && $t > 0 ? $t : null,
             'reward_items' => $rewardItems !== [] ? $rewardItems : null,
+            'vehicle_rental_rewards' => $vehicleRentalRewards !== [] ? $vehicleRentalRewards : null,
             'blueprints' => $resolvedBlueprints !== [] ? $resolvedBlueprints : null,
             'reputation_gained' => $rep['gained'] !== [] ? $rep['gained'] : null,
             'reputation_lost' => $rep['lost'] !== [] ? $rep['lost'] : null,

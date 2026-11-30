@@ -262,6 +262,79 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertArrayNotHasKey('PartialRewardPayout', $this->readJsonFile('contracts/'.$entryUuid.'.json'));
     }
 
+    public function test_iasi_vehicle_rental_results_export_as_rewards_not_rental_ship_modifiers(): void
+    {
+        $iasiUuid = '92804a73-edf7-4dcb-80d5-48b0a3a2fa9e';
+        $vehicleUuid = 'd26ba152-8cfb-4f2c-9995-2c5ec3f0707f';
+        $unresolvedUuid = 'ee000000-0000-0000-0000-000000000081';
+        $modifierOnlyUuid = 'ee000000-0000-0000-0000-000000000082';
+        $templateUuid = 'ee000000-0000-0000-0000-000000000083';
+        $tagUuid = 'd26f3e42-d9b4-41dc-a52b-174833256dac';
+        $journalUuid = 'a57ccde1-dbf0-4217-b98e-c7184fa91b90';
+        $vehicle = $this->writeFile('Game2/libs/foundry/records/entities/spaceships/rsi_constellation_mk5_centaurus.xml', <<<XML
+        <EntityClassDefinition.RSI_Constellation_Mk5_Centaurus __type="EntityClassDefinition" __ref="{$vehicleUuid}">
+            <Components><SAttachableComponentParams><AttachDef Type="NOITEM_Vehicle">
+                <Localization Name="@vehicle_NameRSI_Constellation_Mk5_Andromeda" />
+            </AttachDef></SAttachableComponentParams></Components>
+        </EntityClassDefinition.RSI_Constellation_Mk5_Centaurus>
+        XML);
+        $template = $this->writeFile('Game2/libs/foundry/records/contracts/contracttemplates/test_rental.xml', <<<XML
+        <ContractTemplate.TestRental __type="ContractTemplate" __ref="{$templateUuid}">
+            <modifiers><MissionModifier_RequestRentShip modifierName="RentalShip" itemRecordGUID="{$vehicleUuid}"
+                durationSeconds="7200" enabled="1" clearRentalOnFail="1" /></modifiers>
+        </ContractTemplate.TestRental>
+        XML);
+
+        $this->writeContractGenerator(<<<XML
+        <Contract id="{$iasiUuid}" debugName="Iasi_Courier_GoldItem_OnceOnly" template="{$templateUuid}">
+            <contractResults contractBuyInAmount="0" timeToComplete="12"><contractResults>
+                <ContractResult_VehicleRental vehicleEntityClass="{$vehicleUuid}" durationMinutes="7200" />
+                <ContractResult_CalculatedReward />
+                <ContractResult_CompletionTags><completionTags>
+                    <ContractResult_CompletionTag count="250" tag="{$tagUuid}" />
+                </completionTags></ContractResult_CompletionTags>
+                <ContractResult_ScenarioProgress PointsToAward="250" />
+                <ContractResult_JournalEntry><journalEntriesToAdd>
+                    <Reference value="{$journalUuid}" />
+                </journalEntriesToAdd></ContractResult_JournalEntry>
+                <ContractResult_VehicleRental vehicleEntityClass="{$unresolvedUuid}" durationMinutes="45" />
+            </contractResults></contractResults>
+        </Contract>
+        <Contract id="{$modifierOnlyUuid}" template="{$templateUuid}" />
+        XML, [$vehicleUuid => $vehicle, $templateUuid => $template]);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'vehicle_NameRSI_Constellation_Mk5_Andromeda=RSI Constellation Mk V Centaurus');
+
+        $this->loadContracts();
+
+        $iasi = $this->readJsonFile('contracts/'.$iasiUuid.'.json');
+        $modifierOnly = $this->readJsonFile('contracts/'.$modifierOnlyUuid.'.json');
+        $expectedModifiers = [[
+            'ModifierName' => 'RentalShip',
+            'Enabled' => true,
+            'ItemRecordGuid' => $vehicleUuid,
+            'ItemName' => 'RSI Constellation Mk V Centaurus',
+            'DurationSeconds' => 7200,
+            'ClearRentalOnFail' => true,
+            'Source' => 'template',
+        ]];
+
+        self::assertSame($expectedModifiers, $iasi['RentalShipModifiers']);
+        self::assertSame($expectedModifiers, $modifierOnly['RentalShipModifiers']);
+        self::assertArrayNotHasKey('VehicleRentalRewards', $modifierOnly);
+        self::assertTrue($iasi['CalculatedReward']);
+        self::assertSame([['UUID' => $tagUuid, 'UnlocksMissions' => []]], $iasi['CompletionTags']);
+        self::assertSame(250, $iasi['ScenarioProgress']);
+        self::assertSame([$journalUuid], $iasi['JournalEntries']);
+        self::assertSame(12, $iasi['TimeToComplete']);
+        self::assertArrayNotHasKey('FixedReward', $iasi);
+        self::assertArrayNotHasKey('Cost', $iasi);
+        self::assertSame([
+            ['VehicleUUID' => $vehicleUuid, 'DurationMinutes' => 7200, 'VehicleName' => 'RSI Constellation Mk V Centaurus'],
+            ['VehicleUUID' => $unresolvedUuid, 'DurationMinutes' => 45],
+        ], $iasi['VehicleRentalRewards'] ?? null);
+    }
+
     #[TestWith(['Local', 'Local details', false, true, ['Title' => 'Local', 'Description' => 'Local details']], 'literal overrides with broker')]
     #[TestWith(['Local', 'Local details', true, false, ['Title' => 'Local', 'Description' => 'Local details']], 'literal overrides with template')]
     #[TestWith(['@entry_title', '@entry_description', true, true, ['Title' => 'Entry title', 'TitleKey' => 'entry_title', 'Description' => 'Entry details', 'DescriptionKey' => 'entry_description']], 'localized overrides')]

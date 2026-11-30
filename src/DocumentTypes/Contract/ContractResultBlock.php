@@ -54,6 +54,27 @@ class ContractResultBlock extends RootDocument
         ];
     }
 
+    public function getVehicleRentalResults(): array
+    {
+        $results = [];
+
+        foreach ($this->getAll('contractResults/ContractResult_VehicleRental') as $node) {
+            $reference = $node->get('@vehicleEntityClass');
+            $vehicleUuid = is_string($reference) ? $reference : null;
+            $durationMinutes = $node->get('@durationMinutes');
+            $vehicle = $vehicleUuid !== null && ServiceFactory::isInitialized()
+                ? ServiceFactory::getItemService()->getByReference($vehicleUuid)
+                : null;
+            $results[] = [
+                'vehicleEntityClass' => $vehicleUuid,
+                'durationMinutes' => is_numeric($durationMinutes) ? (int) $durationMinutes : null,
+                'vehicle' => $vehicle,
+            ];
+        }
+
+        return $results;
+    }
+
     /**
      * @return list<array{factionReputation: ?string, reputationScope: ?string, reward: ?string, outcome: ?string}>
      */
