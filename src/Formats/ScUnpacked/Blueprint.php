@@ -37,17 +37,17 @@ final class Blueprint extends BaseFormat
             'key' => $this->item?->getClassName(),
             'kind' => 'creation',
             'category_uuid' => $record?->getCategoryUuid(),
-            'output' => $this->buildOutput($outputEntity),
+            'output' => $this->buildOutput($outputEntity, $record?->getOutputEntityUuid()),
             'availability' => $this->buildAvailability($uuid),
             'tiers' => $this->buildTiers($record),
             'dismantle' => $this->buildDismantle($record),
         ]));
     }
 
-    private function buildOutput(?EntityClassDefinition $outputEntity): array
+    private function buildOutput(?EntityClassDefinition $outputEntity, ?string $outputUuid): array
     {
         if ($outputEntity === null) {
-            return [];
+            return $outputUuid === null || $outputUuid === '' ? [] : ['uuid' => $outputUuid];
         }
 
         return $this->removeNullValuesPreservingEmptyArrays([
