@@ -583,6 +583,38 @@ final class LoadResourcesCommandTest extends ScDataTestCase
         self::assertSame('ee63a520-43df-4e1c-8af7-8b8df06b3dd2', $byProvider['HPP_Stanton2c_Belt']['Locations'][0]['Object']);
     }
 
+    public function test_warehouse_config_does_not_create_cave_resources(): void
+    {
+        $path = $this->tempDir.'/Game2/libs/foundry/records/harvestable/slotpresets/sample_cave_config.xml';
+
+        file_put_contents($path, str_replace('Loot_Caves_Occupied_Rock_Stanton', 'ORB_Warehouse_MultiConfig', file_get_contents($path)));
+
+        self::assertSame(0, (new CommandTester(new LoadResources))->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir]));
+
+        $resources = json_decode(file_get_contents($this->tempDir.'/resources/resources.json'), true, 512, JSON_THROW_ON_ERROR);
+        $caves = array_filter($resources, static fn (array $resource): bool => $resource['UUID'] === self::CAVE_BASE_ENTITY_UUID && ($resource['Kind'] ?? null) === 'cave_harvestable');
+
+        self::assertSame([], array_values($caves));
+    }
+
+    public function test_unmapped_prison_cave_stays_in_resource_index(): void
+    {
+        $path = $this->tempDir.'/Game2/libs/foundry/records/harvestable/slotpresets/sample_cave_config.xml';
+
+        file_put_contents($path, str_replace('Loot_Caves_Occupied_Rock_Stanton', 'Cave_Prison_Harvestables', file_get_contents($path)));
+
+        self::assertSame(0, (new CommandTester(new LoadResources))->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir]));
+
+        $resources = json_decode(file_get_contents($this->tempDir.'/resources/resources.json'), true, 512, JSON_THROW_ON_ERROR);
+        $caves = array_filter($resources, static fn (array $resource): bool => $resource['UUID'] === self::CAVE_BASE_ENTITY_UUID && ($resource['Kind'] ?? null) === 'cave_harvestable');
+
+        self::assertCount(1, $caves);
+
+        $locations = json_decode(file_get_contents($this->tempDir.'/resources/locations.json'), true, 512, JSON_THROW_ON_ERROR);
+
+        self::assertNotContains('Cave_Prison_Harvestables', array_column(array_column($locations, 'Provider'), 'Name'));
+    }
+
     public function test_execute_exports_index_and_locations_into_resources_folder(): void
     {
         $tester = new CommandTester(new LoadResources);

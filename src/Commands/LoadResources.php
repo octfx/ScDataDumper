@@ -403,7 +403,10 @@ final class LoadResources extends AbstractDataCommand
         $lookup = ServiceFactory::getFoundryLookupService();
 
         foreach ($lookup->getDocumentType('SubHarvestableMultiConfigRecord', SubHarvestableMultiConfigRecord::class) as $config) {
-            $this->processCaveConfigRecord($config, $entryBuilder, $resources);
+            if (preg_match('/^(?:Loot_Caves_|Cave_)/i', $config->getClassName()) === 1) {
+                $this->processCaveConfigRecord($config, $entryBuilder, $resources);
+            }
+
             $io->progressAdvance();
         }
     }
