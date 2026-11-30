@@ -4,15 +4,25 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Tests\Formats\ScUnpacked;
 
-use DOMDocument;
 use Octfx\ScDataDumper\DocumentTypes\Contract\ContractGeneratorRecord;
 use Octfx\ScDataDumper\DocumentTypes\Contract\ContractHandler;
 use Octfx\ScDataDumper\Formats\ScUnpacked\Contract;
+use Octfx\ScDataDumper\Formats\ScUnpacked\MissionBroker;
 use Octfx\ScDataDumper\Services\FoundryLookupService;
+use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class ContractPropertyTokenTest extends ScDataTestCase
 {
+    private const string BROKER_UUID = 'ff000000-0000-0000-0000-000000000003';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->writeCacheFiles();
+    }
+
     private function bootServices(array $translations = []): void
     {
         $this->initializeMinimalItemServices($translations);
@@ -24,22 +34,42 @@ final class ContractPropertyTokenTest extends ScDataTestCase
 
     private function createContractFromXml(string $handlerXml, array $translations = []): Contract
     {
-        $this->writeCacheFiles();
         $this->writeFile(
             'Data/Libs/Foundry/Records/contracts/contractgenerator/test_prop.xml',
             '<ContractGenerator.Test __type="ContractGenerator" __ref="ff000000-0000-0000-0000-000000000001" __path="libs/foundry/records/contracts/contractgenerator/test_prop.xml"><generators /></ContractGenerator.Test>'
         );
         $this->bootServices($translations);
 
-        $dom = new DOMDocument;
-        $dom->loadXML($handlerXml);
-        $handler = ContractHandler::fromNode($dom->documentElement);
+        $handler = new ContractHandler;
+
+        $handler->loadXML($handlerXml);
+
         $entry = $handler->getContracts()[0];
 
         $record = new ContractGeneratorRecord;
         $record->load($this->tempDir.'/Data/Libs/Foundry/Records/contracts/contractgenerator/test_prop.xml');
 
         return new Contract($entry, $handler, $record);
+    }
+
+    private function writeBrokerEntry(string $title, string $description, string $properties): void
+    {
+        $uuid = self::BROKER_UUID;
+
+        $this->writeFoundryRecord($uuid, 'records/missionbroker', <<<XML
+        <MissionBrokerEntry.Test __type="MissionBrokerEntry" __ref="{$uuid}" __path="libs/foundry/records/missionbroker/{$uuid}.xml" title="{$title}" description="{$description}">
+            <properties>{$properties}</properties>
+        </MissionBrokerEntry.Test>
+        XML);
+    }
+
+    private function exportBrokerEntry(): ?array
+    {
+        $entry = ServiceFactory::getFoundryLookupService()->getMissionBrokerEntryByReference(self::BROKER_UUID);
+
+        self::assertNotNull($entry);
+
+        return (new MissionBroker($entry))->toArray();
     }
 
     public function test_stringhash_token_resolved_from_override(): void
@@ -250,7 +280,7 @@ final class ContractPropertyTokenTest extends ScDataTestCase
         self::assertContains('Stanton', $tokens['System']);
     }
 
-    public function test_entry_override_wins_over_handler_in_phase_a(): void
+    public function test_entry_override_wins_over_handler_for_a_referenced_token(): void
     {
         $xml = <<<'XML'
         <ContractGeneratorHandler_Recovery debugName="PrecedenceTest">
@@ -298,15 +328,13 @@ final class ContractPropertyTokenTest extends ScDataTestCase
             'grade_entry' => 'Entry Grade',
         ]);
 
-        $tokens = $this->invokeMethod($contract, 'buildMissionTokens', '~mission(CargoGradeToken)', '', []);
+        $data = $contract->toArray();
 
-        self::assertNotNull($tokens);
-        self::assertArrayHasKey('CargoGradeToken', $tokens);
-        self::assertContains('Entry Grade', $tokens['CargoGradeToken']);
-        self::assertNotContains('Handler Grade', $tokens['CargoGradeToken']);
+        self::assertSame(['Entry Grade'], $data['MissionTokens']['CargoGradeToken']);
+        self::assertSame('Entry Grade', $data['DisplayTitle']);
     }
 
-    public function test_entry_override_wins_in_phase_b_undeclared_scan(): void
+    public function test_entry_override_wins_over_handler_for_an_unreferenced_token(): void
     {
         $xml = <<<'XML'
         <ContractGeneratorHandler_Recovery debugName="PhaseBTest">
@@ -354,12 +382,7 @@ final class ContractPropertyTokenTest extends ScDataTestCase
             'scrip_entry' => 'Entry Value',
         ]);
 
-        $tokens = $this->invokeMethod($contract, 'buildMissionTokens', 'No tokens in title', 'No tokens here', []);
-
-        self::assertNotNull($tokens);
-        self::assertArrayHasKey('ScripAmount', $tokens);
-        self::assertContains('Entry Value', $tokens['ScripAmount']);
-        self::assertNotContains('Handler Value', $tokens['ScripAmount']);
+        self::assertSame(['Entry Value'], $contract->toArray()['MissionTokens']['ScripAmount']);
     }
 
     public function test_targetname_denylisted_even_with_override(): void
@@ -423,23 +446,25 @@ final class ContractPropertyTokenTest extends ScDataTestCase
         self::assertNull($tokens);
     }
 
-    public function test_undeclared_override_appears_in_tokens(): void
+    public function test_only_contract_exports_tokens_when_text_requests_none(): void
     {
-        $xml = <<<'XML'
+        $property = <<<'XML'
+        <MissionProperty extendedTextToken="FuelRate">
+            <value>
+                <MissionPropertyValue_StringHash>
+                    <options>
+                        <MissionPropertyValueOption_StringHash textId="@fuel_rate_standard" weighting="1" />
+                    </options>
+                </MissionPropertyValue_StringHash>
+            </value>
+        </MissionProperty>
+        XML;
+
+        $this->writeBrokerEntry('Title without tokens', 'Description without tokens', $property);
+
+        $xml = <<<XML
         <ContractGeneratorHandler_Recovery debugName="UndeclaredTest">
-            <contractParams>
-                <propertyOverrides>
-                    <MissionProperty extendedTextToken="FuelRate">
-                        <value>
-                            <MissionPropertyValue_StringHash>
-                                <options>
-                                    <MissionPropertyValueOption_StringHash textId="@fuel_rate_standard" weighting="1" />
-                                </options>
-                            </MissionPropertyValue_StringHash>
-                        </value>
-                    </MissionProperty>
-                </propertyOverrides>
-            </contractParams>
+            <contractParams><propertyOverrides>{$property}</propertyOverrides></contractParams>
             <contracts>
                 <Contract id="un1" debugName="UndeclaredContract">
                     <paramOverrides>
@@ -455,38 +480,76 @@ final class ContractPropertyTokenTest extends ScDataTestCase
         </ContractGeneratorHandler_Recovery>
         XML;
 
-        $contract = $this->createContractFromXml($xml, ['fuel_rate_standard' => 'Standard Fuel']);
+        $contract = $this->createContractFromXml($xml, ['fuel_rate_standard' => 'Standard Fuel'])->toArray();
+        $broker = $this->exportBrokerEntry();
 
-        $tokens = $this->invokeMethod($contract, 'buildMissionTokens', 'Title without tokens', 'Description without tokens', []);
+        self::assertSame(['FuelRate' => ['Standard Fuel']], $contract['MissionTokens']);
+        self::assertSame([], $broker['MissionTokens']);
 
-        self::assertNotNull($tokens);
-        self::assertArrayHasKey('FuelRate', $tokens);
-        self::assertContains('Standard Fuel', $tokens['FuelRate']);
+        foreach ([$contract, $broker] as $data) {
+            self::assertArrayNotHasKey('DisplayTitle', $data);
+            self::assertArrayNotHasKey('DisplayDescription', $data);
+        }
     }
 
-    public function test_nested_location_tokens_inside_property_values_are_resolved(): void
+    #[TestWith([null, 'Go to Orison.', ['Go to Orison.']], 'single option')]
+    #[TestWith(['Go to Area18.', '[DescriptionToken]', ['Go to Orison.', 'Go to Area18.']], 'distinct options')]
+    #[TestWith(['Go to Orison.', '[DescriptionToken]', ['Go to Orison.', 'Go to Orison.']], 'options equal after resolution')]
+    public function test_nested_location_tokens_render_in_both_mission_formats(?string $otherOption, string $display, array $values): void
     {
-        $xml = <<<'XML'
+        $path = $this->writeFile('Game2/libs/foundry/records/missiondata/pu_locations/templates/orison.xml', <<<'XML'
+        <MissionLocationTemplate.Orison __type="MissionLocationTemplate" __ref="ff000000-0000-0000-0000-000000000002">
+            <locationData>
+                <stringVariants><variants>
+                    <MissionStringVariant tag="0130de18-97e2-4d4c-9bb1-3e7ef5fd0490" string="@mission_location_orison" />
+                </variants></stringVariants>
+            </locationData>
+        </MissionLocationTemplate.Orison>
+        XML);
+
+        $this->mergeCacheFile('classToPathMap', ['MissionLocationTemplate' => ['Orison' => $path]]);
+
+        $extraOption = $otherOption !== null ? '<MissionPropertyValueOption_StringHash value="'.$otherOption.'" weighting="1" />' : '';
+        $properties = <<<XML
+        <MissionProperty extendedTextToken="DescriptionToken">
+            <value>
+                <MissionPropertyValue_StringHash>
+                    <options>
+                        <MissionPropertyValueOption_StringHash textId="@desc_with_location" weighting="1" />
+                        {$extraOption}
+                    </options>
+                </MissionPropertyValue_StringHash>
+            </value>
+        </MissionProperty>
+        <MissionProperty extendedTextToken="Location">
+            <value>
+                <MissionPropertyValue_Location>
+                    <matchConditions><DataSetMatchCondition_TagSearch tagType="General">
+                        <tagSearch><TagSearchTerm /></tagSearch>
+                    </DataSetMatchCondition_TagSearch></matchConditions>
+                </MissionPropertyValue_Location>
+            </value>
+        </MissionProperty>
+        <MissionProperty extendedTextToken="Directions">
+            <value>
+                <MissionPropertyValue_StringHash>
+                    <options><MissionPropertyValueOption_StringHash value="See ~mission(Address)." weighting="1" /></options>
+                </MissionPropertyValue_StringHash>
+            </value>
+        </MissionProperty>
+        XML;
+
+        $this->writeBrokerEntry('@nested_title', '@nested_description', $properties);
+
+        $xml = <<<XML
         <ContractGeneratorHandler_Recovery debugName="NestedTokenTest">
-            <contractParams>
-                <propertyOverrides>
-                    <MissionProperty extendedTextToken="DescriptionToken">
-                        <value>
-                            <MissionPropertyValue_StringHash>
-                                <options>
-                                    <MissionPropertyValueOption_StringHash textId="@desc_with_location" weighting="1" />
-                                </options>
-                            </MissionPropertyValue_StringHash>
-                        </value>
-                    </MissionProperty>
-                </propertyOverrides>
-            </contractParams>
+            <contractParams><propertyOverrides>{$properties}</propertyOverrides></contractParams>
             <contracts>
                 <Contract id="nt1" debugName="NestedTokenContract">
                     <paramOverrides>
                         <stringParamOverrides>
-                            <ContractStringParam param="Title" value="~mission(DescriptionToken)" />
-                            <ContractStringParam param="Description" value="Test" />
+                            <ContractStringParam param="Title" value="@nested_title" />
+                            <ContractStringParam param="Description" value="@nested_description" />
                         </stringParamOverrides>
                     </paramOverrides>
                     <generationParams><ContractGenerationParams_Legacy maxInstances="1" maxInstancesPerPlayer="1" respawnTime="0" respawnTimeVariation="0" /></generationParams>
@@ -497,24 +560,67 @@ final class ContractPropertyTokenTest extends ScDataTestCase
         XML;
 
         $contract = $this->createContractFromXml($xml, [
+            'nested_title' => '~mission(DescriptionToken)',
+            'nested_description' => 'Instructions: ~mission(DescriptionToken)',
             'desc_with_location' => 'Go to ~mission(Location|Address).',
-        ]);
+            'mission_location_orison' => 'Orison',
+        ])->toArray();
+        $broker = $this->exportBrokerEntry();
 
-        $tokens = $this->invokeMethod($contract, 'buildMissionTokens', '~mission(DescriptionToken)', '', [
-            'loc' => [
-                'purpose' => 'Location',
-                'resolved_locations' => [
-                    ['uuid' => 'test', 'location_template_uuid' => null, 'name' => 'Orison'],
-                ],
-            ],
-        ]);
+        foreach ([$contract, $broker] as $data) {
+            self::assertSame('~mission(DescriptionToken)', $data['Title']);
+            self::assertSame('Instructions: ~mission(DescriptionToken)', $data['Description']);
+            self::assertSame($display, $data['DisplayTitle']);
+            self::assertSame('Instructions: '.$display, $data['DisplayDescription']);
+            self::assertSame(['Orison'], $data['MissionTokens']['Location|Address']);
+            self::assertSame($values, $data['MissionTokens']['DescriptionToken']);
+        }
 
-        self::assertNotNull($tokens);
-        self::assertSame(['Orison'], $tokens['Location|Address'] ?? null);
+        self::assertSame(['See [Address].'], $contract['MissionTokens']['Directions']);
+        self::assertSame(['See Orison.'], $broker['MissionTokens']['Directions']);
+    }
 
-        $resolvedTokens = $this->invokeMethod($contract, 'resolveTokenValueReferences', $tokens);
+    #[TestWith([false, 'Broker Grade Broker Note', ['Grade' => ['Broker Grade'], 'Note' => ['Broker Note']]], 'absent map')]
+    #[TestWith([true, 'Contract Grade [Note]', ['Grade' => ['Contract Grade']]], 'partial map')]
+    public function test_contract_uses_broker_tokens_only_when_its_own_map_is_absent(bool $hasOverride, string $display, array $tokens): void
+    {
+        $this->writeBrokerEntry('~mission(Grade) ~mission(Note)', 'Broker description', <<<'XML'
+        <MissionProperty extendedTextToken="Grade">
+            <value><MissionPropertyValue_StringHash>
+                <options><MissionPropertyValueOption_StringHash value="Broker Grade" weighting="1" /></options>
+            </MissionPropertyValue_StringHash></value>
+        </MissionProperty>
+        <MissionProperty extendedTextToken="Note">
+            <value><MissionPropertyValue_StringHash>
+                <options><MissionPropertyValueOption_StringHash value="Broker Note" weighting="1" /></options>
+            </MissionPropertyValue_StringHash></value>
+        </MissionProperty>
+        XML);
 
-        self::assertSame(['Go to Orison.'], $resolvedTokens['DescriptionToken'] ?? null);
+        $override = $hasOverride ? <<<'XML'
+        <MissionProperty extendedTextToken="Grade">
+            <value><MissionPropertyValue_StringHash>
+                <options><MissionPropertyValueOption_StringHash value="Contract Grade" weighting="1" /></options>
+            </MissionPropertyValue_StringHash></value>
+        </MissionProperty>
+        XML : '';
+        $uuid = self::BROKER_UUID;
+        $xml = <<<XML
+        <ContractGeneratorHandler_Recovery>
+            <contractParams />
+            <contracts>
+                <Contract id="fallback" missionBrokerEntry="{$uuid}">
+                    <paramOverrides><propertyOverrides>{$override}</propertyOverrides></paramOverrides>
+                </Contract>
+            </contracts>
+        </ContractGeneratorHandler_Recovery>
+        XML;
+
+        $data = $this->createContractFromXml($xml)->toArray();
+
+        self::assertSame('~mission(Grade) ~mission(Note)', $data['Title']);
+        self::assertSame($display, $data['DisplayTitle']);
+        self::assertSame($tokens, $data['MissionTokens']);
     }
 
     public function test_location_and_property_tokens_both_resolve(): void

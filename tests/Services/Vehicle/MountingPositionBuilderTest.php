@@ -21,7 +21,8 @@ final class MountingPositionBuilderTest extends ScDataTestCase
         $rackPort = $this->port(['BombLauncher.BombRack'], ['stdItem' => ['Type' => 'BombLauncher.BombRack', 'Ports' => [$bombPort]]], null);
         $modulePort = $this->port(['Container.CargoGrid', 'TurretBase.MannedTurret'], ['stdItem' => ['Type' => 'Container.Cargo', 'Ports' => [$rackPort]]], 'Manned turrets');
 
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, [$modulePort], []);
+        $sourcePortsById = [$moduleId => $modulePort, $rackId => $rackPort, $bombId => $bombPort];
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, []);
 
         self::assertSame([], $issues);
         self::assertCount(2, $positions);
@@ -43,20 +44,22 @@ final class MountingPositionBuilderTest extends ScDataTestCase
         $rackId = 'loadout.1';
         $loadedId = "$rackId.loadout.0";
         $unknownId = "$rackId.loadout.1";
+        $repeatedId = "$rackId.loadout.2";
         $loadout = [
             $this->entry($directId, 'gun', $gun, 'Gun'),
             $this->entry($rackId, 'rack', $rack, 'Rack', ['Loadout' => [
                 $this->entry($loadedId, 'missile', $missile, 'Missile'),
                 $this->entry($unknownId, 'missile', $missile, 'Missile'),
-                $this->entry("$rackId.loadout.2", 'missile', $missile, 'Missile'),
+                $this->entry($repeatedId, 'missile', $missile, 'Missile'),
             ]]),
         ];
         $gunPort = $this->port([$gun], ['stdItem' => ['Type' => $gun, 'Weapon' => ['Damage' => ['DpsTotal' => 683.6, 'Sustained' => 0]]]], null);
         $loaded = $this->port([$missile], ['stdItem' => ['Type' => $missile, 'Missile' => ['Damage' => ['Physical' => 1600]]]], null);
         $unknown = $this->port([$missile], ['stdItem' => ['Type' => $missile]], null);
-        $rackPort = $this->port([$rack], ['stdItem' => ['Type' => $rack, 'Ports' => [$loaded, $unknown, $loaded]]], null);
+        $rackPort = $this->port([$rack], ['stdItem' => ['Type' => $rack, 'Ports' => [$unknown, $loaded, $loaded]]], null);
 
-        [[$gunPosition, $rackPosition]] = (new MountingPositionBuilder)->build($loadout, [$gunPort, $rackPort], []);
+        $sourcePortsById = [$directId => $gunPort, $rackId => $rackPort, $loadedId => $loaded, $unknownId => $unknown, $repeatedId => $loaded];
+        [[$gunPosition, $rackPosition]] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, []);
 
         self::assertSame($directId, $gunPosition['Payload'][0]['PortId']);
         self::assertSame(['Dps' => 683.6, 'SustainedDps' => 0.0], $gunPosition['Payload'][0]['CombatStats']);
@@ -93,7 +96,7 @@ final class MountingPositionBuilderTest extends ScDataTestCase
         $loadout = [$this->entry('loadout.0', 'housing', $type, 'Housing') + ['UUID' => $uuid]];
         $port = $this->port([$type], ['stdItem' => ['Type' => $type, 'Ports' => []]], null);
 
-        [[$position]] = (new MountingPositionBuilder)->build($loadout, [$port], []);
+        [[$position]] = (new MountingPositionBuilder)->build($loadout, ['loadout.0' => $port], []);
 
         self::assertSame('Turret', $position['MountType']);
         self::assertSame('Remote', $position['TurretRole']);
@@ -104,12 +107,12 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     public function test_legacy_bucket_membership_is_carried_with_stable_ordinal(): void
     {
         $loadout = [$this->entry('loadout.0', 'turret_top', 'TurretBase.MannedTurret', 'TURR_TOP', ['MinSize' => 5, 'MaxSize' => 5, 'PartName' => 'turret_top'])];
-        $sourcePorts = [$this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets')];
+        $sourcePortsById = ['loadout.0' => $this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets')];
         $legacy = ['MannedTurrets' => [
             ['HardpointName' => 'turret_top', 'PartName' => 'turret_top', 'TurretClassName' => 'TURR_TOP', 'Size' => 5],
         ]];
 
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePorts, [], $legacy);
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
 
         self::assertSame([], $issues);
         self::assertCount(1, $positions);
@@ -121,12 +124,12 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     public function test_vacant_legacy_member_keeps_membership_without_classification(): void
     {
         $loadout = [$this->entry('loadout.1', 'hardpoint_rear_turret_tail', null, null, ['MinSize' => 5, 'MaxSize' => 5, 'PartName' => 'hardpoint_rear_turret_tail'])];
-        $sourcePorts = [$this->port(['TurretBase.MannedTurret'], null, 'Manned turrets')];
+        $sourcePortsById = ['loadout.1' => $this->port(['TurretBase.MannedTurret'], null, 'Manned turrets')];
         $legacy = ['MannedTurrets' => [
             ['HardpointName' => 'hardpoint_rear_turret_tail', 'PartName' => 'hardpoint_rear_turret_tail', 'TurretClassName' => null, 'Size' => 5],
         ]];
 
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePorts, [], $legacy);
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
 
         self::assertSame([], $issues);
         self::assertFalse($positions[0]['Occupied']);
@@ -153,14 +156,16 @@ final class MountingPositionBuilderTest extends ScDataTestCase
             ['HardpointName' => 'hardpoint_turret', 'PartName' => 'hardpoint_turret', 'TurretClassName' => 'TURR_NOSE', 'Size' => 6],
         ]];
 
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, [$turretPort], [], $legacy);
+        $sourcePortsById = ['loadout.0' => $turretPort, 'loadout.0.loadout.0' => $adapterPort];
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
 
         self::assertSame([], $issues);
         self::assertArrayNotHasKey('LegacySize', $positions[0], 'a derivable legacy size must not be duplicated');
 
         // A legacy size no position field can reproduce is carried explicitly.
         $legacy['MannedTurrets'][0]['Size'] = 9;
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, [$turretPort], [], $legacy);
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
+
         self::assertSame([], $issues);
         self::assertSame(9, $positions[0]['LegacySize']);
     }
@@ -169,10 +174,10 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     {
         $loadout = [$this->entry('loadout.0', 'turret_top', 'TurretBase.MannedTurret', 'TURR_TOP', ['MinSize' => 2, 'MaxSize' => 2])];
         $loadout[0]['InstalledSize'] = 3;
-        $sourcePorts = [$this->port(['TurretBase.MannedTurret'], ['Size' => 3, 'stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret']], 'Manned turrets')];
+        $sourcePortsById = ['loadout.0' => $this->port(['TurretBase.MannedTurret'], ['Size' => 3, 'stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret']], 'Manned turrets')];
         $legacy = ['MannedTurrets' => [['HardpointName' => 'turret_top', 'TurretClassName' => 'TURR_TOP', 'Size' => 3]]];
 
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePorts, [], $legacy);
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
 
         self::assertSame([], $issues);
         self::assertNull($positions[0]['InstalledSize']);
@@ -185,15 +190,15 @@ final class MountingPositionBuilderTest extends ScDataTestCase
             $this->entry('loadout.0', 'turret_top', 'TurretBase.MannedTurret', 'TURR_TOP', ['MinSize' => 5, 'MaxSize' => 5, 'PartName' => 'turret_top']),
             $this->entry('loadout.1', 'turret_top', 'TurretBase.MannedTurret', 'TURR_TOP', ['MinSize' => 5, 'MaxSize' => 5, 'PartName' => 'turret_top']),
         ];
-        $sourcePorts = [
-            $this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets'),
-            $this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets'),
+        $sourcePortsById = [
+            'loadout.0' => $this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets'),
+            'loadout.1' => $this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets'),
         ];
         $legacy = ['MannedTurrets' => [
             ['HardpointName' => 'turret_top', 'PartName' => 'turret_top', 'TurretClassName' => 'TURR_TOP', 'Size' => 5],
         ]];
 
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePorts, [], $legacy);
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
 
         self::assertSame([[
             'Reason' => 'UnresolvedLegacyTurret',
@@ -202,6 +207,7 @@ final class MountingPositionBuilderTest extends ScDataTestCase
             'HardpointName' => 'turret_top',
             'PortIds' => ['loadout.0', 'loadout.1'],
         ]], $issues);
+
         foreach ($positions as $position) {
             self::assertArrayNotHasKey('LegacyBucket', $position);
         }
@@ -210,12 +216,12 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     public function test_unmatched_legacy_turret_reports_issue(): void
     {
         $loadout = [$this->entry('loadout.0', 'turret_top', 'TurretBase.MannedTurret', 'TURR_TOP', ['MinSize' => 5, 'MaxSize' => 5, 'PartName' => 'turret_top'])];
-        $sourcePorts = [$this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets')];
+        $sourcePortsById = ['loadout.0' => $this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets')];
         $legacy = ['RemoteTurrets' => [
             ['HardpointName' => 'turret_tail', 'PartName' => 'turret_tail', 'TurretClassName' => 'TURR_TAIL', 'Size' => 2],
         ]];
 
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePorts, [], $legacy);
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
 
         self::assertSame([[
             'Reason' => 'UnresolvedLegacyTurret',
@@ -230,10 +236,10 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     public function test_name_only_legacy_match_is_rejected_even_when_unique(): void
     {
         $loadout = [$this->entry('loadout.0', 'turret_top', null, null)];
-        $sourcePorts = [$this->port(['TurretBase.MannedTurret'], null, 'Manned turrets')];
+        $sourcePortsById = ['loadout.0' => $this->port(['TurretBase.MannedTurret'], null, 'Manned turrets')];
         $legacy = ['MannedTurrets' => [['HardpointName' => 'turret_top', 'Size' => 0]]];
 
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePorts, [], $legacy);
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
 
         self::assertArrayNotHasKey('LegacyBucket', $positions[0]);
         self::assertSame([[
@@ -248,11 +254,11 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     public function test_double_claimed_position_is_rejected(): void
     {
         $loadout = [$this->entry('loadout.0', 'turret_top', 'TurretBase.MannedTurret', 'TURR_TOP', ['MinSize' => 5, 'MaxSize' => 5, 'PartName' => 'turret_top'])];
-        $sourcePorts = [$this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets')];
+        $sourcePortsById = ['loadout.0' => $this->port(['TurretBase.MannedTurret'], ['stdItem' => ['ClassName' => 'TURR_TOP', 'Type' => 'TurretBase.MannedTurret', 'Size' => 5, 'Ports' => []]], 'Manned turrets')];
         $row = ['HardpointName' => 'turret_top', 'PartName' => 'turret_top', 'TurretClassName' => 'TURR_TOP', 'Size' => 5];
         $legacy = ['MannedTurrets' => [$row], 'RemoteTurrets' => [$row]];
 
-        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePorts, [], $legacy);
+        [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
 
         self::assertArrayNotHasKey('LegacyBucket', $positions[0]);
         self::assertCount(2, $issues);
@@ -263,14 +269,17 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     private function entry(string $id, string $name, ?string $type, ?string $className, array $extra = []): array
     {
         $entry = ['PortId' => $id, 'HardpointName' => $name, 'MinSize' => $extra['MinSize'] ?? 0, 'MaxSize' => $extra['MaxSize'] ?? 0];
+
         if ($type !== null) {
             $entry['Type'] = $type;
         }
+
         if ($className !== null) {
             $entry['ClassName'] = $className;
         }
         // Root loadout entries carry their owning part's name, as Ship::buildLoadoutEntry emits it.
         $entry['PartName'] = $extra['PartName'] ?? null;
+
         if (isset($extra['Loadout'])) {
             $entry['Loadout'] = $extra['Loadout'];
         }
@@ -281,6 +290,7 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     private function port(array $types, ?array $installedItem, ?string $category): array
     {
         $port = ['Types' => $types, 'Category' => $category];
+
         if ($installedItem !== null) {
             $port['InstalledItem'] = $installedItem;
         }

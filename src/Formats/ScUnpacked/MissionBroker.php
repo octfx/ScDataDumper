@@ -34,9 +34,7 @@ final class MissionBroker extends BaseFormat
         $standingReqs = $this->buildMbeStandingRequirements($this->entry);
         $resolvedReputation = $this->buildMbeFaction($this->entry);
         $crimeStat = $this->buildCrimeStat();
-        $displayTitle = $this->buildDisplayTextFromMissionTokens($title, $missionTokens);
-        $displayDescription = $this->buildDisplayTextFromMissionTokens($description, $missionTokens);
-        $missionTokens = $this->resolveTokenValueReferences($missionTokens ?? []);
+        $missionText = $this->renderMissionTextFields($title, $description, $missionTokens);
         $haulingOrders = $this->buildMbeHaulingOrders($this->entry);
         $itemCounts = $this->buildMbeItemCounts();
 
@@ -55,11 +53,9 @@ final class MissionBroker extends BaseFormat
             'mission_type' => $this->resolveMbeMissionTypeInfo($this->entry->getMissionTypeUuid()),
             'mission_giver' => $this->resolveMbeMissionGiver($this->entry),
             'title' => $title,
-            'display_title' => $displayTitle,
             'description' => $description,
-            'display_description' => $displayDescription,
+            ...$missionText,
             'location_pools' => $locationPools,
-            'mission_tokens' => $missionTokens,
             ...$this->buildMbeRewardFields($this->entry),
             'hauling_orders' => $haulingOrders,
             'min_standing' => $standingReqs['min'],
@@ -88,6 +84,7 @@ final class MissionBroker extends BaseFormat
     private function buildCrimeStat(): ?array
     {
         $prerequisites = $this->entry->getReputationPrerequisites();
+
         if ($prerequisites === null) {
             return null;
         }

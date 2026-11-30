@@ -75,7 +75,8 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
             }
 
             if ($this->isWeaponType($itemType)) {
-                $weaponData = $this->extractWeaponData($stdItem);
+                $weaponData = $this->buildLegacyWeaponRow($stdItem);
+
                 if ($weaponData !== null) {
                     if ($currentTurretHardpoint !== null) {
                         $turretMap[$currentTurretHardpoint][] = $weaponData;
@@ -98,11 +99,13 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         $result = [];
 
         $fixedSummary = $this->buildFixedWeaponSummary($fixedWeapons);
+
         if ($fixedSummary !== null) {
             $result['FixedWeapons'] = $fixedSummary;
         }
 
         $turretSummaries = $this->buildTurretSummaries($turretMap, $context->turretControlMap);
+
         if ($turretSummaries !== []) {
             $result['Turrets'] = $turretSummaries;
         }
@@ -124,12 +127,14 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
             if ($isBridgeControllable) {
                 $pilotDps += (float) ($turret['DpsTotal'] ?? 0.0);
                 $pilotAlpha += (float) ($turret['AlphaTotal'] ?? 0.0);
+
                 if (isset($turret['SustainedDpsTotal'])) {
                     $pilotSustained += (float) $turret['SustainedDpsTotal'];
                 }
             } else {
                 $turretDps += (float) ($turret['DpsTotal'] ?? 0.0);
                 $turretAlpha += (float) ($turret['AlphaTotal'] ?? 0.0);
+
                 if (isset($turret['SustainedDpsTotal'])) {
                     $turretSustained += (float) $turret['SustainedDpsTotal'];
                 }
@@ -186,21 +191,7 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         $stdItem = $item['stdItem'] ?? [];
 
         if ($this->isWeaponType($type)) {
-            $damage = Arr::get($stdItem, 'Weapon.Damage');
-            $metrics = [
-                'Dps' => $damage['DpsTotal'] ?? $damage['Burst'] ?? null,
-                'SustainedDps' => $damage['Sustained'] ?? null,
-                'Alpha' => $damage['AlphaTotal'] ?? null,
-            ];
-            if ($damage === null) {
-                foreach (Arr::get($stdItem, 'Weapon.Modes') ?? [] as $mode) {
-                    foreach (['Dps' => $mode['Dps'] ?? $mode['DamagePerSecond'] ?? null, 'Alpha' => $mode['Alpha'] ?? null] as $key => $value) {
-                        if (is_numeric($value)) {
-                            $metrics[$key] = max($metrics[$key] ?? 0.0, (float) $value);
-                        }
-                    }
-                }
-            }
+            ['metrics' => $metrics] = $this->selectWeaponMetrics($stdItem);
 
             return array_map(static fn ($value): float => round((float) $value, 1), array_filter($metrics, 'is_numeric'));
         }
@@ -208,6 +199,7 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         if ($this->isMissileType($type)) {
             $damage = Arr::get($stdItem, 'Missile.Damage') ?? Arr::get($stdItem, 'Bomb.Damage');
             $reported = array_filter(array_intersect_key((array) $damage, array_flip(self::DAMAGE_TYPES)), 'is_numeric');
+
             if ($reported !== []) {
                 return ['MissileDamage' => array_sum($reported)];
             }
@@ -239,6 +231,7 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
 
         // Port category indicates a turret (set by PortClassifierService)
         $category = $port['Category'] ?? null;
+
         if ($category !== null) {
             return in_array($category, ['Remote turrets', 'Manned turrets', 'PDC turrets', 'Autonomous turrets'], true);
         }
@@ -263,34 +256,38 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         return $type !== null && strcasecmp($type, 'WeaponDefensive') === 0;
     }
 
-    /**
-     * Extract weapon damage from the aggregate block or alternate fire modes.
-     *
-     * @return array{ClassName: string|null, Dps: float, SustainedDps: float|null, Alpha: float}|null
-     */
-    private function extractWeaponData(array $stdItem): ?array
+    private function selectWeaponMetrics(array $stdItem): array
     {
         $damage = Arr::get($stdItem, 'Weapon.Damage');
-        $dps = (float) ($damage['DpsTotal'] ?? $damage['Burst'] ?? 0.0);
-        $alpha = (float) ($damage['AlphaTotal'] ?? 0.0);
-        $sustained = isset($damage['Sustained']) && is_numeric($damage['Sustained'])
-            ? (float) $damage['Sustained']
-            : null;
+        $metrics = [
+            'Dps' => $damage['DpsTotal'] ?? $damage['Burst'] ?? null,
+            'SustainedDps' => $damage['Sustained'] ?? null,
+            'Alpha' => $damage['AlphaTotal'] ?? null,
+        ];
 
         if ($damage === null) {
-            $dps = null;
             foreach (Arr::get($stdItem, 'Weapon.Modes') ?? [] as $mode) {
-                $modeDps = $mode['Dps'] ?? $mode['DamagePerSecond'] ?? null;
-                if (is_numeric($modeDps)) {
-                    $dps = max($dps ?? 0.0, (float) $modeDps);
+                foreach (['Dps' => $mode['Dps'] ?? $mode['DamagePerSecond'] ?? null, 'Alpha' => $mode['Alpha'] ?? null] as $key => $value) {
+                    if (is_numeric($value)) {
+                        $metrics[$key] = max($metrics[$key] ?? 0.0, (float) $value);
+                    }
                 }
-                $alpha = max($alpha, (float) ($mode['Alpha'] ?? 0.0));
-            }
-
-            if ($dps === null) {
-                return null;
             }
         }
+
+        return ['metrics' => $metrics, 'usesModeFallback' => $damage === null];
+    }
+
+    private function buildLegacyWeaponRow(array $stdItem): ?array
+    {
+        ['metrics' => $metrics, 'usesModeFallback' => $usesModeFallback] = $this->selectWeaponMetrics($stdItem);
+
+        if ($usesModeFallback && $metrics['Dps'] === null) {
+            return null;
+        }
+
+        $dps = (float) ($metrics['Dps'] ?? 0.0);
+        $alpha = (float) ($metrics['Alpha'] ?? 0.0);
 
         if ($dps <= 0 && $alpha <= 0) {
             return null;
@@ -301,7 +298,7 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
             'ClassName' => Arr::get($stdItem, 'ClassName'),
             'Name' => Arr::get($stdItem, 'Name'),
             'Dps' => round($dps, 1),
-            'SustainedDps' => $sustained !== null ? round($sustained, 1) : null,
+            'SustainedDps' => is_numeric($metrics['SustainedDps']) ? round((float) $metrics['SustainedDps'], 1) : null,
             'Alpha' => round($alpha, 1),
         ];
     }
@@ -312,12 +309,14 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
     private function accumulateMissileDamage(array $stdItem, array &$missileDamage): void
     {
         $damage = Arr::get($stdItem, 'Missile.Damage') ?? Arr::get($stdItem, 'Bomb.Damage');
+
         if ($damage === null || ! is_array($damage)) {
             return;
         }
 
         foreach (self::DAMAGE_TYPES as $type) {
             $value = (float) ($damage[$type] ?? 0.0);
+
             if (! isset($missileDamage[$type])) {
                 $missileDamage[$type] = 0.0;
             }
@@ -363,6 +362,7 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         foreach ($weapons as $w) {
             $dpsTotal += $w['Dps'];
             $alphaTotal += $w['Alpha'];
+
             if ($w['SustainedDps'] !== null) {
                 $sustainedTotal += $w['SustainedDps'];
                 $hasSustained = true;
@@ -403,6 +403,7 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
             foreach ($weapons as $w) {
                 $dpsTotal += $w['Dps'];
                 $alphaTotal += $w['Alpha'];
+
                 if ($w['SustainedDps'] !== null) {
                     $sustainedTotal += $w['SustainedDps'];
                     $hasSustained = true;

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Octfx\ScDataDumper\Tests\Services;
 
 use JsonException;
+use Octfx\ScDataDumper\Commands\LoadTranslations;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
 
 final class ServiceFactoryTest extends ScDataTestCase
 {
@@ -66,12 +69,43 @@ final class ServiceFactoryTest extends ScDataTestCase
         self::assertSame(['Astatine'], $this->resourceTypeClassNames());
     }
 
+    public function test_factory_lookup_uses_its_input_after_loading_translations_from_another_input(): void
+    {
+        $this->buildDump($this->dumpB, 'Bexalite', self::ASTATINE_UUID);
+        $this->writeFile('dump-b/Data/Localization/english/global.ini', 'resource=Bexalite');
+
+        $this->writeFile('dump-a/Data/Localization/english/global.ini', 'resource=Astatine');
+
+        (new ServiceFactory($this->dumpA))->initialize();
+
+        $lookup = ServiceFactory::getFoundryLookupService();
+
+        self::assertSame(
+            'Astatine',
+            $lookup->getResourceTypeByReference(self::ASTATINE_UUID)?->getClassName()
+        );
+
+        $tester = new CommandTester(new LoadTranslations);
+
+        $tester->execute(['scDataPath' => $this->dumpB, 'jsonOutPath' => $this->tempDir]);
+        self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertSame(['resource' => 'Bexalite'], $this->readJsonFile('labels.json'));
+        self::assertSame('Astatine', $lookup->getResourceTypeByReference(self::ASTATINE_UUID)?->getClassName());
+
+        (new ServiceFactory($this->dumpA))->initialize();
+        self::assertSame(
+            'Astatine',
+            ServiceFactory::getFoundryLookupService()->getResourceTypeByReference(self::ASTATINE_UUID)?->getClassName()
+        );
+    }
+
     /**
      * @return list<string>
      */
     private function resourceTypeClassNames(): array
     {
         $names = [];
+
         foreach (ServiceFactory::getFoundryLookupService()->getResourceTypes() as $resourceType) {
             $names[] = $resourceType->getClassName();
         }

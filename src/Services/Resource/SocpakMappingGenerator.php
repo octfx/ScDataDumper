@@ -111,6 +111,7 @@ final class SocpakMappingGenerator extends BaseService
         $caveMappings = [];
 
         $systemDirs = glob($baseDir.DIRECTORY_SEPARATOR.'*', GLOB_ONLYDIR);
+
         if ($systemDirs === false) {
             return;
         }
@@ -120,12 +121,14 @@ final class SocpakMappingGenerator extends BaseService
             $systemKey = ucfirst($systemName);
 
             $socpaks = glob($systemDir.DIRECTORY_SEPARATOR.'*.socpak');
+
             if ($socpaks === false) {
                 continue;
             }
 
             foreach ($socpaks as $socpakPath) {
                 $xml = $this->reader->extractXml($socpakPath);
+
                 if ($xml === null) {
                     continue;
                 }
@@ -134,11 +137,13 @@ final class SocpakMappingGenerator extends BaseService
                 $dom->loadXML($xml);
                 $xpath = new DOMXPath($dom);
                 $nodes = $xpath->query('//ChildObjectContainers/Child');
+
                 if ($nodes === false) {
                     continue;
                 }
 
                 $className = $this->resolveSocpakClassName($socpakPath);
+
                 if ($className === null) {
                     continue;
                 }
@@ -150,6 +155,7 @@ final class SocpakMappingGenerator extends BaseService
 
                     $name = $node->getAttribute('name');
                     $caveInfo = $this->parseCaveReference($name);
+
                     if ($caveInfo === null) {
                         continue;
                     }
@@ -195,6 +201,7 @@ final class SocpakMappingGenerator extends BaseService
         $filename = pathinfo($socpakPath, PATHINFO_FILENAME);
 
         $xml = $this->reader->extractXml($socpakPath);
+
         if ($xml === null) {
             return null;
         }
@@ -204,6 +211,7 @@ final class SocpakMappingGenerator extends BaseService
         $xpath = new DOMXPath($dom);
 
         $nodes = $xpath->query('//ChildObjectContainers/Child');
+
         if ($nodes !== false) {
             foreach ($nodes as $node) {
                 if (! ($node instanceof DOMElement)) {
@@ -211,8 +219,10 @@ final class SocpakMappingGenerator extends BaseService
                 }
 
                 $starMapRecord = $node->getAttribute('starMapRecord');
+
                 if ($starMapRecord !== '') {
                     $resolved = self::$uuidToClassMap[strtolower($starMapRecord)] ?? null;
+
                     if ($resolved !== null && ! $this->isPrivateMiningPoint($resolved)) {
                         return $resolved;
                     }
@@ -221,6 +231,7 @@ final class SocpakMappingGenerator extends BaseService
         }
 
         $match = [];
+
         if (preg_match('/^([a-z]+\d+[a-z]?)/i', $filename, $match)) {
             return ucfirst($match[1]);
         }
@@ -236,6 +247,7 @@ final class SocpakMappingGenerator extends BaseService
     private function seedFromSystemSocpaks(string $baseDir, array &$queue, array &$processed, array &$pinnedSocpaks, array &$parentMappings): void
     {
         $systemDirs = glob($baseDir.DIRECTORY_SEPARATOR.'*', GLOB_ONLYDIR);
+
         if ($systemDirs === false) {
             return;
         }
@@ -243,11 +255,13 @@ final class SocpakMappingGenerator extends BaseService
         foreach ($systemDirs as $systemDir) {
             $systemName = basename($systemDir);
             $systemSocpak = $systemDir.DIRECTORY_SEPARATOR.$systemName.'system.socpak';
+
             if (! file_exists($systemSocpak)) {
                 continue;
             }
 
             $xml = $this->reader->extractXml($systemSocpak);
+
             if ($xml === null) {
                 continue;
             }
@@ -277,6 +291,7 @@ final class SocpakMappingGenerator extends BaseService
                 }
 
                 $name = $child->getAttribute('name');
+
                 if ($name === '' || $this->shouldExcludeChild($name)) {
                     continue;
                 }
@@ -288,12 +303,14 @@ final class SocpakMappingGenerator extends BaseService
                 }
 
                 $socpakPath = $this->resolveSocpakPath($name, $systemDir);
+
                 if ($socpakPath === null) {
                     continue;
                 }
 
                 if (! isset($pinnedSocpaks[$socpakPath])) {
                     $queueKey = $socpakPath.'|'.($childClassName ?? '');
+
                     if (! isset($processed[$queueKey])) {
                         $queue[] = ['socpakPath' => $socpakPath, 'className' => $childClassName, 'pinned' => $pinned];
                     }
@@ -311,29 +328,34 @@ final class SocpakMappingGenerator extends BaseService
     private function seedFromLagrangePoints(string $baseDir, array &$queue, array &$processed, array &$pinnedSocpaks): void
     {
         $systemDirs = glob($baseDir.DIRECTORY_SEPARATOR.'*', GLOB_ONLYDIR);
+
         if ($systemDirs === false) {
             return;
         }
 
         foreach ($systemDirs as $systemDir) {
             $lagrangeDir = $systemDir.DIRECTORY_SEPARATOR.'lagrangepoints';
+
             if (! is_dir($lagrangeDir)) {
                 continue;
             }
 
             $socpaks = glob($lagrangeDir.DIRECTORY_SEPARATOR.'*.socpak');
+
             if ($socpaks === false) {
                 continue;
             }
 
             foreach ($socpaks as $socpakPath) {
                 $dirName = pathinfo($socpakPath, PATHINFO_FILENAME);
+
                 if (! preg_match('/^[a-z]+\d+_l\d+$/i', $dirName)) {
                     continue;
                 }
 
                 $className = $this->lagrangeDirToClassName($dirName);
                 $queueKey = $socpakPath.'|'.$className;
+
                 if (isset($processed[$queueKey])) {
                     continue;
                 }
@@ -353,11 +375,13 @@ final class SocpakMappingGenerator extends BaseService
     {
         foreach (self::MANUAL_MAPPING as $relativePath => $className) {
             $fullPath = $baseDir.DIRECTORY_SEPARATOR.$relativePath;
+
             if (! file_exists($fullPath)) {
                 continue;
             }
 
             $queueKey = $fullPath.'|'.$className;
+
             if (isset($processed[$queueKey])) {
                 continue;
             }
@@ -378,6 +402,7 @@ final class SocpakMappingGenerator extends BaseService
     private function walkQueue(array &$queue, array &$processed, array &$mappings, array &$pinnedUuids, array &$parentMappings): void
     {
         $i = 0;
+
         while (isset($queue[$i])) {
             $item = $queue[$i++];
             $socpakPath = $item['socpakPath'];
@@ -391,8 +416,10 @@ final class SocpakMappingGenerator extends BaseService
             $processed[$queueKey] = true;
 
             $hppUuid = $this->extractHppUuid($socpakPath);
+
             if ($hppUuid !== null && $hppUuid !== self::NULL_UUID && $className !== null && $this->isHppUuid($hppUuid) && $this->shouldExtractMapping($pinned, $hppUuid, $pinnedUuids)) {
                 $mappings[$hppUuid][] = $className;
+
                 if ($pinned) {
                     $pinnedUuids[$hppUuid] = true;
                 }
@@ -410,6 +437,7 @@ final class SocpakMappingGenerator extends BaseService
     private function enqueueChildren(string $socpakPath, ?string $parentClassName, bool $pinned, array &$queue, array &$processed, array &$parentMappings): void
     {
         $xml = $this->reader->extractXml($socpakPath);
+
         if ($xml === null) {
             return;
         }
@@ -419,6 +447,7 @@ final class SocpakMappingGenerator extends BaseService
         $xpath = new DOMXPath($dom);
 
         $nodes = $xpath->query('//ChildObjectContainers/Child');
+
         if ($nodes === false) {
             return;
         }
@@ -431,6 +460,7 @@ final class SocpakMappingGenerator extends BaseService
             }
 
             $name = $node->getAttribute('name');
+
             if ($name === '' || $this->shouldExcludeChild($name)) {
                 continue;
             }
@@ -442,11 +472,13 @@ final class SocpakMappingGenerator extends BaseService
             }
 
             $childPath = $this->resolveSocpakPath($name, $systemDir);
+
             if ($childPath === null) {
                 continue;
             }
 
             $queueKey = $childPath.'|'.($childClassName ?? '');
+
             if (! isset($processed[$queueKey])) {
                 $queue[] = ['socpakPath' => $childPath, 'className' => $childClassName, 'pinned' => $pinned];
             }
@@ -463,8 +495,10 @@ final class SocpakMappingGenerator extends BaseService
         }
 
         $starMapRecord = $node->getAttribute('starMapRecord');
+
         if ($starMapRecord !== '') {
             $resolved = self::$uuidToClassMap[strtolower($starMapRecord)] ?? null;
+
             if ($resolved !== null && ! $this->isPrivateMiningPoint($resolved)) {
                 return $resolved;
             }
@@ -477,6 +511,7 @@ final class SocpakMappingGenerator extends BaseService
     {
         $needle = 'ObjectContainers'.DIRECTORY_SEPARATOR.'PU'.DIRECTORY_SEPARATOR.'system'.DIRECTORY_SEPARATOR;
         $puSystemPos = strpos($socpakPath, $needle);
+
         if ($puSystemPos === false) {
             return dirname($socpakPath);
         }
@@ -500,8 +535,10 @@ final class SocpakMappingGenerator extends BaseService
         ];
 
         foreach ($searchDirs as $dir) {
-            if ($this->reader->fileExistsInDir($filename, $dir)) {
-                return $dir.DIRECTORY_SEPARATOR.$filename;
+            $matchedName = $this->reader->findFileInDir($filename, $dir);
+
+            if ($matchedName !== null) {
+                return $dir.DIRECTORY_SEPARATOR.$matchedName;
             }
         }
 
@@ -510,9 +547,10 @@ final class SocpakMappingGenerator extends BaseService
             $basePath = dirname($systemDir, 2);
             $fullPath = $basePath.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
             $dir = dirname($fullPath);
-            $base = basename($fullPath);
-            if ($this->reader->fileExistsInDir($base, $dir)) {
-                return $fullPath;
+            $matchedName = $this->reader->findFileInDir(basename($fullPath), $dir);
+
+            if ($matchedName !== null) {
+                return $dir.DIRECTORY_SEPARATOR.$matchedName;
             }
         }
 
@@ -577,6 +615,7 @@ final class SocpakMappingGenerator extends BaseService
 
             if (str_ends_with($name, '.soc')) {
                 $content = $zip->getFromIndex($i);
+
                 if ($content !== false && preg_match('/preset\\x00([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i', $content, $matches)) {
                     $hppUuid = strtolower($matches[1]);
                 }
@@ -601,6 +640,7 @@ final class SocpakMappingGenerator extends BaseService
         }
 
         $this->hppUuidSet = [];
+
         foreach (self::$classToUuidMap as $className => $uuid) {
             if (str_starts_with((string) $className, 'HPP_') || str_starts_with((string) $className, 'AsteroidCluster_')) {
                 $this->hppUuidSet[strtolower($uuid)] = true;

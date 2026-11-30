@@ -196,6 +196,16 @@ composer test:coverage   # with coverage
 
 Add or update the narrowest test that proves the behavior: document/format tests for typed helper or output changes, command tests for export orchestration or file-writing.
 
+## PHP Lint
+
+CI runs `composer lint` against the pull request base. Run `composer lint` locally to check changed PHP files against `origin/master`. Stage new files before running the check. Set `LINT_BASE` for a different base.
+
+The comment rule rejects added or edited comments, including PHPDoc. It leaves unchanged comments alone. Use names and native types instead.
+
+The padding rule checks changed statement boundaries. Leave a blank line before returns and after multiline expressions. Leave a blank line on both sides of blocks and assignment groups. Consecutive assignments may stay together. Pint still handles general formatting.
+
+Register custom fixers in `.php-cs-fixer.dist.php`. The lint command reports violations without editing files.
+
 ## Contributor Checklist
 
 - Start from the owning command, then trace into service, document, and format layers.

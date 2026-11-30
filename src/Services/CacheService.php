@@ -37,13 +37,16 @@ final readonly class CacheService
         /** @var SplFileInfo $file */
         foreach ($iterator as $file) {
             $this->io->progressAdvance();
+
             if ($file->isFile() && $file->getExtension() === 'xml') {
                 $filePath = $file->getRealPath();
+
                 if (! is_string($filePath)) {
                     continue;
                 }
 
                 $parsed = $this->parseRootClassInfo($filePath);
+
                 if ($parsed === null) {
                     continue;
                 }
@@ -51,6 +54,7 @@ final readonly class CacheService
                 $normalizedFilePath = str_replace('\\', '/', $filePath);
 
                 $classToPathMap[$parsed['docType']] ??= [];
+
                 if (
                     $parsed['isSynthesizedNoDot'] === true &&
                     isset($classToPathMap[$parsed['docType']][$parsed['className']]) &&
@@ -71,6 +75,7 @@ final readonly class CacheService
 
                 if ($parsed['docType'] === 'EntityClassDefinition') {
                     $entityMetadata = $this->extractEntityMetadata($filePath);
+
                     if ($entityMetadata !== null) {
                         $classToTypeMap[$parsed['docType'].'.'.$parsed['className']] = $entityMetadata['type'];
                         $entityMetadataMap[$parsed['className']] = [
@@ -89,6 +94,7 @@ final readonly class CacheService
         // array_flip() casts numeric-string keys (e.g. class name "987") to int;
         // build the map manually to keep all keys as strings.
         $classToUuidMap = [];
+
         foreach ($uuidToClassMap as $uuid => $className) {
             $classToUuidMap[(string) $className] = $uuid;
         }
@@ -127,6 +133,8 @@ final readonly class CacheService
             fwrite($ref, json_encode($array, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
             fclose($ref);
         }
+
+        BaseService::invalidateRecordMaps($this->scDataDir);
     }
 
     /**
@@ -135,6 +143,7 @@ final readonly class CacheService
     private function parseRootClassInfo(string $filePath): ?array
     {
         $reader = XMLReader::open($filePath, null, LIBXML_NONET | LIBXML_COMPACT);
+
         if (! $reader) {
             return null;
         }
@@ -146,6 +155,7 @@ final readonly class CacheService
                 }
 
                 $uuid = (string) ($reader->getAttribute('__ref') ?? '');
+
                 if ($uuid === '') {
                     return null;
                 }
@@ -155,6 +165,7 @@ final readonly class CacheService
                 $rootPath = (string) ($reader->getAttribute('__path') ?? '');
 
                 [$docType, $className, $isSynthesizedNoDot] = $this->resolveDocTypeAndClassName($rootName, $rootPath, $filePath);
+
                 if ($docType === '' || $className === '') {
                     return null;
                 }
@@ -180,6 +191,7 @@ final readonly class CacheService
     private function resolveDocTypeAndClassName(string $rootName, string $rootPath, string $filePath): array
     {
         $dotPosition = strpos($rootName, '.');
+
         if ($dotPosition !== false) {
             return [
                 substr($rootName, 0, $dotPosition),
@@ -189,6 +201,7 @@ final readonly class CacheService
         }
 
         $className = $this->extractFileStem($rootPath);
+
         if ($className === '') {
             $className = pathinfo($filePath, PATHINFO_FILENAME);
         }
@@ -208,6 +221,7 @@ final readonly class CacheService
 
         $normalizedPath = str_replace('\\', '/', $filePath);
         $baseName = basename($normalizedPath);
+
         if ($baseName === '' || $baseName === '.' || $baseName === '..') {
             return '';
         }
@@ -221,6 +235,7 @@ final readonly class CacheService
     private function extractEntityMetadata(string $filePath): ?array
     {
         $reader = XMLReader::open($filePath, null, LIBXML_NONET | LIBXML_COMPACT);
+
         if (! $reader) {
             return null;
         }
@@ -234,6 +249,7 @@ final readonly class CacheService
                 if ($reader->name === 'AttachDef') {
                     $type = $reader->getAttribute('Type');
                     $subType = $reader->getAttribute('SubType');
+
                     if ($type !== null && $type !== '') {
                         return [
                             'type' => $type,

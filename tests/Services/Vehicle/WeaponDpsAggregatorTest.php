@@ -8,6 +8,7 @@ use Octfx\ScDataDumper\Services\Vehicle\StandardisedPartWalker;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleDataContext;
 use Octfx\ScDataDumper\Services\Vehicle\WeaponDpsAggregator;
 use Octfx\ScDataDumper\Tests\Fixtures\BuildsTestItems;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class WeaponDpsAggregatorTest extends TestCase
@@ -53,15 +54,22 @@ final class WeaponDpsAggregatorTest extends TestCase
             'Vanduul_LaserBeam_S12_TSG' => 200000.0,
         ];
 
+        $aggregator = new WeaponDpsAggregator(new StandardisedPartWalker);
+
         foreach ($beams as $className => $dps) {
             $beam = $this->makeItem('WeaponGun.Gun', [
                 'ClassName' => $className,
-                'Weapon' => ['Modes' => [
-                    ['FireType' => 'beam', 'Dps' => 1000, 'DamagePerSecond' => 300000, 'Alpha' => 0],
-                    ['FireType' => 'beam', 'DamagePerSecond' => $dps, 'Alpha' => 0],
-                ]],
+                'Weapon' => [
+                    'Damage' => null,
+                    'Modes' => [
+                        ['FireType' => 'beam', 'Dps' => 1000, 'DamagePerSecond' => 300000, 'Alpha' => 0],
+                        ['FireType' => 'beam', 'DamagePerSecond' => $dps, 'Alpha' => 0],
+                    ],
+                ],
             ]);
             $weaponry = $this->calculateForItems([$beam])['Weaponry'] ?? [];
+
+            self::assertSame(['Dps' => $dps, 'Alpha' => 0.0], $aggregator->installedCombatStats($beam), $className);
 
             self::assertArrayHasKey('FixedWeapons', $weaponry, $className);
             $row = $weaponry['FixedWeapons']['Weapons'][0];
@@ -71,6 +79,31 @@ final class WeaponDpsAggregatorTest extends TestCase
             self::assertNull($row['SustainedDps']);
             self::assertSame($dps, $weaponry['PilotDps']);
         }
+    }
+
+    #[TestWith([['DpsTotal' => 120, 'Burst' => 240, 'Sustained' => 0], ['Dps' => 120.0, 'SustainedDps' => 0.0]], 'total before burst')]
+    #[TestWith([['DpsTotal' => 0, 'Burst' => 240, 'AlphaTotal' => 10], ['Dps' => 0.0, 'Alpha' => 10.0]], 'reported zero DPS')]
+    #[TestWith([['AlphaTotal' => 10], ['Alpha' => 10.0]], 'missing aggregate DPS')]
+    #[TestWith([['Burst' => 120], ['Dps' => 120.0]], 'burst fallback')]
+    public function test_aggregate_damage_blocks_mode_fallback(array $damage, array $expectedStats): void
+    {
+        $item = $this->makeItem('WeaponGun.Gun', ['Weapon' => [
+            'Damage' => $damage,
+            'Modes' => [['Dps' => 1000, 'Alpha' => 80]],
+        ]]);
+        $aggregator = new WeaponDpsAggregator(new StandardisedPartWalker);
+
+        self::assertSame($expectedStats, $aggregator->installedCombatStats($item));
+
+        $weaponry = $this->calculateForItems([$item])['Weaponry'];
+        $fixed = $weaponry['FixedWeapons'];
+        $row = $fixed['Weapons'][0];
+
+        self::assertSame($expectedStats['Dps'] ?? 0.0, $row['Dps']);
+        self::assertSame($expectedStats['Alpha'] ?? 0.0, $row['Alpha']);
+        self::assertSame($expectedStats['SustainedDps'] ?? null, $row['SustainedDps']);
+        self::assertSame($expectedStats['SustainedDps'] ?? null, $fixed['SustainedDpsTotal']);
+        self::assertArrayNotHasKey('PilotSustainedDps', $weaponry);
     }
 
     public function test_turret_weapons_grouped_by_hardpoint(): void
@@ -155,14 +188,17 @@ final class WeaponDpsAggregatorTest extends TestCase
         self::assertSame(10, $weaponry['Countermeasures']['Noise']);
     }
 
-    public function test_weapon_without_damage_skipped(): void
+    public function test_modes_without_dps_contribute_only_to_installed_stats(): void
     {
+        $alphaOnly = $this->makeItem('WeaponGun.Gun', ['Weapon' => ['Modes' => [['Alpha' => 100]]]]);
         $result = $this->calculateForItems([
             $this->makeItem('WeaponGun.Gun', ['Weapon' => null]),
-            $this->makeItem('WeaponGun.Gun', ['Weapon' => ['Modes' => [['Alpha' => 100]]]]),
+            $alphaOnly,
         ]);
+        $aggregator = new WeaponDpsAggregator(new StandardisedPartWalker);
 
         self::assertSame([], $result);
+        self::assertSame(['Alpha' => 100.0], $aggregator->installedCombatStats($alphaOnly));
     }
 
     public function test_mixed_loadout(): void

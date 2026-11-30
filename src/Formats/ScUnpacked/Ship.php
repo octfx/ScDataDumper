@@ -472,15 +472,15 @@ final class Ship extends BaseFormat
             $summary['DriveCharacteristics'] = $calculatedData['DriveCharacteristics'];
         }
 
-        $sourcePorts = [];
-        $loadout = $this->buildLoadout($standardisedParts, $sourcePorts);
+        $sourcePortsById = [];
+        $loadout = $this->buildLoadout($standardisedParts);
 
         if (! empty($loadout)) {
             if (! empty($turretControlMap)) {
                 $this->markPilotSlaveable($loadout, $turretControlMap);
             }
 
-            $loadout = (new LoadoutPortIdentityAnnotator)->annotate($loadout);
+            $loadout = (new LoadoutPortIdentityAnnotator)->annotate($loadout, $sourcePortsById);
             $loadout = (new TurretDpsEnricher)->enrich($loadout, $calculatedData);
             $data['loadout'] = $loadout;
         }
@@ -522,7 +522,7 @@ final class Ship extends BaseFormat
 
         $operatingStations = (new OperatingStationResolver)->resolve($this->vehicleWrapper->vehicle, $loadout);
         [$data['MountingPositions'], $issues] = (new MountingPositionBuilder)->build(
-            $loadout, $sourcePorts, $operatingStations,
+            $loadout, $sourcePortsById, $operatingStations,
             [
                 'MannedTurrets' => $calculatedData['MannedTurrets'] ?? [],
                 'RemoteTurrets' => $calculatedData['RemoteTurrets'] ?? [],
@@ -726,6 +726,8 @@ final class Ship extends BaseFormat
             $entry['PortTags'] = array_values(array_unique($portTags));
         }
 
+        $entry[LoadoutPortIdentityAnnotator::UNEXPORTED_SOURCE_PORT] = $port;
+
         return $entry;
     }
 
@@ -760,7 +762,7 @@ final class Ship extends BaseFormat
      * Build loadout array from standardised parts.
      * Flattens all categories into a single loadout array.
      */
-    private function buildLoadout(array $standardisedParts, array &$sourcePorts): array
+    private function buildLoadout(array $standardisedParts): array
     {
         $loadout = [];
         $walker = new StandardisedPartWalker;
@@ -777,7 +779,6 @@ final class Ship extends BaseFormat
 
             if ($loadoutEntry !== null) {
                 $loadout[] = $loadoutEntry;
-                $sourcePorts[] = $port;
             }
         }
 

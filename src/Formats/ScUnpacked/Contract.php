@@ -89,11 +89,13 @@ final class Contract extends BaseFormat
     private function getTemplatePropertyOverrides(): array
     {
         $templateRef = $this->entry->getTemplateReference();
+
         if ($templateRef === null) {
             return [];
         }
 
         $template = ServiceFactory::getFoundryLookupService()->getContractTemplateByReference($templateRef);
+
         if ($template === null) {
             return [];
         }
@@ -103,6 +105,7 @@ final class Contract extends BaseFormat
 
         foreach ($nodes as $node) {
             $doc = MissionPropertyOverride::fromNode($node->getNode(), $this->entry->isReferenceHydrationEnabled());
+
             if ($doc instanceof MissionPropertyOverride) {
                 $results[] = $doc;
             }
@@ -193,9 +196,7 @@ final class Contract extends BaseFormat
             }
         }
 
-        $displayTitle = $this->buildDisplayTextFromMissionTokens($title, $missionTokens);
-        $displayDescription = $this->buildDisplayTextFromMissionTokens($description, $missionTokens);
-        $missionTokens = $this->resolveTokenValueReferences($missionTokens ?? []);
+        $missionText = $this->renderMissionTextFields($title, $description, $missionTokens);
 
         return $this->transformArrayKeysToPascalCase($this->removeNullValuesPreservingEmptyArrays([
             'uuid' => $this->entry->getId(),
@@ -205,12 +206,10 @@ final class Contract extends BaseFormat
             'mission_giver' => $missionGiver,
             'title' => $title,
             'title_key' => $titleKey,
-            'display_title' => $displayTitle,
             'description' => $description,
             'description_key' => $descriptionKey,
-            'display_description' => $displayDescription,
+            ...$missionText,
             'location_pools' => $locationPools,
-            'mission_tokens' => $missionTokens,
             ...$mergedRewards,
             'hauling_orders' => $haulingOrders,
             ...$this->buildRequirements(),
@@ -493,6 +492,7 @@ final class Contract extends BaseFormat
         );
 
         $scopeName = null;
+
         if ($prereq['scope'] !== null) {
             $scope = $lookup->getReputationScopeByReference($prereq['scope']);
             $scopeName = $scope?->getScopeName();
@@ -533,6 +533,7 @@ final class Contract extends BaseFormat
         }
 
         $localities = [];
+
         foreach (array_keys($localityUuids) as $uuid) {
             $locality = $lookup->getMissionLocalityByReference($uuid);
 
@@ -861,21 +862,25 @@ final class Contract extends BaseFormat
     private function buildHaulingOrderRoutingMap(array $overrides): array
     {
         $templateRef = $this->entry->getTemplateReference();
+
         if ($templateRef === null) {
             return [];
         }
 
         $template = ServiceFactory::getFoundryLookupService()->getContractTemplateByReference($templateRef);
+
         if ($template === null) {
             return [];
         }
 
         $routes = $template->getAll('objectiveTokens/ObjectiveToken/objectiveHandler/ObjectiveHandler_Hauling/haulingOrders/HaulingOrder_Property');
+
         if ($routes === []) {
             return [];
         }
 
         $cargoVars = [];
+
         foreach ($overrides as $override) {
             $name = $override->getMissionVariableName();
 
@@ -885,6 +890,7 @@ final class Contract extends BaseFormat
         }
 
         $map = [];
+
         foreach ($routes as $route) {
             $edge = $this->decodeRoutingEdge($route, $cargoVars);
 
@@ -906,6 +912,7 @@ final class Contract extends BaseFormat
     private function decodeRoutingEdge(Element $route, array $cargoVars): ?array
     {
         $ops = $route->getAll('ancestor::ObjectiveToken/properties/ObjectiveProperty_Referenced');
+
         if ($ops === []) {
             return null;
         }
@@ -985,16 +992,19 @@ final class Contract extends BaseFormat
     private function buildTemplateObjectiveHaulingOrders(): array
     {
         $templateRef = $this->entry->getTemplateReference();
+
         if ($templateRef === null) {
             return [];
         }
 
         $template = ServiceFactory::getFoundryLookupService()->getContractTemplateByReference($templateRef);
+
         if ($template === null) {
             return [];
         }
 
         $nodes = $template->getAll('objectiveTokens/ObjectiveToken/objectiveHandler/ObjectiveHandler_Hauling/haulingOrders/*');
+
         if ($nodes === []) {
             return [];
         }
@@ -1110,6 +1120,7 @@ final class Contract extends BaseFormat
         } elseif ($kind === 'MissionItem') {
             // <item value="ObjectiveProperty_Referenced[hex]"/> -> template variable -> entry override.
             $resolved = $this->resolveTemplateMissionItemOrder($node, $overrides, $itemService, $lookup);
+
             if ($resolved === []) {
                 return [];
             }
@@ -1185,6 +1196,7 @@ final class Contract extends BaseFormat
         FoundryLookupService $lookup,
     ): array {
         $itemRef = $node->get('item@value');
+
         if (! is_string($itemRef) || ! preg_match('/ObjectiveProperty_Referenced\[([0-9A-Fa-f]+)\]/', $itemRef, $m)) {
             return [];
         }
@@ -1196,6 +1208,7 @@ final class Contract extends BaseFormat
         // (e.g. eliminateall_courier: EliminateAll token has 12 properties, Courier token
         // has the hauling node) and lands on the wrong missionVariableName.
         $ops = $node->getAll('ancestor::ObjectiveToken/properties/ObjectiveProperty_Referenced');
+
         if ($ops === []) {
             return [];
         }
@@ -1253,11 +1266,13 @@ final class Contract extends BaseFormat
             }
 
             $value = $override->getValue();
+
             if (! ($value instanceof MissionItemValue)) {
                 continue;
             }
 
             $specific = $value->getSpecificItems();
+
             if ($specific !== []) {
                 $results = [];
 
@@ -1450,6 +1465,7 @@ final class Contract extends BaseFormat
     private function resolveMissionItemDisplayName(string $missionItemUuid, ItemService $itemService, FoundryLookupService $lookup): ?string
     {
         $entityClassUuid = $lookup->resolveMissionItemEntityClass($missionItemUuid);
+
         if ($entityClassUuid !== null) {
             return $itemService->getByReference($entityClassUuid)?->getDisplayName();
         }
@@ -1657,6 +1673,7 @@ final class Contract extends BaseFormat
         // ContractResult_Item nodes are unconditional always-awarded items with no grouping in source
         $unconditionalItems = [];
         $unconditionalOwner = false;
+
         foreach ($results->getItemResults() as $item) {
             $entity = $item['entityClass'] !== null
                 ? $itemService->getByReference($item['entityClass'])
@@ -1832,12 +1849,14 @@ final class Contract extends BaseFormat
             $pairs = [];
 
             $results = $sibling->getResults();
+
             if ($results !== null) {
                 foreach ($results->getLegacyReputationRewards() as $reward) {
                     $pairs[] = [$reward['factionReputation'], $reward['reputationScope']];
                 }
 
                 $calcRep = $results->getCalculatedReputation();
+
                 if ($calcRep !== null) {
                     $pairs[] = [$calcRep['factionReputation'] ?? null, $calcRep['reputationScope'] ?? null];
                 }
@@ -1868,6 +1887,7 @@ final class Contract extends BaseFormat
         $dominantFaction = array_key_first($factionTally);
 
         $dominantScope = null;
+
         if (isset($scopeByFaction[$dominantFaction])) {
             arsort($scopeByFaction[$dominantFaction]);
             $dominantScope = array_key_first($scopeByFaction[$dominantFaction]);
@@ -2198,122 +2218,17 @@ final class Contract extends BaseFormat
         return $last;
     }
 
-    /**
-     * Resolve StringHash override values for a contract property.
-     *
-     * @return list<string>|null Resolved display strings, or null.
-     */
-    private function resolveContractStringHashValues(MissionPropertyOverride $override): ?array
-    {
-        $value = $override->getValue();
-
-        if (! ($value instanceof StringHashValue)) {
-            return null;
-        }
-
-        $values = [];
-
-        foreach ($value->getOptions() as $option) {
-            $raw = $option['textId'] ?? $option['value'] ?? null;
-
-            if (! is_string($raw) || $raw === '' || $raw === '@LOC_UNINITIALIZED' || $raw === '@LOC_EMPTY') {
-                continue;
-            }
-
-            $translated = str_starts_with($raw, '@')
-                ? ServiceFactory::getLocalizationService()->translateValue($raw, true)
-                : $raw;
-
-            if ($translated !== null && $translated !== '') {
-                $values[] = $translated;
-            }
-        }
-
-        return $values !== [] ? $values : null;
-    }
-
-    /**
-     * @return list<string>|null Resolved org display strings, or null.
-     */
-    private function resolveContractOrgValues(MissionPropertyOverride $override, ?string $variant): ?array
-    {
-        $value = $override->getValue();
-
-        if (! ($value instanceof OrganizationValue)) {
-            return null;
-        }
-
-        $organizationUuids = $value->getOrganizations();
-
-        if ($organizationUuids === []) {
-            return null;
-        }
-
-        $variantTagUuid = $variant !== null ? $this->resolveTagUuidByName($variant) : null;
-
-        if ($variant !== null && $variantTagUuid === null) {
-            return null;
-        }
-
-        $values = [];
-
-        foreach ($organizationUuids as $organizationUuid) {
-            $organization = ServiceFactory::getFoundryLookupService()
-                ->getMissionOrganizationByReference($organizationUuid);
-
-            if ($organization === null) {
-                continue;
-            }
-
-            if ($variantTagUuid !== null) {
-                foreach ($organization->getAll(
-                    sprintf('stringVariants/variants/MissionStringVariant[@tag="%s"]@string', $variantTagUuid),
-                    raw: true,
-                ) as $raw) {
-                    if (! is_string($raw) || $raw === '') {
-                        continue;
-                    }
-
-                    $translated = str_starts_with($raw, '@')
-                        ? ServiceFactory::getLocalizationService()->translateValue($raw, true)
-                        : $raw;
-
-                    if ($translated !== null && $translated !== '') {
-                        $values[] = $translated;
-                    }
-                }
-
-                continue;
-            }
-
-            $raw = $organization->getStringValue('stringVariants/variants/MissionStringVariant@string');
-
-            if ($raw !== null && $raw !== '') {
-                $translated = str_starts_with($raw, '@')
-                    ? ServiceFactory::getLocalizationService()->translateValue($raw, true)
-                    : $raw;
-
-                if ($translated !== null && $translated !== '') {
-                    $values[] = $translated;
-                }
-            }
-        }
-
-        return $values !== [] ? $values : null;
-    }
-
-    /**
-     * Dispatch contract property token resolution by override value type.
-     *
-     * @return list<string>|null Resolved display strings, or null.
-     */
     private function resolveContractPropertyTokenValues(MissionPropertyOverride $override, ?string $variant): ?array
     {
-        $typeName = $override->getValueTypeName();
+        if (! in_array($override->getValueTypeName(), ['MissionPropertyValue_Organization', 'MissionPropertyValue_StringHash'], true)) {
+            return null;
+        }
 
-        return match ($typeName) {
-            'MissionPropertyValue_Organization' => $this->resolveContractOrgValues($override, $variant),
-            'MissionPropertyValue_StringHash' => $this->resolveContractStringHashValues($override),
+        $value = $override->getValue();
+
+        return match (true) {
+            $value instanceof OrganizationValue => $this->resolveOrganizationTokenValues($value->getOrganizations(), $variant),
+            $value instanceof StringHashValue => $this->resolveTokenOptionValues($value->getOptions()),
             default => null,
         };
     }

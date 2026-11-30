@@ -905,20 +905,18 @@ final class OperatingStationsOutputTest extends ScDataTestCase
         return ['HardpointName' => $name, 'Type' => $type, 'MinSize' => 1, 'MaxSize' => 3];
     }
 
-    private function identifyChildren(array &$entry): void
+    private function identifySourcePort(array &$entry, string $portId, array &$sourcePortsById): array
     {
+        $entry['PortId'] = $portId;
+        $ports = [];
+
         foreach ($entry['Loadout'] ?? [] as $i => $child) {
-            $child['PortId'] = $entry['PortId'].".loadout.$i";
-            $this->identifyChildren($child);
+            $ports[] = $this->identifySourcePort($child, "$portId.loadout.$i", $sourcePortsById);
             $entry['Loadout'][$i] = $child;
         }
-    }
 
-    private function sourcePort(array $entry): array
-    {
-        return ['Types' => [$entry['Type']], 'InstalledItem' => ['stdItem' => [
-            'Type' => $entry['Type'], 'ClassName' => $entry['ClassName'] ?? '',
-            'Ports' => array_map($this->sourcePort(...), $entry['Loadout'] ?? []),
+        return $sourcePortsById[$portId] = ['Types' => [$entry['Type']], 'InstalledItem' => ['stdItem' => [
+            'Type' => $entry['Type'], 'ClassName' => $entry['ClassName'] ?? '', 'Ports' => $ports,
         ]]];
     }
 
@@ -931,16 +929,16 @@ final class OperatingStationsOutputTest extends ScDataTestCase
         $this->initializeMinimalItemServices();
         $vehicle = new Vehicle;
         $vehicle->load($this->writeFile('vehicle.xml', '<Vehicle><Parts>'.$parts.'</Parts></Vehicle>'));
-        $ports = [];
+
+        $sourcePortsById = [];
 
         foreach ($loadout as $i => &$entry) {
-            $entry['PortId'] = "loadout.$i";
-            $this->identifyChildren($entry);
-            $ports[] = $this->sourcePort($entry);
+            $this->identifySourcePort($entry, "loadout.$i", $sourcePortsById);
         }
 
         unset($entry);
-        [$positions] = (new MountingPositionBuilder)->build($loadout, $ports, (new OperatingStationResolver)->resolve($vehicle, $loadout));
+
+        [$positions] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, (new OperatingStationResolver)->resolve($vehicle, $loadout));
 
         return $positions;
     }

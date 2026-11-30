@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Tests\Commands;
 
+use Octfx\ScDataDumper\Commands\GenerateCache;
 use Octfx\ScDataDumper\Commands\LoadStarmap;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\Console\Tester\CommandTester;
 use ZipArchive;
 
@@ -211,50 +213,34 @@ final class LoadStarmapCommandTest extends ScDataTestCase
         ]);
     }
 
-    public function test_execute_extracts_entities_from_external_sub_socpak(): void
+    #[TestWith(['planet'], 'same case')]
+    #[TestWith(['Planet'], 'mixed case')]
+    public function test_execute_loads_station_from_first_socpak_search_folder(string $archiveStem): void
     {
-        $planetPath = $this->writeFile(
+        $this->writeFile('Data/Game2.xml', '<Game2 />');
+        $this->writeFile(
             'Game2/libs/foundry/records/starmap/pu/system/stanton/test_planet.xml',
             <<<'XML'
             <StarMapObject.TestPlanet name="Test Planet" __type="StarMapObject" __ref="31000000-0000-0000-0000-000000000001" __path="libs/foundry/records/starmap/pu/system/stanton/test_planet.xml" />
             XML
         );
-        $stationPath = $this->writeFile(
+
+        $this->writeFile(
             'Game2/libs/foundry/records/starmap/pu/system/stanton/test_station.xml',
             <<<'XML'
             <StarMapObject.TestStation name="Test Station" __type="StarMapObject" __ref="31000000-0000-0000-0000-000000000003" __path="libs/foundry/records/starmap/pu/system/stanton/test_station.xml" />
             XML
         );
 
-        $this->writeCacheFiles(
-            classToPathMap: [
-                'StarMapObject' => [
-                    'TestPlanet' => $planetPath,
-                    'TestStation' => $stationPath,
-                ],
-            ],
-            uuidToClassMap: [
-                '31000000-0000-0000-0000-000000000001' => 'TestPlanet',
-                '31000000-0000-0000-0000-000000000003' => 'TestStation',
-            ],
-            classToUuidMap: [
-                'TestPlanet' => '31000000-0000-0000-0000-000000000001',
-                'TestStation' => '31000000-0000-0000-0000-000000000003',
-            ],
-            uuidToPathMap: [
-                '31000000-0000-0000-0000-000000000001' => $planetPath,
-                '31000000-0000-0000-0000-000000000003' => $stationPath,
-            ],
-        );
+        $systemFolder = 'Data/ObjectContainers/PU/system/stanton';
 
-        // System socpak references an external planet socpak
         $this->writeSocpak(
-            'Data/ObjectContainers/PU/system/stanton/stantonsystem.socpak',
+            $systemFolder.'/stantonsystem.socpak',
             'stantonsystem.xml',
             <<<'XML'
             <ObjectContainer>
               <ChildObjectContainers>
-                <Child external="1" name="Data/objectcontainers/pu/system/stanton/stanton1.socpak" pos="1000,2000,3000" starMapRecord="31000000-0000-0000-0000-000000000001" entityName="planet_test">
+                <Child external="1" name="Data/objectcontainers/pu/system/stanton/planet.socpak" pos="1000,2000,3000" starMapRecord="31000000-0000-0000-0000-000000000001" entityName="planet_test">
                   <ChildObjectContainers />
                 </Child>
               </ChildObjectContainers>
@@ -262,20 +248,33 @@ final class LoadStarmapCommandTest extends ScDataTestCase
             XML
         );
 
-        // Planet sub-socpak contains a station with position relative to the planet
         $this->writeSocpak(
-            'Data/ObjectContainers/PU/system/stanton/stanton1.socpak',
-            'stanton1.xml',
+            $systemFolder.'/'.$archiveStem.'.socpak',
+            $archiveStem.'.xml',
             <<<'XML'
             <ObjectContainer>
               <ChildObjectContainers>
-                <Child external="1" name="" pos="500,600,700" starMapRecord="31000000-0000-0000-0000-000000000003" entityName="station_test">
+                <Child external="1" name="station.socpak" pos="500,600,700" starMapRecord="31000000-0000-0000-0000-000000000003" entityName="station_test">
                   <ChildObjectContainers />
                 </Child>
               </ChildObjectContainers>
             </ObjectContainer>
             XML
         );
+
+        if ($archiveStem === 'Planet' && is_file($this->tempDir.'/'.$systemFolder.'/planet.socpak')) {
+            self::markTestSkipped('Set TMPDIR to case-sensitive storage to test mixed-case archives.');
+        }
+
+        $this->writeSocpak(
+            $systemFolder.'/lagrangepoints/planet.socpak',
+            'planet.xml',
+            '<ObjectContainer />',
+        );
+
+        $cacheTester = new CommandTester(new GenerateCache);
+
+        self::assertSame(0, $cacheTester->execute(['path' => $this->tempDir]));
 
         $tester = new CommandTester(new LoadStarmap);
         $exitCode = $tester->execute([
@@ -293,6 +292,7 @@ final class LoadStarmapCommandTest extends ScDataTestCase
 
         // Build a name-keyed map for order-independent assertions
         $byName = [];
+
         foreach ($positions['entities'] as $entity) {
             $byName[$entity['name']] = $entity;
         }
@@ -311,6 +311,10 @@ final class LoadStarmapCommandTest extends ScDataTestCase
             $byName['Test Station']['y'],
             $byName['Test Station']['z'],
         ]);
+
+        $parents = $this->readJsonFile('socpak_parent_mappings.json');
+
+        self::assertSame('TestPlanet', $parents['TestStation'] ?? null);
     }
 
     private function writeSocpak(string $relativePath, string $entryName, string $xml): void

@@ -23,6 +23,8 @@ abstract class BaseService
 
     protected readonly string $entityMetadataMapPath;
 
+    private static ?string $recordMapsSourceDir = null;
+
     /**
      * Maps UUID to a file Path
      *
@@ -90,6 +92,12 @@ abstract class BaseService
             }
         }
 
+        $sourceDir = self::resolveRecordMapsSourceDir($this->scDataDir);
+
+        if (self::$recordMapsSourceDir !== $sourceDir) {
+            self::resetSharedState();
+        }
+
         if (empty(self::$uuidToPathMap)) {
             self::$uuidToPathMap = json_decode(file_get_contents($this->uuidToPathMapPath), true, 512, JSON_THROW_ON_ERROR);
         }
@@ -107,6 +115,7 @@ abstract class BaseService
 
             // json_decode casts numeric-string object keys to ints; re-stringify to keep class names usable
             self::$classToUuidMap = [];
+
             foreach ($rawClassToUuidMap as $className => $uuid) {
                 self::$classToUuidMap[(string) $className] = $uuid;
             }
@@ -123,6 +132,8 @@ abstract class BaseService
         }
 
         $this->validateCachePaths();
+
+        self::$recordMapsSourceDir = $sourceDir;
     }
 
     /**
@@ -256,8 +267,28 @@ abstract class BaseService
         }
     }
 
+    public static function hasSelectedRecordMaps(string $scDataDir): bool
+    {
+        return self::$recordMapsSourceDir === self::resolveRecordMapsSourceDir($scDataDir);
+    }
+
+    public static function invalidateRecordMaps(string $scDataDir): void
+    {
+        if (self::hasSelectedRecordMaps($scDataDir)) {
+            self::resetSharedState();
+        }
+    }
+
+    private static function resolveRecordMapsSourceDir(string $scDataDir): string
+    {
+        $resolvedDir = realpath($scDataDir);
+
+        return str_replace('\\', '/', $resolvedDir === false ? $scDataDir : $resolvedDir);
+    }
+
     public static function resetSharedState(): void
     {
+        self::$recordMapsSourceDir = null;
         self::$uuidToPathMap = [];
         self::$uuidToClassMap = [];
         self::$classToUuidMap = [];

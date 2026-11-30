@@ -22,9 +22,6 @@ final class ServiceFactory
 
     private static ?string $activeJsonOutPath = null;
 
-    /**
-     * @var BaseService[]
-     */
     private static array $services = [];
 
     public function __construct(
@@ -55,9 +52,6 @@ final class ServiceFactory
             )
         ) {
             self::$services = [];
-            // BaseService reloads its static maps only when empty; without this reset
-            // the new dir's services keep resolving paths from the old dump.
-            BaseService::resetSharedState();
         }
 
         self::$activeScDataPath = $this->scDataPath;
@@ -209,7 +203,14 @@ final class ServiceFactory
 
     private static function bootService(string $serviceName): void
     {
-        if (isset(self::$services[$serviceName])) {
+        $service = self::$services[$serviceName] ?? null;
+
+        if (
+            $service !== null
+            && (! $service instanceof BaseService || (
+                self::$activeScDataPath !== null && BaseService::hasSelectedRecordMaps(self::$activeScDataPath)
+            ))
+        ) {
             return;
         }
 
