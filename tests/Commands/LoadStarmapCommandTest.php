@@ -176,7 +176,7 @@ final class LoadStarmapCommandTest extends ScDataTestCase
             <<<'XML'
             <ObjectContainer>
               <ChildObjectContainers>
-                <Child pos="10,20,30" starMapRecord="31000000-0000-0000-0000-000000000001" entityName="planet_test">
+                <Child pos="10,20,30" rot="1,0,0,0" starMapRecord="31000000-0000-0000-0000-000000000001" entityName="planet_test">
                   <ChildObjectContainers>
                     <Child pos="1,2,3" starMapRecord="31000000-0000-0000-0000-000000000002" entityName="moon_test" />
                   </ChildObjectContainers>
@@ -211,6 +211,50 @@ final class LoadStarmapCommandTest extends ScDataTestCase
             $positions['entities'][1]['y'],
             $positions['entities'][1]['z'],
         ]);
+    }
+
+    public function test_positions_apply_nested_rotations_below_the_system_frame(): void
+    {
+        $this->writeFile('Data/Game2.xml', '<Game2 />');
+
+        foreach (['Planet' => '001', 'Inline' => '002', 'External' => '003', 'Nested' => '004'] as $name => $suffix) {
+            $this->writeFile('Game2/'.$name.'.xml', '<StarMapObject.'.$name.' name="'.$name.'" __type="StarMapObject" __ref="31000000-0000-0000-0000-000000000'.$suffix.'" />');
+        }
+
+        $base = 'Data/ObjectContainers/PU/system/stanton/';
+
+        $this->writeSocpak($base.'stantonsystem.socpak', 'stantonsystem.xml', <<<'XML'
+            <ObjectContainer><ChildObjectContainers>
+              <Child pos="0,0,0" rot="0,0,0,1" name="Data/ObjectContainers/PU/system/stanton/stantonstar.socpak">
+              <ChildObjectContainers>
+              <Child pos="10,20,30" rot="0.7071067811865476,0,0,0.7071067811865476" external="1" name="Data/ObjectContainers/PU/system/stanton/planet.socpak" starMapRecord="31000000-0000-0000-0000-000000000001">
+                <ChildObjectContainers><Child pos="2,0,0" starMapRecord="31000000-0000-0000-0000-000000000002" /></ChildObjectContainers>
+              </Child>
+              <Child pos="4,5,6" entityName="jumppoint_stanton_pyro" />
+              </ChildObjectContainers></Child>
+            </ChildObjectContainers></ObjectContainer>
+            XML);
+
+        $this->writeSocpak($base.'planet.socpak', 'planet.xml', <<<'XML'
+            <ObjectContainer><ChildObjectContainers>
+              <Child pos="0,2,0" rot="0,1,0,0" starMapRecord="31000000-0000-0000-0000-000000000003">
+                <ChildObjectContainers><Child pos="0,1,0" starMapRecord="31000000-0000-0000-0000-000000000004" /></ChildObjectContainers>
+              </Child>
+            </ChildObjectContainers></ObjectContainer>
+            XML);
+
+        self::assertSame(0, (new CommandTester(new GenerateCache))->execute(['path' => $this->tempDir]));
+        self::assertSame(0, (new CommandTester(new LoadStarmap))->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir, '--overwrite' => true]));
+
+        $entities = array_column($this->readJsonFile('starmap_positions.json')['entities'], null, 'uuid');
+
+        foreach (['31000000-0000-0000-0000-000000000001' => [10, 20, 30], '31000000-0000-0000-0000-000000000002' => [10, 22, 30], '31000000-0000-0000-0000-000000000003' => [8, 20, 30], '31000000-0000-0000-0000-000000000004' => [9, 20, 30], '' => [4, 5, 6]] as $name => $expected) {
+            self::assertArrayHasKey($name, $entities);
+
+            foreach (['x', 'y', 'z'] as $index => $axis) {
+                self::assertEqualsWithDelta($expected[$index], $entities[$name][$axis], 0.000001, $name.' '.$axis);
+            }
+        }
     }
 
     #[TestWith(['planet'], 'same case')]
