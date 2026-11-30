@@ -1698,12 +1698,13 @@ final class Contract extends BaseFormat
         $buyIn = $results->getContractBuyInAmount();
 
         $resolvedTags = array_map(
-            fn (string $tag): array => [
-                'uuid' => $tag,
-                'name' => $tagService->getTagName($tag),
-                'unlocks_missions' => $this->buildInferredMissionLinks($this->chainIndex['required'][$tag] ?? []),
+            fn (array $award): array => [
+                'uuid' => $award['tag'],
+                'name' => $tagService->getTagName($award['tag']),
+                'unlocks_missions' => $this->buildInferredMissionLinks($this->chainIndex['required'][$award['tag']] ?? []),
+                'count' => $award['count'],
             ],
-            $results->getCompletionTags(),
+            $results->getCompletionTagAwards(),
         );
 
         $journalEntries = $results->getJournalEntryReferences();

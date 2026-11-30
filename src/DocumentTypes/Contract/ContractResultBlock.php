@@ -164,13 +164,23 @@ class ContractResultBlock extends RootDocument
      */
     public function getCompletionTags(): array
     {
+        return array_column($this->getCompletionTagAwards(), 'tag');
+    }
+
+    public function getCompletionTagAwards(): array
+    {
         $results = [];
         $nodes = $this->getAll('contractResults/ContractResult_CompletionTags/completionTags/ContractResult_CompletionTag');
 
         foreach ($nodes as $node) {
             $tag = $node->get('@tag');
+
             if ($tag !== null) {
-                $results[] = $tag;
+                $count = $node->get('@count');
+                $results[] = [
+                    'tag' => $tag,
+                    'count' => is_numeric($count) ? (int) $count : null,
+                ];
             }
         }
 
