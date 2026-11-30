@@ -486,11 +486,11 @@ trait FormatsMissionBrokerEntries
             $candidate = trim((string) $candidate);
 
             if ($candidate !== '' && ! str_contains($candidate, 'UNINITIALIZED')) {
-                $values[$candidate] = true;
+                $values[] = $candidate;
             }
         }
 
-        return array_keys($values);
+        return array_values(array_unique($values));
     }
 
     /**

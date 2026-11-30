@@ -395,11 +395,18 @@ final class MissionBrokerEntry extends RootDocument
         }
 
         $options = [];
+        $isStringHash = $valueElement->nodeName === 'MissionPropertyValue_StringHash';
 
         foreach ($valueElement->getAll('options/*') as $option) {
+            $value = $option->get('@value');
+
+            if ($isStringHash && is_float($value)) {
+                $value = $option->getNode()->attributes?->getNamedItem('value')?->nodeValue;
+            }
+
             $options[] = [
                 'textId' => $option->get('@textId'),
-                'value' => $option->get('@value'),
+                'value' => $value,
                 'weighting' => $option->get('@weighting'),
             ];
         }

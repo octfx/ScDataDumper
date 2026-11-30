@@ -492,6 +492,57 @@ final class ContractPropertyTokenTest extends ScDataTestCase
         }
     }
 
+    #[TestWith(['textId="@eight"', '8', ['8']], 'localized eight')]
+    #[TestWith(['textId="@zero"', '0', ['0']], 'localized zero')]
+    #[TestWith(['value="8"', '8', ['8']], 'literal eight')]
+    #[TestWith(['value="0"', '0', ['0']], 'literal zero')]
+    #[TestWith(['value="008"', '008', ['008']], 'literal numeric spelling')]
+    #[TestWith(['textId="@eight";value="8"', '8', ['8']], 'duplicate eight')]
+    #[TestWith(['textId="@eight";value="8";value="0"', '[Count]', ['8', '0']], 'distinct options in order')]
+    #[TestWith(['textId="@eight";value="~mission(OtherCount)"', '[Count]', ['8', '8']], 'options equal after resolution')]
+    public function test_numeric_stringhash_options_render_as_text_in_both_formats(string $options, string $display, array $values): void
+    {
+        $optionXml = implode('', array_map(
+            static fn (string $attributes): string => '<MissionPropertyValueOption_StringHash '.$attributes.' />',
+            explode(';', $options),
+        ));
+        $properties = <<<XML
+        <MissionProperty extendedTextToken="Count">
+            <value><MissionPropertyValue_StringHash><options>{$optionXml}</options></MissionPropertyValue_StringHash></value>
+        </MissionProperty>
+        <MissionProperty extendedTextToken="OtherCount">
+            <value><MissionPropertyValue_StringHash><options>
+                <MissionPropertyValueOption_StringHash textId="@eight" />
+            </options></MissionPropertyValue_StringHash></value>
+        </MissionProperty>
+        XML;
+
+        $this->writeBrokerEntry('Find ~mission(Count)', 'Target count: ~mission(Count).', $properties);
+
+        $xml = <<<XML
+        <ContractGeneratorHandler_Recovery>
+            <contractParams><propertyOverrides>{$properties}</propertyOverrides></contractParams>
+            <contracts><Contract id="counts">
+                <paramOverrides><stringParamOverrides>
+                    <ContractStringParam param="Title" value="Find ~mission(Count)" />
+                    <ContractStringParam param="Description" value="Target count: ~mission(Count)." />
+                </stringParamOverrides></paramOverrides>
+            </Contract></contracts>
+        </ContractGeneratorHandler_Recovery>
+        XML;
+        $contract = $this->createContractFromXml($xml, ['eight' => '8', 'zero' => '0']);
+
+        foreach ([$contract->toJson(), json_encode($this->exportBrokerEntry(), JSON_THROW_ON_ERROR)] as $json) {
+            $data = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+
+            self::assertSame('Find ~mission(Count)', $data['Title']);
+            self::assertSame('Target count: ~mission(Count).', $data['Description']);
+            self::assertSame('Find '.$display, $data['DisplayTitle']);
+            self::assertSame('Target count: '.$display.'.', $data['DisplayDescription']);
+            self::assertSame($values, $data['MissionTokens']['Count']);
+        }
+    }
+
     #[TestWith([null, 'Go to Orison.', ['Go to Orison.']], 'single option')]
     #[TestWith(['Go to Area18.', '[DescriptionToken]', ['Go to Orison.', 'Go to Area18.']], 'distinct options')]
     #[TestWith(['Go to Orison.', '[DescriptionToken]', ['Go to Orison.', 'Go to Orison.']], 'options equal after resolution')]
