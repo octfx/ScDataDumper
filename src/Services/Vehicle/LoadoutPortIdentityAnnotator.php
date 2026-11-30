@@ -14,14 +14,8 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
  */
 final class LoadoutPortIdentityAnnotator
 {
-    /** @internal Projection field removed when assigning PortId. */
-    public const string SOURCE_PORT = '_sourcePort';
+    public const string UNEXPORTED_SOURCE_PORT = '_sourcePort';
 
-    /**
-     * @param-out array<string, array<string, mixed>> $sourcePortsById
-     *
-     * @return list<array<string, mixed>>
-     */
     public function annotate(array $loadout, ?array &$sourcePortsById = null): array
     {
         $sourcePortsById = [];
@@ -29,42 +23,34 @@ final class LoadoutPortIdentityAnnotator
         return $this->annotatePorts($loadout, $sourcePortsById);
     }
 
-    /**
-     * @param  list<array<string, mixed>>  $ports
-     * @param  array<string, array<string, mixed>>  $sourcePortsById
-     * @param  string  $base  Current PortId prefix (e.g. "loadout" or "loadout.0")
-     * @param  string|null  $parentId  Parent's PortId, or null for top-level
-     * @param  string|null  $rootId  Root ancestor's PortId, or null for top-level
-     * @param  list<string|null>  $path  Hardpoint name ancestry from root
-     * @return list<array<string, mixed>>
-     */
     private function annotatePorts(
         array $ports,
         array &$sourcePortsById,
-        string $base = 'loadout',
-        ?string $parentId = null,
-        ?string $rootId = null,
-        array $path = [],
+        string $portIdPrefix = 'loadout',
+        ?string $parentPortId = null,
+        ?string $rootPortId = null,
+        array $hardpointPath = [],
     ): array {
         $result = [];
 
         foreach ($ports as $index => $port) {
-            $portId = $base === 'loadout'
+            $portId = $portIdPrefix === 'loadout'
                 ? "loadout.{$index}"
-                : "{$base}.loadout.{$index}";
+                : "{$portIdPrefix}.loadout.{$index}";
 
-            $currentRootId = $rootId ?? $portId;
-            $currentPath = array_merge($path, [$port['HardpointName'] ?? null]);
+            $currentRootId = $rootPortId ?? $portId;
+            $currentPath = array_merge($hardpointPath, [$port['HardpointName'] ?? null]);
 
             $annotated = $port;
 
-            if (isset($annotated[self::SOURCE_PORT])) {
-                $sourcePortsById[$portId] = $annotated[self::SOURCE_PORT];
-                unset($annotated[self::SOURCE_PORT]);
+            if (isset($annotated[self::UNEXPORTED_SOURCE_PORT])) {
+                $sourcePortsById[$portId] = $annotated[self::UNEXPORTED_SOURCE_PORT];
+
+                unset($annotated[self::UNEXPORTED_SOURCE_PORT]);
             }
 
             $annotated['PortId'] = $portId;
-            $annotated['ParentPortId'] = $parentId;
+            $annotated['ParentPortId'] = $parentPortId;
             $annotated['RootPortId'] = $currentRootId;
             $annotated['Path'] = $currentPath;
 

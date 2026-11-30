@@ -206,6 +206,7 @@ final class MountingPositionBuilderTest extends ScDataTestCase
             'HardpointName' => 'turret_top',
             'PortIds' => ['loadout.0', 'loadout.1'],
         ]], $issues);
+
         foreach ($positions as $position) {
             self::assertArrayNotHasKey('LegacyBucket', $position);
         }
@@ -267,14 +268,17 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     private function entry(string $id, string $name, ?string $type, ?string $className, array $extra = []): array
     {
         $entry = ['PortId' => $id, 'HardpointName' => $name, 'MinSize' => $extra['MinSize'] ?? 0, 'MaxSize' => $extra['MaxSize'] ?? 0];
+
         if ($type !== null) {
             $entry['Type'] = $type;
         }
+
         if ($className !== null) {
             $entry['ClassName'] = $className;
         }
         // Root loadout entries carry their owning part's name, as Ship::buildLoadoutEntry emits it.
         $entry['PartName'] = $extra['PartName'] ?? null;
+
         if (isset($extra['Loadout'])) {
             $entry['Loadout'] = $extra['Loadout'];
         }
@@ -285,6 +289,7 @@ final class MountingPositionBuilderTest extends ScDataTestCase
     private function port(array $types, ?array $installedItem, ?string $category): array
     {
         $port = ['Types' => $types, 'Category' => $category];
+
         if ($installedItem !== null) {
             $port['InstalledItem'] = $installedItem;
         }

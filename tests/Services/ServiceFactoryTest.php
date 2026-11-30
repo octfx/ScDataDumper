@@ -102,6 +102,7 @@ final class ServiceFactoryTest extends ScDataTestCase
     private function resourceTypeClassNames(): array
     {
         $names = [];
+
         foreach (ServiceFactory::getFoundryLookupService()->getResourceTypes() as $resourceType) {
             $names[] = $resourceType->getClassName();
         }

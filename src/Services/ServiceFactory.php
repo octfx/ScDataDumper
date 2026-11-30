@@ -22,9 +22,6 @@ final class ServiceFactory
 
     private static ?string $activeJsonOutPath = null;
 
-    /**
-     * @var array<string, object>
-     */
     private static array $services = [];
 
     public function __construct(
@@ -207,6 +204,7 @@ final class ServiceFactory
     private static function bootService(string $serviceName): void
     {
         $service = self::$services[$serviceName] ?? null;
+
         if (
             $service !== null
             && (! $service instanceof BaseService || (

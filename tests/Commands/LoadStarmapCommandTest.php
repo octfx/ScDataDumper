@@ -215,7 +215,7 @@ final class LoadStarmapCommandTest extends ScDataTestCase
 
     #[TestWith(['planet'], 'same case')]
     #[TestWith(['Planet'], 'mixed case')]
-    public function test_execute_extracts_entities_from_external_sub_socpak(string $archiveStem): void
+    public function test_execute_loads_station_from_first_socpak_search_folder(string $archiveStem): void
     {
         $this->writeFile('Data/Game2.xml', '<Game2 />');
         $this->writeFile(
@@ -231,9 +231,10 @@ final class LoadStarmapCommandTest extends ScDataTestCase
             XML
         );
 
-        // System socpak references an external planet socpak
+        $systemFolder = 'Data/ObjectContainers/PU/system/stanton';
+
         $this->writeSocpak(
-            'Data/ObjectContainers/PU/system/stanton/stantonsystem.socpak',
+            $systemFolder.'/stantonsystem.socpak',
             'stantonsystem.xml',
             <<<'XML'
             <ObjectContainer>
@@ -246,9 +247,8 @@ final class LoadStarmapCommandTest extends ScDataTestCase
             XML
         );
 
-        // Planet sub-socpak contains a station with position relative to the planet
         $this->writeSocpak(
-            'Data/ObjectContainers/PU/system/stanton/'.$archiveStem.'.socpak',
+            $systemFolder.'/'.$archiveStem.'.socpak',
             $archiveStem.'.xml',
             <<<'XML'
             <ObjectContainer>
@@ -261,13 +261,12 @@ final class LoadStarmapCommandTest extends ScDataTestCase
             XML
         );
 
-        if ($archiveStem === 'Planet' && is_file($this->tempDir.'/Data/ObjectContainers/PU/system/stanton/planet.socpak')) {
+        if ($archiveStem === 'Planet' && is_file($this->tempDir.'/'.$systemFolder.'/planet.socpak')) {
             self::markTestSkipped('Set TMPDIR to case-sensitive storage to test mixed-case archives.');
         }
 
-        // Only the archive in the first search folder contains the station.
         $this->writeSocpak(
-            'Data/ObjectContainers/PU/system/stanton/lagrangepoints/planet.socpak',
+            $systemFolder.'/lagrangepoints/planet.socpak',
             'planet.xml',
             '<ObjectContainer />',
         );
@@ -291,6 +290,7 @@ final class LoadStarmapCommandTest extends ScDataTestCase
 
         // Build a name-keyed map for order-independent assertions
         $byName = [];
+
         foreach ($positions['entities'] as $entity) {
             $byName[$entity['name']] = $entity;
         }

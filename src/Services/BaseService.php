@@ -93,6 +93,7 @@ abstract class BaseService
         }
 
         $sourceDir = self::resolveRecordMapsSourceDir($this->scDataDir);
+
         if (self::$recordMapsSourceDir !== $sourceDir) {
             self::resetSharedState();
         }
@@ -114,6 +115,7 @@ abstract class BaseService
 
             // json_decode casts numeric-string object keys to ints; re-stringify to keep class names usable
             self::$classToUuidMap = [];
+
             foreach ($rawClassToUuidMap as $className => $uuid) {
                 self::$classToUuidMap[(string) $className] = $uuid;
             }

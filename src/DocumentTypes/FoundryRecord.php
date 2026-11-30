@@ -31,9 +31,6 @@ final class FoundryRecord extends RootDocument
         return $this->get($path);
     }
 
-    /**
-     * @return list<string>
-     */
     public function getMissionOrganizationStrings(?string $variantTagUuid): array
     {
         $path = 'stringVariants/variants/MissionStringVariant';

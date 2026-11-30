@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -29,6 +31,12 @@ jobs:
 
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Lint pull request
+        if: github.event_name == 'pull_request'
+        env:
+          LINT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: composer lint
 
       - name: Run unit tests
         run: composer test

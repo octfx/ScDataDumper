@@ -726,7 +726,7 @@ final class Ship extends BaseFormat
             $entry['PortTags'] = array_values(array_unique($portTags));
         }
 
-        $entry[LoadoutPortIdentityAnnotator::SOURCE_PORT] = $port;
+        $entry[LoadoutPortIdentityAnnotator::UNEXPORTED_SOURCE_PORT] = $port;
 
         return $entry;
     }

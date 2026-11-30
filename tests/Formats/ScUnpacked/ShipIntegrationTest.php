@@ -134,6 +134,7 @@ final class ShipIntegrationTest extends ScDataTestCase
                 </Parts>
             </Vehicle.TEST_SHIP_IMPL>
             XML;
+
         if ($repeatHardpoint) {
             $implementation = str_replace('</Parts>', '<Part name="gun_turret"><ItemPort><Types><Type type="Turret"/></Types></ItemPort></Part></Parts>', $implementation);
         }
@@ -145,8 +146,10 @@ final class ShipIntegrationTest extends ScDataTestCase
             'missile_turret' => 'MissileLauncher.MissileRack',
             'crew_missile_turret' => 'MissileLauncher.MissileRack',
         ];
+
         foreach ($payloadTypes as $hardpoint => $type) {
             $payload = ['ClassName' => $type, 'Type' => $type];
+
             if ($hardpoint === 'gun_turret') {
                 $payload['Weapon']['Damage'] = ['DpsTotal' => 100];
             }
@@ -158,21 +161,21 @@ final class ShipIntegrationTest extends ScDataTestCase
                 'InstalledItem' => $installedItem,
             ];
             $ports = [$payloadPort];
-            $entries = [[
+            $childLoadoutOverrides = [[
                 'portName' => 'payload',
                 'className' => $type,
                 'Item' => $installedItem,
                 'entries' => [],
             ]];
+
             if ($repeatHardpoint && $hardpoint === 'gun_turret') {
-                // Preinstall both guns so nested loadout matching by name does not replace them with one item.
                 $firstGun = $secondGun = $payloadPort;
                 $firstGun['InstalledItem']['stdItem']['ClassName'] = 'first_gun';
                 $firstGun['InstalledItem']['stdItem']['Weapon']['Damage']['DpsTotal'] = 60;
                 $secondGun['InstalledItem']['stdItem']['ClassName'] = 'second_gun';
                 $secondGun['InstalledItem']['stdItem']['Weapon']['Damage']['DpsTotal'] = 40;
                 $ports = [$firstGun, $secondGun];
-                $entries = [];
+                $childLoadoutOverrides = [];
             }
             $loadout[] = [
                 'portName' => $hardpoint,
@@ -182,7 +185,7 @@ final class ShipIntegrationTest extends ScDataTestCase
                     'Type' => 'TurretBase.RemoteTurret',
                     'Ports' => $ports,
                 ]],
-                'entries' => $entries,
+                'entries' => $childLoadoutOverrides,
             ];
         }
 
@@ -192,12 +195,14 @@ final class ShipIntegrationTest extends ScDataTestCase
         $positions = array_column($result['MountingPositions'], null, 'HardpointName');
         self::assertSame(['vacant_gun', 'hardpoint_missile_rack_outer', 'hardpoint_ulility_mount', 'gun_turret', 'missile_turret', 'crew_missile_turret'], array_keys($positions));
         $ports = array_column($result['Loadout'], null, 'PortId');
+
         foreach ($positions as $position) {
             $port = $ports[$position['PortId']];
             self::assertSame($port['HardpointName'], $position['HardpointName']);
             self::assertSame($port['MountType'] ?? null, $position['MountType'] ?? null);
             self::assertSame($port['TurretRole'] ?? null, $position['TurretRole'] ?? null);
         }
+
         foreach (['vacant_gun' => [0, 0], 'hardpoint_missile_rack_outer' => [3, 3], 'hardpoint_ulility_mount' => [1, 2]] as $name => [$min, $max]) {
             $vacancy = $positions[$name];
             self::assertFalse($vacancy['Occupied']);
@@ -210,22 +215,25 @@ final class ShipIntegrationTest extends ScDataTestCase
         self::assertSame('Remote', $positions['gun_turret']['TurretRole']);
         self::assertSame('WeaponGun.Gun', $positions['gun_turret']['Payload'][0]['Type']);
         self::assertArrayNotHasKey('ControlRoutes', $positions['missile_turret']);
+
         if ($repeatHardpoint) {
             $gunPositions = array_values(array_filter($result['MountingPositions'], static fn ($position) => $position['HardpointName'] === 'gun_turret'));
             self::assertCount(2, $gunPositions);
             self::assertNotSame($gunPositions[0]['PortId'], $gunPositions[1]['PortId']);
             self::assertSame(200.0, $turrets['gun_turret']['DpsTotal']);
             $expectedDps = ['first_gun' => 60.0, 'second_gun' => 40.0];
+
             foreach ($gunPositions as $position) {
                 $parentPort = $ports[$position['PortId']];
-                self::assertArrayNotHasKey('SourcePort', $parentPort);
+                self::assertArrayNotHasKey('_sourcePort', $parentPort);
                 $childPorts = array_column($parentPort['Loadout'], null, 'PortId');
                 self::assertSame(['payload', 'payload'], array_column($childPorts, 'HardpointName'));
                 self::assertSame(array_keys($expectedDps), array_column($childPorts, 'ClassName'));
                 self::assertSame(array_keys($childPorts), array_column($position['Payload'], 'PortId'));
+
                 foreach ($position['Payload'] as $payload) {
                     $gun = $childPorts[$payload['PortId']];
-                    self::assertArrayNotHasKey('SourcePort', $gun);
+                    self::assertArrayNotHasKey('_sourcePort', $gun);
                     self::assertSame($gun['ClassName'], $payload['ClassName']);
                     self::assertSame(['Dps' => $expectedDps[$gun['ClassName']]], $payload['CombatStats']);
                 }

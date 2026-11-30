@@ -14,9 +14,6 @@ final class LocalizationService
 {
     private array $translations = [];
 
-    /**
-     * @param  string  $scDataDir  Path to unforged SC Data, i.e. folder Containing `Data` and `Engine` folder
-     */
     public function __construct(string $scDataDir)
     {
         $basePath = sprintf(
@@ -29,8 +26,11 @@ final class LocalizationService
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($basePath));
         $translations = new RegexIterator($iterator, '/\.ini/');
 
-        /** @var $file SplFileInfo */
         foreach ($translations as $file) {
+            if (! $file instanceof SplFileInfo) {
+                continue;
+            }
+
             $key = str_replace([$basePath, 'global.ini'], '', $file->getPathname());
             $key = trim($key, DIRECTORY_SEPARATOR);
 
@@ -61,6 +61,7 @@ final class LocalizationService
 
         foreach ($this->getLocales() as $locale) {
             $translation = $this->getTranslation($key, $locale);
+
             if ($translation !== $key) {
                 $out[$locale] = $translation;
             }

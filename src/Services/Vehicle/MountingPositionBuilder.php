@@ -23,21 +23,14 @@ final class MountingPositionBuilder
         private readonly WeaponDpsAggregator $weaponStats = new WeaponDpsAggregator(new StandardisedPartWalker),
     ) {}
 
-    /**
-     * @param  array<string, array<string, mixed>>  $sourcePortsById  Source port for every loadout PortId
-     * @param  array  $operatingStations  Verified stations by snapshot port ID
-     * @param  array<string, list<array<string, mixed>>>  $legacyBuckets  Exported legacy turret
-     *                                                                    summaries (MannedTurrets, RemoteTurrets,
-     *                                                                    PdcTurrets) in export order
-     */
-    public function build(array &$loadout, array $sourcePortsById, array $operatingStations, array $legacyBuckets = []): array
+    public function build(array &$loadout, array $sourcePortsById, array $verifiedStationsByPortId, array $legacyTurretBuckets = []): array
     {
         $positions = [];
         $issues = [];
         $statSources = [];
         $legacyIdentities = [];
 
-        foreach ($legacyBuckets as $turrets) {
+        foreach ($legacyTurretBuckets as $turrets) {
             foreach ($turrets as $turret) {
                 $legacyIdentities[$this->legacyIdentity($turret['HardpointName'] ?? null, $turret['PartName'] ?? null, $turret['TurretClassName'] ?? null)] = true;
             }
@@ -58,8 +51,8 @@ final class MountingPositionBuilder
             $name = $position['HardpointName'];
             $id = $position['PortId'];
 
-            if ($position['Occupied'] && isset($operatingStations[$id])) {
-                $position['OperatingStations'] = $operatingStations[$id];
+            if ($position['Occupied'] && isset($verifiedStationsByPortId[$id])) {
+                $position['OperatingStations'] = $verifiedStationsByPortId[$id];
             }
 
             if (isset($position['IsPilotSlaveable'])
@@ -72,7 +65,7 @@ final class MountingPositionBuilder
 
         unset($position);
 
-        $this->attributeLegacyBuckets($positions, $loadout, $legacyBuckets, $issues);
+        $this->attributeLegacyBuckets($positions, $loadout, $legacyTurretBuckets, $issues);
 
         $this->annotate($loadout, $positions);
 
@@ -193,6 +186,7 @@ final class MountingPositionBuilder
         $port = $sourcePortsById[$entry['PortId']];
         $installed = $port['InstalledItem'] ?? null;
         $type = (new ItemTypeResolver)->resolveSemanticType($installed);
+
         // Match the aggregator's hull-port context; nested items do not get their parent's category.
         if (WeaponDpsAggregator::isTurretBaseType($type, $isHullPort ? $port : ($port['Port'] ?? null))) {
             $ids[$entry['HardpointName'] ?? null][] = $entry['PortId'];

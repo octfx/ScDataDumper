@@ -84,6 +84,7 @@ final class MissionBroker extends BaseFormat
     private function buildCrimeStat(): ?array
     {
         $prerequisites = $this->entry->getReputationPrerequisites();
+
         if ($prerequisites === null) {
             return null;
         }

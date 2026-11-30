@@ -340,20 +340,12 @@ trait FormatsMissionBrokerEntries
         return $references;
     }
 
-    /**
-     * @param  array<string, list<string>>|null  $missionTokens
-     * @return array{display_title: ?string, display_description: ?string, mission_tokens: array<string, list<string>>}
-     */
-    private function renderMissionTextFields(string $title, string $description, ?array $missionTokens): array
+    private function renderMissionTextFields(string $title, string $description, ?array $unresolvedTokens): array
     {
-        // Resolve token values last so distinct options that render alike stay ambiguous.
-        $displayTitle = $this->buildDisplayTextFromMissionTokens($title, $missionTokens);
-        $displayDescription = $this->buildDisplayTextFromMissionTokens($description, $missionTokens);
-
         return [
-            'display_title' => $displayTitle,
-            'display_description' => $displayDescription,
-            'mission_tokens' => $this->resolveTokenValueReferences($missionTokens ?? []),
+            'display_title' => $this->buildDisplayTextFromMissionTokens($title, $unresolvedTokens),
+            'display_description' => $this->buildDisplayTextFromMissionTokens($description, $unresolvedTokens),
+            'mission_tokens' => $this->resolveTokenValueReferences($unresolvedTokens ?? []),
         ];
     }
 
@@ -388,9 +380,6 @@ trait FormatsMissionBrokerEntries
         }, $tokenMap);
     }
 
-    /**
-     * Render ~mission() references in text. Preserve <EM4> tags for the API.
-     */
     private function renderMissionTokenReferences(string $value, array $tokenMap): string
     {
         for ($i = 0; $i < 5 && str_contains($value, '~mission('); $i++) {
@@ -657,10 +646,6 @@ trait FormatsMissionBrokerEntries
         return $this->resolveTokenOptionValues($property['options']);
     }
 
-    /**
-     * @param  list<array{textId: ?string, value: mixed}>  $options
-     * @return list<string>|null
-     */
     private function resolveTokenOptionValues(array $options): ?array
     {
         $values = [];
@@ -687,10 +672,6 @@ trait FormatsMissionBrokerEntries
         return str_starts_with($raw, '@') ? $this->translateLocalizationValue($raw, excludePlaceholder: true) : $raw;
     }
 
-    /**
-     * @param  list<string>  $organizationUuids
-     * @return list<string>|null
-     */
     private function resolveOrganizationTokenValues(array $organizationUuids, ?string $variant): ?array
     {
         if ($organizationUuids === []) {
@@ -698,6 +679,7 @@ trait FormatsMissionBrokerEntries
         }
 
         $variantTagUuid = $variant !== null ? ServiceFactory::getTagDatabaseService()->getTagUuidByName($variant) : null;
+
         if ($variant !== null && $variantTagUuid === null) {
             return null;
         }
@@ -745,6 +727,7 @@ trait FormatsMissionBrokerEntries
 
             if ($rep['reward'] !== null) {
                 $rewardRecord = $lookup->getReputationRewardByReference($rep['reward']);
+
                 if ($rewardRecord !== null) {
                     $amount = $rewardRecord->getIntValue('@reputationAmount');
                     $tier = $rewardRecord->getStringValue('@editorName');
@@ -909,6 +892,7 @@ trait FormatsMissionBrokerEntries
     protected function buildMbeAvailabilityLocations(MissionBrokerEntry $mbe): array
     {
         $localityUuid = $mbe->getLocationAvailableUuid();
+
         if ($localityUuid === null) {
             return [];
         }

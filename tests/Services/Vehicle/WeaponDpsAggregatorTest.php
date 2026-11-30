@@ -55,6 +55,7 @@ final class WeaponDpsAggregatorTest extends TestCase
         ];
 
         $aggregator = new WeaponDpsAggregator(new StandardisedPartWalker);
+
         foreach ($beams as $className => $dps) {
             $beam = $this->makeItem('WeaponGun.Gun', [
                 'ClassName' => $className,
