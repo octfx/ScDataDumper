@@ -4,26 +4,21 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Services;
 
-use JsonException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RegexIterator;
 use RuntimeException;
 use SplFileInfo;
 
-final class LocalizationService extends BaseService
+final class LocalizationService
 {
     private array $translations = [];
 
     /**
      * @param  string  $scDataDir  Path to unforged SC Data, i.e. folder Containing `Data` and `Engine` folder
-     *
-     * @throws JsonException
      */
     public function __construct(string $scDataDir)
     {
-        parent::__construct($scDataDir);
-
         $basePath = sprintf(
             '%s%sData%sLocalization',
             $scDataDir,
