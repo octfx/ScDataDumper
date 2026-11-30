@@ -159,9 +159,6 @@ class ContractHandler extends RootDocument
         return $results;
     }
 
-    /**
-     * @return list<array{type: string, locationAvailable: ?string, localityAvailable: ?string, minCrimeStat: ?int, maxCrimeStat: ?int, factionReputation: ?string, scope: ?string, minStanding: ?string, maxStanding: ?string, propertyVariableName: ?string, locationLevelType: ?string}>
-     */
     public function getDefaultPrerequisites(): array
     {
         $results = [];
@@ -169,6 +166,7 @@ class ContractHandler extends RootDocument
 
         foreach ($nodes as $node) {
             $type = $node->nodeName;
+            $exclude = $node->get('@exclude', raw: true);
 
             $results[] = [
                 'type' => $type,
@@ -180,6 +178,7 @@ class ContractHandler extends RootDocument
                 'scope' => $node->get('@scope'),
                 'minStanding' => $node->get('@minStanding'),
                 'maxStanding' => $node->get('@maxStanding'),
+                'exclude' => is_numeric($exclude) ? (int) $exclude === 1 : null,
                 'propertyVariableName' => $node->get('@propertyVariableName'),
                 'locationLevelType' => $node->get('@locationLevelType'),
             ];

@@ -137,20 +137,20 @@ class ContractEntry extends RootDocument
         return $this->getString('paramOverrides@missionTypeOverride');
     }
 
-    /**
-     * @return list<array{factionReputation: ?string, scope: ?string, minStanding: ?string, maxStanding: ?string}>
-     */
     public function getReputationPrerequisites(): array
     {
         $results = [];
         $nodes = $this->getAll('additionalPrerequisites/ContractPrerequisite_Reputation');
 
         foreach ($nodes as $node) {
+            $exclude = $node->get('@exclude', raw: true);
+
             $results[] = [
                 'factionReputation' => $node->get('@factionReputation'),
                 'scope' => $node->get('@scope'),
                 'minStanding' => $node->get('@minStanding'),
                 'maxStanding' => $node->get('@maxStanding'),
+                'exclude' => is_numeric($exclude) ? (int) $exclude === 1 : null,
             ];
         }
 

@@ -483,10 +483,6 @@ final class Contract extends BaseFormat
         return [$crimeStat, $reputationPrereq];
     }
 
-    /**
-     * @param  array{factionReputation: ?string, scope: ?string, minStanding: ?string, maxStanding: ?string}  $prereq
-     * @return array{faction: ?string, faction_uuid: ?string, scope: ?string, scope_uuid: ?string, min_standing: ?array, max_standing: ?array}|null
-     */
     private function buildReputationPrerequisite(FoundryLookupService $lookup, array $prereq): ?array
     {
         if ($prereq['factionReputation'] === null) {
@@ -513,6 +509,7 @@ final class Contract extends BaseFormat
             'scope_uuid' => $prereq['scope'],
             'min_standing' => $this->resolveStanding($lookup, $prereq['minStanding']),
             'max_standing' => $this->resolveStanding($lookup, $prereq['maxStanding']),
+            'exclude' => $prereq['exclude'],
         ];
     }
 

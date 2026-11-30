@@ -154,12 +154,84 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame([['UUID' => $secondUuid, 'Title' => $second['Title']]], $first['CompletionTags'][0]['UnlocksMissions']);
     }
 
-    private function writeContractGenerator(string $contracts, array $references): void
+    #[TestWith([' exclude="1"', true, false], 'handler excludes range')]
+    #[TestWith([' exclude="0"', false, false], 'handler requires range')]
+    #[TestWith(['', null, false], 'handler omits flag')]
+    #[TestWith([' exclude="1"', true, true], 'entry excludes range')]
+    #[TestWith([' exclude="0"', false, true], 'entry requires range')]
+    #[TestWith(['', null, true], 'entry omits flag')]
+    public function test_load_contracts_preserves_exclusion_on_the_selected_reputation_gate(
+        string $excludeAttribute,
+        ?bool $exclude,
+        bool $entryGate,
+    ): void {
+        $contractUuid = 'ee000000-0000-0000-0000-000000000031';
+        $factionUuid = 'ee000000-0000-0000-0000-000000000032';
+        $scopeUuid = 'ee000000-0000-0000-0000-000000000033';
+        $minUuid = 'ee000000-0000-0000-0000-000000000034';
+        $maxUuid = 'ee000000-0000-0000-0000-000000000035';
+        $otherFactionUuid = 'ee000000-0000-0000-0000-000000000036';
+        $root = 'Game2/libs/foundry/records/';
+        $references = [
+            $factionUuid => $this->writeFile($root.'factions/factionreputation/guild.xml', <<<XML
+                <FactionReputation.Guild __ref="{$factionUuid}" displayName="Test Guild" />
+                XML),
+            $scopeUuid => $this->writeFile($root.'reputation/scopes/guild.xml', <<<XML
+                <SReputationScopeParams.Guild __ref="{$scopeUuid}" scopeName="Test scope" />
+                XML),
+            $minUuid => $this->writeFile($root.'reputation/standings/min.xml', <<<XML
+                <SReputationStandingParams.Min __ref="{$minUuid}" displayName="Lower rank" minReputation="800" />
+                XML),
+            $maxUuid => $this->writeFile($root.'reputation/standings/max.xml', <<<XML
+                <SReputationStandingParams.Max __ref="{$maxUuid}" displayName="Upper rank" minReputation="95250" />
+                XML),
+        ];
+        $selectedGate = <<<XML
+        <ContractPrerequisite_Reputation factionReputation="{$factionUuid}" scope="{$scopeUuid}"
+            minStanding="{$minUuid}" maxStanding="{$maxUuid}"{$excludeAttribute} />
+        <ContractPrerequisite_Reputation exclude="1" />
+        XML;
+        $entryPrerequisites = $entryGate ? $selectedGate : '';
+        $handlerPrerequisites = '<ContractPrerequisite_Reputation factionReputation="'.$otherFactionUuid.'" exclude="1" />';
+
+        if (! $entryGate) {
+            $handlerPrerequisites .= $selectedGate;
+        }
+
+        $this->writeContractGenerator(<<<XML
+        <Contract id="{$contractUuid}">
+            <additionalPrerequisites>{$entryPrerequisites}</additionalPrerequisites>
+        </Contract>
+        XML, $references, $handlerPrerequisites);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $gate = $this->readJsonFile('contracts/'.$contractUuid.'.json')['ReputationPrerequisite'];
+
+        self::assertSame('Test Guild', $gate['Faction']);
+        self::assertSame($factionUuid, $gate['FactionUUID']);
+        self::assertSame('Test scope', $gate['Scope']);
+        self::assertSame($scopeUuid, $gate['ScopeUUID']);
+        self::assertSame(['Name' => 'Lower rank', 'MinReputation' => 800], $gate['MinStanding']);
+        self::assertSame(['Name' => 'Upper rank', 'MinReputation' => 95250], $gate['MaxStanding']);
+
+        if ($exclude === null) {
+            self::assertArrayNotHasKey('Exclude', $gate);
+        } else {
+            self::assertArrayHasKey('Exclude', $gate);
+            self::assertSame($exclude, $gate['Exclude']);
+        }
+    }
+
+    private function writeContractGenerator(string $contracts, array $references, string $handlerPrerequisites = ''): void
     {
         $uuid = 'ee000000-0000-0000-0000-000000000002';
         $path = $this->writeFile('Game2/libs/foundry/records/contracts/contractgenerator/test.xml', <<<XML
         <ContractGenerator.Test __type="ContractGenerator" __ref="{$uuid}">
             <generators><ContractGeneratorHandler_Recovery>
+                <defaultAvailability><prerequisites>{$handlerPrerequisites}</prerequisites></defaultAvailability>
                 <contracts>{$contracts}</contracts>
             </ContractGeneratorHandler_Recovery></generators>
         </ContractGenerator.Test>
