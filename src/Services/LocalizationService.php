@@ -91,6 +91,10 @@ final class LocalizationService
 
         $translations = [];
 
+        if (fread($fp, 3) !== "\xEF\xBB\xBF") {
+            rewind($fp);
+        }
+
         while (! feof($fp)) {
             $line = fgets($fp);
 
@@ -131,7 +135,7 @@ final class LocalizationService
         }
 
         if (! str_starts_with($trimmed, '@')) {
-            return trim($trimmed, " \t\n\r\0\x0B\xC2\xA0");
+            return $this->trimValue($trimmed);
         }
 
         try {
@@ -144,7 +148,35 @@ final class LocalizationService
             return null;
         }
 
-        return trim($translated, " \t\n\r\0\x0B\xC2\xA0");
+        return $this->trimValue($translated);
+    }
+
+    private function trimValue(string $value): string
+    {
+        $start = 0;
+        $end = strlen($value);
+
+        while ($start < $end) {
+            if (str_contains(" \t\n\r\0\x0B", $value[$start])) {
+                $start++;
+            } elseif (substr($value, $start, 2) === "\xC2\xA0") {
+                $start += 2;
+            } else {
+                break;
+            }
+        }
+
+        while ($end > $start) {
+            if (str_contains(" \t\n\r\0\x0B", $value[$end - 1])) {
+                $end--;
+            } elseif ($end - $start >= 2 && substr($value, $end - 2, 2) === "\xC2\xA0") {
+                $end -= 2;
+            } else {
+                break;
+            }
+        }
+
+        return substr($value, $start, $end - $start);
     }
 
     public function initialize(): void {}

@@ -67,6 +67,16 @@ class LoadManufacturers extends AbstractDataCommand
             }
             $entry = $this->applyCanonicalOverride($entry, $canonical);
 
+            if (($canonical['code'] ?? null) === 'MXOX' && $manufacturer->get('Localization/@Description', raw: true) === '@manufacturer_DescAEGS') {
+                unset($entry['Description']);
+
+                $description = ServiceFactory::getLocalizationService()->translateValue('@manufacturer_DescMXOX', true);
+
+                if ($description !== null && $description !== '' && ! str_starts_with($description, '@') && $description !== '<= PLACEHOLDER =>') {
+                    $entry['Description'] = $description;
+                }
+            }
+
             // Collapse records sharing a canonical code (GHEX+ARCC -> ARCC).
             // Priority: a record that canonicalizes beats one that doesn't;
             $canonicalCode = $canonical['code'] ?? $xmlCode;

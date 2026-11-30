@@ -7,6 +7,7 @@ namespace Octfx\ScDataDumper\Tests\Commands;
 use Octfx\ScDataDumper\Commands\LoadManufacturers;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Tester\CommandTester;
 
 final class LoadManufacturersTest extends ScDataTestCase
 {
@@ -17,6 +18,66 @@ final class LoadManufacturersTest extends ScDataTestCase
         parent::setUp();
 
         $this->command = new LoadManufacturers;
+    }
+
+    #[DataProvider('maxOxDescriptionProvider')]
+    public function test_command_uses_canonical_maxox_description(bool $present, bool $placeholder = false): void
+    {
+        $this->useWikiManufacturers(['MXOX' => 'MaxOx', 'AEGS' => 'Aegis Dynamics']);
+
+        $mx = '10000000-0000-0000-0000-000000000001';
+        $aegis = '10000000-0000-0000-0000-000000000002';
+        $paths = [];
+
+        foreach ([$mx => ['MXOX', 'mxox'], $aegis => ['AEGS', 'aegis']] as $uuid => [$code, $file]) {
+            $paths[$uuid] = $this->writeFile("records/scitemmanufacturer/{$file}.xml", "<SCItemManufacturer.{$code} Code=\"{$code}\" __type=\"SCItemManufacturer\" __ref=\"{$uuid}\" __path=\"libs/foundry/records/scitemmanufacturer/{$file}.xml\"><Localization Name=\"@manufacturer_AEGS\" Description=\"@manufacturer_DescAEGS\" /></SCItemManufacturer.{$code}>");
+        }
+
+        $this->writeCacheFiles(uuidToPathMap: $paths);
+        $this->writeFile('Data/Localization/english/global.ini', "manufacturer_AEGS=Aegis Dynamics\nmanufacturer_DescAEGS=Aegis description\n".($present ? 'manufacturer_DescMXOX,P=MaxOx description' : ($placeholder ? 'manufacturer_DescMXOX,P=@LOC_PLACEHOLDER' : 'other=control')));
+        mkdir($this->tempDir.'/output');
+
+        $tester = new CommandTester(new LoadManufacturers);
+
+        self::assertSame(0, $tester->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir.'/output']));
+
+        $rows = array_column($this->readJsonFile('output/manufacturers.json'), null, 'Code');
+
+        self::assertSame('MaxOx', $rows['MXOX']['Name']);
+        self::assertSame($mx, $rows['MXOX']['Reference']);
+
+        if ($present) {
+            self::assertSame('MaxOx description', $rows['MXOX']['Description']);
+        } else {
+            self::assertArrayNotHasKey('Description', $rows['MXOX']);
+        }
+
+        self::assertSame('Aegis description', $rows['AEGS']['Description']);
+    }
+
+    public function test_command_keeps_maxox_source_description_when_canonical_label_is_absent(): void
+    {
+        $this->useWikiManufacturers(['MXOX' => 'MaxOx']);
+
+        $uuid = '10000000-0000-0000-0000-000000000001';
+        $path = $this->writeFile('records/scitemmanufacturer/mxox.xml', "<SCItemManufacturer.MXOX Code=\"MXOX\" __type=\"SCItemManufacturer\" __ref=\"{$uuid}\" __path=\"libs/foundry/records/scitemmanufacturer/mxox.xml\"><Localization Name=\"@manufacturer_MXOX\" Description=\"@manufacturer_DescMXOXLegacy\" /></SCItemManufacturer.MXOX>");
+
+        $this->writeCacheFiles(uuidToPathMap: [$uuid => $path]);
+        $this->writeFile('Data/Localization/english/global.ini', "manufacturer_MXOX=MaxOx\nmanufacturer_DescMXOXLegacy=Valid MaxOx description\n");
+        mkdir($this->tempDir.'/output');
+
+        $tester = new CommandTester(new LoadManufacturers);
+
+        self::assertSame(0, $tester->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir.'/output']));
+
+        $rows = array_column($this->readJsonFile('output/manufacturers.json'), null, 'Code');
+
+        self::assertSame('Valid MaxOx description', $rows['MXOX']['Description']);
+    }
+
+    public static function maxOxDescriptionProvider(): array
+    {
+        return ['present' => [true], 'absent' => [false], 'placeholder' => [false, true]];
     }
 
     public function test_description_is_included_when_localized_text_exists(): void
