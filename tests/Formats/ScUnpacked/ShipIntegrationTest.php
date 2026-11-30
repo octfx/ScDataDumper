@@ -40,6 +40,9 @@ final class ShipIntegrationTest extends ScDataTestCase
         $loadout[0]['Item']['stdItem']['Ports'][] = [
             'PortName' => 'internal_attachment', 'Types' => ['WeaponGun.Gun'], 'Uneditable' => true,
         ];
+        $loadout[0]['entries'][0]['Item']['stdItem']['Ports'][] = [
+            'PortName' => 'bed_attachment', 'Types' => ['Item'], 'Uneditable' => false,
+        ];
         $ship = new Ship(new VehicleWrapper($vehicle, $entity, $loadout));
         $result = $ship->toArray();
 
@@ -70,12 +73,58 @@ final class ShipIntegrationTest extends ScDataTestCase
         self::assertFalse($seatEntry['EditableChildren']);
         self::assertArrayHasKey('Loadout', $seatEntry);
         self::assertCount(2, $seatEntry['Loadout']);
-        self::assertSame('internal_attachment', $seatEntry['Loadout'][1]['HardpointName']);
 
-        $bedEntry = $seatEntry['Loadout'][0];
+        [$bedEntry, $internalAttachment] = $seatEntry['Loadout'];
+
+        self::assertSame('internal_attachment', $internalAttachment['HardpointName']);
+        self::assertArrayNotHasKey('Loadout', $internalAttachment);
+        self::assertFalse($internalAttachment['Editable']);
+        self::assertFalse($internalAttachment['EditableChildren']);
+
         self::assertSame('BedPort', $bedEntry['HardpointName']);
         self::assertSame('Bed.Captain', $bedEntry['Type']);
         self::assertFalse($bedEntry['Editable']);
+
+        $bedAttachment = $bedEntry['Loadout'][0];
+
+        self::assertSame('bed_attachment', $bedAttachment['HardpointName']);
+        self::assertArrayNotHasKey('Loadout', $bedAttachment);
+        self::assertTrue($bedAttachment['Editable']);
+        self::assertTrue($bedAttachment['EditableChildren']);
+        self::assertTrue($bedEntry['EditableChildren']);
+    }
+
+    public function test_to_array_exports_editable_immediate_child_for_locked_parent(): void
+    {
+        $this->writeShipTestCacheFiles($this->writeManufacturerFile());
+        $this->configureServiceFactory();
+
+        $entity = new VehicleDefinition;
+
+        $entity->load($this->writeVehicleEntityFile());
+
+        $vehicle = new Vehicle;
+
+        $vehicle->load($this->writeFile('records/vehicles/test_ship_impl.xml', <<<'XML'
+            <Vehicle.TEST_SHIP_IMPL>
+                <Parts>
+                    <Part name="seat_mount">
+                        <ItemPort flags="$uneditable"><Types><Type type="Seat" subtypes="Pilot" /></Types></ItemPort>
+                    </Part>
+                </Parts>
+            </Vehicle.TEST_SHIP_IMPL>
+            XML));
+
+        $loadout = $this->makeLoadout();
+        $loadout[0]['Item']['stdItem']['Ports'][] = [
+            'PortName' => 'internal_attachment', 'Types' => ['Item'], 'Uneditable' => false,
+        ];
+
+        $seat = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray()['Loadout'][0];
+
+        self::assertFalse($seat['Editable']);
+        self::assertSame([false, true], array_column($seat['Loadout'], 'Editable'));
+        self::assertTrue($seat['EditableChildren']);
     }
 
     /**
