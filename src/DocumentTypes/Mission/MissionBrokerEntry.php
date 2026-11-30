@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\DocumentTypes\Mission;
 
+use Octfx\ScDataDumper\DocumentTypes\Contract\ReadsPartialRewardPayout;
 use Octfx\ScDataDumper\DocumentTypes\RootDocument;
 use Octfx\ScDataDumper\Helper\Element;
 
 final class MissionBrokerEntry extends RootDocument
 {
+    use ReadsPartialRewardPayout;
+
     public function getTitle(): ?string
     {
         return $this->getString('@title');

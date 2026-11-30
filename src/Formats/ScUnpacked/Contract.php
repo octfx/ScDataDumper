@@ -221,6 +221,7 @@ final class Contract extends BaseFormat
             ...$missionText,
             'location_pools' => $locationPools,
             ...$mergedRewards,
+            'partial_reward_payout' => ($this->getContractTemplate() ?? $mbe)?->getPartialRewardPayout(),
             'hauling_orders' => $haulingOrders,
             ...$this->buildRequirements(),
             ...$this->buildProperties(),

@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\DocumentTypes;
 
+use Octfx\ScDataDumper\DocumentTypes\Contract\ReadsPartialRewardPayout;
+
 final class FoundryRecord extends RootDocument
 {
+    use ReadsPartialRewardPayout;
+
     public function getStringValue(string $path): ?string
     {
         return $this->getString($path);

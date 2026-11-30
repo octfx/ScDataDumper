@@ -123,6 +123,145 @@ final class LoadContractsCommandTest extends ScDataTestCase
         }
     }
 
+    public function test_load_contracts_preserves_broker_and_template_partial_reward_payouts(): void
+    {
+        $brokerUuid = 'ee000000-0000-0000-0000-000000000065';
+        $linkedUuid = '4518132e-7299-465f-a42c-c3efdfdbd046';
+        $templateUuid = '6ccca55d-0b84-42b7-a9bd-96b48e3f7839';
+        $generatedUuid = 'ae40e703-be30-4fbb-80df-9de4e5447b61';
+        $dualSourceUuid = 'ee000000-0000-0000-0000-000000000067';
+        $scope = '4c086729-2be5-4c08-870f-2bfe1f170083';
+        $broker = $this->writeFile('Game2/libs/foundry/records/missionbroker/test_partial_reward.xml', <<<XML
+        <MissionBrokerEntry.TestPartialReward __type="MissionBrokerEntry" __ref="{$brokerUuid}">
+            <missionReward reward="50250" max="0" plusBonuses="0" currencyType="UEC" />
+            <objectiveTokens><ObjectiveToken id="5ddfa24e-a99a-4615-9174-d097b5ad5b7f"><rewardContribution>
+                <ObjectiveRewardContribution_PercentOfMission percentContribution="100" doPartialRewardPayout="1" />
+            </rewardContribution></ObjectiveToken></objectiveTokens>
+            <partialRewardPayout><PartialContractRewards><percentageThresholds>
+                <PartialContractRewardRange minPercentage="33" maxPercentage="99" currencyRewardMultiplier="0.76" />
+                <PartialContractRewardRange minPercentage="0" maxPercentage="32" currencyRewardMultiplier="0" />
+            </percentageThresholds></PartialContractRewards></partialRewardPayout>
+        </MissionBrokerEntry.TestPartialReward>
+        XML);
+        $template = $this->writeFile('Game2/libs/foundry/records/contracts/contracttemplates/test_partial_reward.xml', <<<XML
+        <ContractTemplate.TestPartialReward __type="ContractTemplate" __ref="{$templateUuid}">
+            <objectiveTokens>
+                <ObjectiveToken id="dc2f7a0c-c40b-4a11-95f0-fff459b61b15"><rewardContribution>
+                    <ObjectiveRewardContribution_PercentOfMission percentContribution="100" doPartialRewardPayout="0" />
+                </rewardContribution></ObjectiveToken>
+                <ObjectiveToken id="ee000000-0000-0000-0000-000000000060"><rewardContribution>
+                    <ObjectiveRewardContribution_PercentOfMission percentContribution="0" />
+                </rewardContribution></ObjectiveToken>
+            </objectiveTokens>
+            <partialRewardPayout><PartialContractRewards><percentageThresholds>
+                <PartialContractRewardRange minPercentage="76" maxPercentage="99" currencyRewardMultiplier="0.76">
+                    <reputationMultipliers>
+                        <PartialContractRewardRepAdjustment reputationScope="{$scope}" reputationRewardMultiplier="0.8" />
+                    </reputationMultipliers>
+                </PartialContractRewardRange>
+                <PartialContractRewardRange minPercentage="0" maxPercentage="25" currencyRewardMultiplier="0">
+                    <reputationMultipliers>
+                        <PartialContractRewardRepAdjustment reputationScope="{$scope}" reputationRewardMultiplier="0" />
+                    </reputationMultipliers>
+                </PartialContractRewardRange>
+            </percentageThresholds></PartialContractRewards></partialRewardPayout>
+        </ContractTemplate.TestPartialReward>
+        XML);
+
+        $this->writeContractGenerator(<<<XML
+        <Contract id="{$linkedUuid}" missionBrokerEntry="{$brokerUuid}" />
+        <CareerContract id="{$generatedUuid}" template="{$templateUuid}">
+            <contractResults><contractResults><ContractResult_CalculatedReward /></contractResults></contractResults>
+        </CareerContract>
+        <Contract id="{$dualSourceUuid}" template="{$templateUuid}" missionBrokerEntry="{$brokerUuid}" />
+        XML, [$brokerUuid => $broker, $templateUuid => $template], brokerPaths: ['TestPartialReward' => $broker]);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $brokerPayout = [
+            'Ranges' => [
+                ['MinPercentage' => 33, 'MaxPercentage' => 99, 'CurrencyRewardMultiplier' => 0.76],
+                ['MinPercentage' => 0, 'MaxPercentage' => 32, 'CurrencyRewardMultiplier' => 0],
+            ],
+            'ObjectiveContributions' => [
+                ['ObjectiveId' => '5ddfa24e-a99a-4615-9174-d097b5ad5b7f', 'PercentContribution' => 100, 'DoPartialRewardPayout' => true],
+            ],
+        ];
+
+        foreach ([$brokerUuid, $linkedUuid] as $uuid) {
+            $contract = $this->readJsonFile('contracts/'.$uuid.'.json');
+
+            self::assertSame($brokerPayout, $contract['PartialRewardPayout'] ?? null);
+            self::assertSame(['Amount' => 50250, 'Max' => 0, 'BonusEligible' => false, 'Currency' => 'UEC'], $contract['FixedReward']);
+        }
+
+        $templatePayout = [
+            'Ranges' => [
+                [
+                    'MinPercentage' => 76,
+                    'MaxPercentage' => 99,
+                    'CurrencyRewardMultiplier' => 0.76,
+                    'ReputationMultipliers' => [['ReputationScope' => $scope, 'ReputationRewardMultiplier' => 0.8]],
+                ],
+                [
+                    'MinPercentage' => 0,
+                    'MaxPercentage' => 25,
+                    'CurrencyRewardMultiplier' => 0,
+                    'ReputationMultipliers' => [['ReputationScope' => $scope, 'ReputationRewardMultiplier' => 0]],
+                ],
+            ],
+            'ObjectiveContributions' => [
+                ['ObjectiveId' => 'dc2f7a0c-c40b-4a11-95f0-fff459b61b15', 'PercentContribution' => 100, 'DoPartialRewardPayout' => false],
+                ['ObjectiveId' => 'ee000000-0000-0000-0000-000000000060', 'PercentContribution' => 0],
+            ],
+        ];
+        $generated = $this->readJsonFile('contracts/'.$generatedUuid.'.json');
+        $dualSource = $this->readJsonFile('contracts/'.$dualSourceUuid.'.json');
+
+        self::assertSame($templatePayout, $generated['PartialRewardPayout'] ?? null);
+        self::assertSame($templatePayout, $dualSource['PartialRewardPayout'] ?? null);
+        self::assertTrue($generated['CalculatedReward']);
+        self::assertArrayNotHasKey('FixedReward', $generated);
+    }
+
+    #[TestWith([false], 'no objective tokens')]
+    #[TestWith([true], 'flag without ranges')]
+    public function test_load_contracts_omits_partial_reward_payout_when_the_selected_template_has_no_ranges(bool $hasObjective): void
+    {
+        $brokerUuid = 'ee000000-0000-0000-0000-000000000065';
+        $templateUuid = 'ee000000-0000-0000-0000-000000000066';
+        $entryUuid = 'ee000000-0000-0000-0000-000000000067';
+        $broker = $this->writeFile('Game2/libs/foundry/records/missionbroker/test_partial_reward.xml', <<<XML
+        <MissionBrokerEntry.TestPartialReward __type="MissionBrokerEntry" __ref="{$brokerUuid}">
+            <partialRewardPayout><PartialContractRewards><percentageThresholds>
+                <PartialContractRewardRange minPercentage="33" maxPercentage="99" currencyRewardMultiplier="0.76" />
+            </percentageThresholds></PartialContractRewards></partialRewardPayout>
+        </MissionBrokerEntry.TestPartialReward>
+        XML);
+        $objectives = $hasObjective ? <<<'XML'
+        <objectiveTokens><ObjectiveToken id="ee000000-0000-0000-0000-000000000068"><rewardContribution>
+            <ObjectiveRewardContribution_PercentOfMission doPartialRewardPayout="1" />
+        </rewardContribution></ObjectiveToken></objectiveTokens>
+        XML : '';
+        $template = $this->writeFile('Game2/libs/foundry/records/contracts/contracttemplates/test_partial_reward.xml', <<<XML
+        <ContractTemplate.TestPartialReward __type="ContractTemplate" __ref="{$templateUuid}">
+            {$objectives}
+        </ContractTemplate.TestPartialReward>
+        XML);
+
+        $this->writeContractGenerator(<<<XML
+        <Contract id="{$entryUuid}" template="{$templateUuid}" missionBrokerEntry="{$brokerUuid}" />
+        XML, [$brokerUuid => $broker, $templateUuid => $template]);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        self::assertArrayNotHasKey('PartialRewardPayout', $this->readJsonFile('contracts/'.$entryUuid.'.json'));
+    }
+
     #[TestWith(['Local', 'Local details', false, true, ['Title' => 'Local', 'Description' => 'Local details']], 'literal overrides with broker')]
     #[TestWith(['Local', 'Local details', true, false, ['Title' => 'Local', 'Description' => 'Local details']], 'literal overrides with template')]
     #[TestWith(['@entry_title', '@entry_description', true, true, ['Title' => 'Entry title', 'TitleKey' => 'entry_title', 'Description' => 'Entry details', 'DescriptionKey' => 'entry_description']], 'localized overrides')]
