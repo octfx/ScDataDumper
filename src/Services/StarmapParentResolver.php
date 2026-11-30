@@ -59,18 +59,24 @@ final class StarmapParentResolver
             return $this->classToUuidMap;
         }
 
-        $path = $this->scDataPath.DIRECTORY_SEPARATOR.sprintf('classToUuidMap-%s.json', PHP_OS_FAMILY);
-        if (! file_exists($path)) {
+        $classPath = $this->scDataPath.DIRECTORY_SEPARATOR.sprintf('classToPathMap-%s.json', PHP_OS_FAMILY);
+        $uuidPath = $this->scDataPath.DIRECTORY_SEPARATOR.sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY);
+
+        if (! is_file($classPath) || ! is_file($uuidPath)) {
             return $this->classToUuidMap = [];
         }
 
-        $content = file_get_contents($path);
-        if ($content === false) {
-            return $this->classToUuidMap = [];
+        $classPaths = json_decode(file_get_contents($classPath), true, 512, JSON_THROW_ON_ERROR);
+        $uuidPaths = json_decode(file_get_contents($uuidPath), true, 512, JSON_THROW_ON_ERROR);
+        $uuidsByPath = array_flip($uuidPaths);
+        $result = [];
+
+        foreach ($classPaths['StarMapObject'] ?? [] as $className => $path) {
+            if (isset($uuidsByPath[$path])) {
+                $result[$className] = $uuidsByPath[$path];
+            }
         }
 
-        $data = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
-
-        return $this->classToUuidMap = is_array($data) ? $data : [];
+        return $this->classToUuidMap = $result;
     }
 }

@@ -119,6 +119,24 @@ final class GenerateCacheCommandTest extends ScDataTestCase
         self::assertSame('PlanetA', $map[self::PLANET_UUID] ?? null);
     }
 
+    public function test_typed_services_use_their_own_record_uuid(): void
+    {
+        $this->writeFile('Game2/mission.xml', '<MissionBrokerEntry.Shared __ref="11111111-1111-1111-1111-111111111111" />');
+        $this->writeFile('Game2/generator.xml', '<ContractGenerator.Shared __ref="22222222-2222-2222-2222-222222222222" />');
+        $this->generateCache($this->tempDir);
+        new ServiceFactory($this->tempDir)->initialize();
+
+        $mission = ServiceFactory::getMissionBrokerService();
+        $generator = ServiceFactory::getContractGeneratorService();
+
+        self::assertSame('Shared', $mission->getByReference('11111111-1111-1111-1111-111111111111')?->getClassName());
+        self::assertNull($mission->getByReference('22222222-2222-2222-2222-222222222222'));
+        self::assertSame('Shared', $generator->getByReference('22222222-2222-2222-2222-222222222222')?->getClassName());
+        self::assertNull($generator->getByReference('11111111-1111-1111-1111-111111111111'));
+        self::assertCount(1, iterator_to_array($mission->iterator()));
+        self::assertCount(1, iterator_to_array($generator->iterator()));
+    }
+
     private function writePlanet(string $build, string $className): void
     {
         $this->writeFile("$build/Data/Game2.xml", '<Game2 />');

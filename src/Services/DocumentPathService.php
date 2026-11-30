@@ -103,12 +103,14 @@ abstract class DocumentPathService extends BaseService
         $this->pathsByClass = [];
         $this->pathsByUuid = [];
 
+        $uuidsByPath = array_flip(self::$uuidToPathMap);
+
         foreach (self::$classToPathMap[$this->cacheMapKey()] ?? [] as $className => $path) {
             if (! is_string($className) || ! is_string($path)) {
                 continue;
             }
 
-            $normalizedUuid = $this->normalizeUuid(self::$classToUuidMap[$className] ?? null);
+            $normalizedUuid = $this->normalizeUuid($uuidsByPath[$path] ?? null);
 
             if (! $this->acceptsPath($path, $normalizedUuid)) {
                 continue;

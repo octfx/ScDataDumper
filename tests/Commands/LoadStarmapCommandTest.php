@@ -317,6 +317,34 @@ final class LoadStarmapCommandTest extends ScDataTestCase
         self::assertSame('TestPlanet', $parents['TestStation'] ?? null);
     }
 
+    public function test_parent_fallback_uses_starmap_uuid_and_explicit_parent_wins(): void
+    {
+        $this->writeFile('Game2/first.xml', '');
+        $this->writeFile('Game2/second.xml', '');
+
+        $files = array_values(array_filter(scandir($this->tempDir.'/Game2', SCANDIR_SORT_NONE), static fn ($name) => str_ends_with($name, '.xml')));
+
+        $this->writeFile('Game2/'.$files[0], '<StarMapObject.Shared __ref="11111111-1111-1111-1111-111111111111" />');
+        $this->writeFile('Game2/'.$files[1], '<Atmosphere.Shared __ref="22222222-2222-2222-2222-222222222222" />');
+        $this->writeFile('Game2/child.xml', '<StarMapObject.Child __ref="33333333-3333-3333-3333-333333333333" />');
+        $this->writeFile('Game2/explicit.xml', '<StarMapObject.Explicit parent="44444444-4444-4444-4444-444444444444" __ref="55555555-5555-5555-5555-555555555555" />');
+
+        $cache = new CommandTester(new GenerateCache);
+
+        self::assertSame(0, $cache->execute(['path' => $this->tempDir]));
+        self::assertSame('22222222-2222-2222-2222-222222222222', $this->readJsonFile(sprintf('classToUuidMap-%s.json', PHP_OS_FAMILY))['Shared']);
+        $this->writeFile('socpak_parent_mappings.json', '{"Child":"Shared","Explicit":"Shared"}');
+
+        $tester = new CommandTester(new LoadStarmap);
+
+        self::assertSame(0, $tester->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir, '--overwrite' => true]));
+
+        $byUuid = array_column($this->readJsonFile('starmap.json'), null, 'UUID');
+
+        self::assertSame('11111111-1111-1111-1111-111111111111', $byUuid['33333333-3333-3333-3333-333333333333']['ParentUUID']);
+        self::assertSame('44444444-4444-4444-4444-444444444444', $byUuid['55555555-5555-5555-5555-555555555555']['ParentUUID']);
+    }
+
     private function writeSocpak(string $relativePath, string $entryName, string $xml): void
     {
         $path = $this->tempDir.DIRECTORY_SEPARATOR.$relativePath;
