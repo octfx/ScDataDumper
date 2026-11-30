@@ -642,6 +642,49 @@ final class LoadResourcesCommandTest extends ScDataTestCase
         self::fail('Plant provider missing');
     }
 
+    public function test_shared_cave_exports_quality_by_system(): void
+    {
+        $configPath = $this->tempDir.'/Game2/libs/foundry/records/harvestable/slotpresets/sample_cave_config.xml';
+
+        file_put_contents($configPath, str_replace('Loot_Caves_Occupied_Rock_Stanton', 'Loot_Caves_Occupied_Rock', file_get_contents($configPath)));
+        $this->writeFile('cave_mappings.json', json_encode(['Stanton' => ['rock' => ['occupied' => ['StantonCave']]], 'Pyro' => ['rock' => ['occupied' => ['PyroCave']]]], JSON_THROW_ON_ERROR));
+
+        $distribution = '40000000-0000-0000-0000-000000000001';
+        $override = '40000000-0000-0000-0000-000000000002';
+
+        $this->writeFoundryRecord($distribution, 'records/crafting/qualitydistribution', '<CraftingQualityDistributionRecord.Test __type="CraftingQualityDistributionRecord" __ref="'.$distribution.'"><qualityDistribution><CraftingQualityDistributionNormal min="201" max="1000" mean="201" stddev="298" /></qualityDistribution></CraftingQualityDistributionRecord.Test>');
+        $this->writeFoundryRecord($override, 'records/crafting/qualitydistribution', '<CraftingQualityLocationOverrideRecord.Test __type="CraftingQualityLocationOverrideRecord" __ref="'.$override.'"><locationOverride><CraftingQualityLocationOverride><locationOverrideList><CraftingQualityLocationOverrideEntry location="Pyro"><qualityDistribution><CraftingQualityDistributionNormal min="201" max="1000" mean="209" stddev="308" /></qualityDistribution></CraftingQualityLocationOverrideEntry></locationOverrideList></CraftingQualityLocationOverride></locationOverride></CraftingQualityLocationOverrideRecord.Test>');
+
+        $resourcePath = $this->tempDir.'/Game2/libs/foundry/records/resourcetypedatabase/'.self::CAVE_RESOURCE_UUID.'.xml';
+        $xml = file_get_contents($resourcePath);
+        $properties = '<properties><ResourceTypeCraftingData><qualityDistribution><CraftingQualityDistribution_RecordRef qualityDistributionRecord="'.$distribution.'" /></qualityDistribution><qualityLocationOverride><CraftingQualityLocationOverride_RecordRef locationOverrideRecord="'.$override.'" /></qualityLocationOverride></ResourceTypeCraftingData></properties>';
+
+        file_put_contents($resourcePath, str_replace('</ResourceType.CaveResource>', $properties.'</ResourceType.CaveResource>', $xml));
+
+        self::assertSame(0, (new CommandTester(new LoadResources))->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir]));
+
+        $locations = json_decode(file_get_contents($this->tempDir.'/resources/locations.json'), true, 512, JSON_THROW_ON_ERROR);
+
+        foreach ($locations as $location) {
+            if ($location['Provider']['UUID'] !== self::CAVE_CONFIG_UUID) {
+                continue;
+            }
+
+            self::assertSame(['Stanton', 'Pyro'], array_column($location['Locations'], 'System'));
+
+            $deposit = $location['Groups'][0]['Deposits'][0];
+
+            self::assertSame(self::CAVE_BASE_ENTITY_UUID, $deposit['ResourceUUID']);
+            self::assertSame(['Min' => 201, 'Max' => 1000, 'Mean' => 201, 'Stddev' => 298], $deposit['ResourceQualities'][0]['QualityRange']);
+            self::assertSame($deposit['ResourceQualities'], $deposit['ResourceQualitiesBySystem']['Stanton']);
+            self::assertSame(['Min' => 201, 'Max' => 1000, 'Mean' => 209, 'Stddev' => 308], $deposit['ResourceQualitiesBySystem']['Pyro'][0]['QualityRange']);
+
+            return;
+        }
+
+        self::fail('Cave provider missing');
+    }
+
     public function test_execute_exports_index_and_locations_into_resources_folder(): void
     {
         $tester = new CommandTester(new LoadResources);
@@ -785,6 +828,7 @@ final class LoadResourcesCommandTest extends ScDataTestCase
         self::assertSame(2, $salvageDeposit['HarvestableSetup']['SubHarvestableSlots'][0]['MaxCount']);
         self::assertArrayNotHasKey('QualityOverrides', $salvageDeposit);
         self::assertArrayNotHasKey('ResourceQualities', $salvageDeposit);
+        self::assertArrayNotHasKey('ResourceQualitiesBySystem', $salvageDeposit);
         self::assertSame(self::SALVAGE_CLUSTER_UUID, $salvageDeposit['Clustering']['UUID']);
         self::assertSame('SalvageClusterLarge', $salvageDeposit['Clustering']['Key']);
         self::assertSame(1, $salvageDeposit['Clustering']['ProbabilityOfClustering']);
@@ -849,6 +893,7 @@ final class LoadResourcesCommandTest extends ScDataTestCase
         self::assertSame(self::CAVE_BASE_ENTITY_UUID, $caveDeposit['ResourceUUID']);
         self::assertEquals(1.0, $caveDeposit['RelativeProbability']);
         self::assertArrayNotHasKey('ResourceQualities', $caveDeposit);
+        self::assertArrayNotHasKey('ResourceQualitiesBySystem', $caveDeposit);
 
         self::assertArrayHasKey('Items', $caveDeposit);
         self::assertCount(1, $caveDeposit['Items']);
