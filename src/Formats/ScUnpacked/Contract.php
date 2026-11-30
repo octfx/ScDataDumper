@@ -627,9 +627,11 @@ final class Contract extends BaseFormat
 
     private function buildProperties(): array
     {
+        $templateFlags = $this->entry->getTemplateFlags();
+
         return [
-            'shareable' => $this->entry->isShareable() ?? $this->handler->isShareable() ?? false,
-            'illegal' => $this->entry->isIllegal() ?? $this->handler->isIllegal() ?? false,
+            'shareable' => $this->entry->isShareable() ?? $this->handler->isShareable() ?? $templateFlags['shareable'] ?? false,
+            'illegal' => $this->entry->isIllegal() ?? $this->handler->isIllegal() ?? $templateFlags['illegal'] ?? false,
             'once_only' => ($this->entry->isOnceOnly() ?? $this->handler->isOnceOnly() ?? false) || $this->entry->excludesOwnCompletionTag(),
             'max_players_per_instance' => $this->entry->getMaxPlayersPerInstance() ?? $this->handler->getMaxPlayersPerInstance(),
             'reaccept_after_abandoning' => $this->entry->canReacceptAfterAbandoning() ?? $this->handler->canReacceptAfterAbandoning() ?? false,
@@ -641,7 +643,10 @@ final class Contract extends BaseFormat
                 'personal_variation_seconds' => $this->entry->getPersonalCooldownTimeVariation() ?? $this->handler->getPersonalCooldownTimeVariation(),
             ],
             'available_in_prison' => $this->handler->isAvailableInPrison(),
-            'fail_if_became_criminal' => $this->entry->failIfBecameCriminal() ?? $this->handler->failIfBecameCriminal() ?? false,
+            'fail_if_became_criminal' => $this->entry->failIfBecameCriminal()
+                ?? $this->handler->failIfBecameCriminal()
+                ?? $templateFlags['fail_if_became_criminal']
+                ?? false,
             'escaped_convicts' => $this->handler->hasEscapedConvicts() ?: null,
             'hidden_in_mobiglas' => $this->entry->isHideInMobiGlas() ?? $this->handler->isHideInMobiGlas() ?? false ?: null,
             'notify_on_available' => ($this->entry->isNotifyOnAvailable() ?? $this->handler->notifyOnAvailable()) ?: null,

@@ -149,6 +149,125 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame(['PickupLocation' => ['Purpose' => 'Pickup', 'ResolvedLocations' => []]], $contract['LocationPools']);
     }
 
+    #[TestWith([true, [], [], [true, true, true]], 'template flags only')]
+    #[TestWith([
+        true,
+        ['CanBeShared' => 1, 'FailIfBecameCriminal' => 1, 'Illegal' => 1],
+        ['CanBeShared' => 0, 'FailIfBecameCriminal' => 0, 'Illegal' => 0],
+        [false, false, false],
+    ], 'entry false overrides handler and template')]
+    #[TestWith([
+        true,
+        ['CanBeShared' => 0, 'FailIfBecameCriminal' => 0, 'Illegal' => 0],
+        [],
+        [false, false, false],
+    ], 'handler false overrides template')]
+    #[TestWith([
+        true,
+        ['CanBeShared' => 1, 'FailIfBecameCriminal' => 0],
+        ['CanBeShared' => 0],
+        [false, false, true],
+    ], 'each flag uses its own source')]
+    #[TestWith([false, [], [], [false, false, false]], 'no authored flags')]
+    public function test_generated_contract_exports_flags_from_entry_then_handler_then_template(
+        bool $hasTemplateFlags,
+        array $handlerFlags,
+        array $entryFlags,
+        array $expected,
+    ): void {
+        $entryUuid = 'ee000000-0000-0000-0000-000000000071';
+        $generatorUuid = 'ee000000-0000-0000-0000-000000000072';
+        $templateUuid = 'ee000000-0000-0000-0000-000000000073';
+        $templateFlags = $hasTemplateFlags ? <<<'XML'
+            <contractClass><ContractClass_Contract>
+                <additionalParams canBeShared="1" />
+                <autoFinishSettings failIfBecameCriminal="1" />
+            </ContractClass_Contract></contractClass>
+            <contractDisplayInfo><ContractDisplayInfo illegal="1" /></contractDisplayInfo>
+            XML : '';
+        $template = $this->writeFile('Game2/libs/foundry/records/contracts/contracttemplates/test_flags.xml', <<<XML
+        <ContractTemplate.TestFlags __type="ContractTemplate" __ref="{$templateUuid}">
+            {$templateFlags}
+        </ContractTemplate.TestFlags>
+        XML);
+        $boolOverrides = static fn (array $flags): string => implode('', array_map(
+            static fn (string $param, int $value): string => "<ContractBoolParam param=\"{$param}\" value=\"{$value}\" />",
+            array_keys($flags),
+            array_values($flags),
+        ));
+
+        $handlerOverrides = $boolOverrides($handlerFlags);
+        $entryOverrides = $boolOverrides($entryFlags);
+        $generator = $this->writeFile('Game2/libs/foundry/records/contracts/contractgenerator/test_flags.xml', <<<XML
+        <ContractGenerator.TestFlags __type="ContractGenerator" __ref="{$generatorUuid}">
+            <generators><ContractGeneratorHandler_Recovery>
+                <contractParams><boolParamOverrides>{$handlerOverrides}</boolParamOverrides></contractParams>
+                <contracts><Contract id="{$entryUuid}" template="{$templateUuid}">
+                    <paramOverrides><boolParamOverrides>{$entryOverrides}</boolParamOverrides></paramOverrides>
+                </Contract></contracts>
+            </ContractGeneratorHandler_Recovery></generators>
+        </ContractGenerator.TestFlags>
+        XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['ContractGenerator' => ['TestFlags' => $generator]],
+            uuidToPathMap: [$generatorUuid => $generator, $templateUuid => $template],
+        );
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$entryUuid.'.json');
+
+        self::assertSame($expected, [$contract['Shareable'], $contract['FailIfBecameCriminal'], $contract['Illegal']]);
+    }
+
+    #[TestWith(['ContractTemplate', '', [true, true, true]], 'out-of-folder template flags')]
+    #[TestWith([
+        'ContractTemplate',
+        '<ContractBoolParam param="CanBeShared" value="0" />',
+        [false, true, true],
+    ], 'InterSec entry sharing override')]
+    #[TestWith(['MissionBrokerEntry', '', [false, false, false]], 'non-template XML type')]
+    public function test_generated_contract_reads_only_flags_from_an_out_of_folder_assist_ship_in_combat_template(
+        string $recordType,
+        string $entryFlags,
+        array $expected,
+    ): void {
+        $entryUuid = 'ee000000-0000-0000-0000-000000000074';
+        $templateUuid = 'ee000000-0000-0000-0000-000000000075';
+        $template = $this->writeFile('Game2/libs/foundry/records/contracts/assistshipincombat.xml', <<<XML
+        <ContractTemplate.AssistShipInCombat __type="{$recordType}" __ref="{$templateUuid}">
+            <contractClass><ContractClass_Contract>
+                <additionalParams canBeShared="1" />
+                <autoFinishSettings failIfBecameCriminal="1" />
+            </ContractClass_Contract></contractClass>
+            <contractDisplayInfo><ContractDisplayInfo illegal="1" /></contractDisplayInfo>
+            <objectiveTokens><ObjectiveToken debugName="AssistShipInCombat" /></objectiveTokens>
+            <partialRewardPayout><PartialContractRewards><percentageThresholds>
+                <PartialContractRewardRange minPercentage="33" maxPercentage="99" currencyRewardMultiplier="0.76" />
+            </percentageThresholds></PartialContractRewards></partialRewardPayout>
+        </ContractTemplate.AssistShipInCombat>
+        XML);
+
+        $this->writeContractGenerator(<<<XML
+        <Contract id="{$entryUuid}" debugName="InterSec_Nyx_TSG_Solo_AssistShipInCombat" template="{$templateUuid}">
+            <paramOverrides><boolParamOverrides>{$entryFlags}</boolParamOverrides></paramOverrides>
+        </Contract>
+        XML, [$templateUuid => $template]);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$entryUuid.'.json');
+
+        self::assertSame($expected, [$contract['Shareable'], $contract['FailIfBecameCriminal'], $contract['Illegal']]);
+        self::assertArrayNotHasKey('ObjectiveTokens', $contract);
+        self::assertArrayNotHasKey('PartialRewardPayout', $contract);
+    }
+
     public function test_repair_o2_kiosk_exports_the_same_fixed_reward_fields_as_a_broker(): void
     {
         $kioskUuid = '1464ed09-2099-4102-8672-25f764e278d2';
