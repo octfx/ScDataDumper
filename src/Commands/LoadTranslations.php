@@ -12,6 +12,7 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Throwable;
 
 #[AsCommand(
     name: 'load:translations',
@@ -35,6 +36,14 @@ class LoadTranslations extends AbstractDataCommand
         $io->info('Writing translations to labels.json...');
 
         $filePath = sprintf('%s%slabels.json', $input->getArgument('jsonOutPath'), DIRECTORY_SEPARATOR);
+
+        try {
+            @$this->ensureDirectory($this->getJsonOutPath($input));
+        } catch (Throwable $e) {
+            $io->error(sprintf('Failed to create translations directory: %s', $e->getMessage()));
+
+            return Command::FAILURE;
+        }
 
         try {
             $json = json_encode($translations, JSON_THROW_ON_ERROR);

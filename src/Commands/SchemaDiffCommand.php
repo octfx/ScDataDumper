@@ -92,7 +92,8 @@ EOF
         $hasChanges = $report['summary']['new_paths'] > 0
             || $report['summary']['removed_paths'] > 0
             || $report['summary']['cardinality_changes'] > 0
-            || $report['summary']['new_attributes'] > 0;
+            || $report['summary']['new_attributes'] > 0
+            || $report['summary']['removed_attributes'] > 0;
 
         return $hasChanges ? Command::FAILURE : Command::SUCCESS;
     }
