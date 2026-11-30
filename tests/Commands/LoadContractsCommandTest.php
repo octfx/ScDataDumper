@@ -752,6 +752,57 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame([['UUID' => $secondUuid, 'Title' => $second['Title']]], $first['CompletionTags'][0]['UnlocksMissions']);
     }
 
+    #[TestWith([true], 'self and other matches')]
+    #[TestWith([false], 'self-only match')]
+    public function test_generated_contract_excludes_self_from_inferred_mission_links(bool $hasOtherMatches): void
+    {
+        $entryUuid = 'ee000000-0000-0000-0000-000000000025';
+        $beforeUuid = 'ee000000-0000-0000-0000-000000000027';
+        $afterUuid = 'ee000000-0000-0000-0000-000000000026';
+        $tagUuid = '92d14e87-a044-474a-807e-98a49f4ed49a';
+        $mission = <<<XML
+        <Contract id="%s">
+            <additionalPrerequisites><ContractPrerequisite_CompletedContractTags requiredCountValue="1000" excludedCountValue="1">
+                <requiredCompletedContractTags><tags><Reference value="{$tagUuid}" /></tags></requiredCompletedContractTags>
+            </ContractPrerequisite_CompletedContractTags></additionalPrerequisites>
+            <contractResults><contractResults><ContractResult_CompletionTags><completionTags>
+                <ContractResult_CompletionTag tag="{$tagUuid}" count="600" />
+            </completionTags></ContractResult_CompletionTags></contractResults></contractResults>
+        </Contract>
+        XML;
+        $contracts = $hasOtherMatches
+            ? sprintf($mission, $beforeUuid).sprintf($mission, $entryUuid).sprintf($mission, $afterUuid)
+            : sprintf($mission, $entryUuid);
+
+        $this->writeContractGenerator($contracts, []);
+        $this->writeExtractedTagFiles([['uuid' => $tagUuid, 'name' => 'Transport']]);
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$entryUuid.'.json');
+        $expectedLinks = $hasOtherMatches ? [['UUID' => $beforeUuid], ['UUID' => $afterUuid]] : [];
+
+        self::assertCount(1, $contract['Prerequisites']);
+        self::assertCount(1, $contract['CompletionTags']);
+
+        $gate = $contract['Prerequisites'][0];
+        $award = $contract['CompletionTags'][0];
+
+        self::assertSame(1000, $gate['RequiredCount']);
+        self::assertSame(1, $gate['ExcludedCount']);
+        self::assertSame([['UUID' => $tagUuid, 'Name' => 'Transport']], $gate['RequiredTags']);
+        self::assertSame($tagUuid, $award['UUID']);
+        self::assertSame('Transport', $award['Name']);
+        self::assertSame([
+            'RequiredMissions' => $expectedLinks,
+            'UnlocksMissions' => $expectedLinks,
+        ], [
+            'RequiredMissions' => $gate['RequiredMissions'],
+            'UnlocksMissions' => $award['UnlocksMissions'],
+        ]);
+    }
+
     #[TestWith([' exclude="1"', true, false], 'handler excludes range')]
     #[TestWith([' exclude="0"', false, false], 'handler requires range')]
     #[TestWith(['', null, false], 'handler omits flag')]

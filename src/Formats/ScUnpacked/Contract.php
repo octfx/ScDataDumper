@@ -453,7 +453,7 @@ final class Contract extends BaseFormat
                 'excluded_count' => $prereq['excludedCountValue'],
                 'required_tags' => $tagService->resolveUuidsToNameObjects($prereq['requiredTags']),
                 'excluded_tags' => $tagService->resolveUuidsToNameObjects($prereq['excludedTags']),
-                'required_missions' => $this->deduplicateChainEntries($requiredMissions),
+                'required_missions' => $this->buildInferredMissionLinks($requiredMissions),
             ];
         }
 
@@ -721,15 +721,17 @@ final class Contract extends BaseFormat
         return $org->getClassName();
     }
 
-    private function deduplicateChainEntries(array $entries): array
+    private function buildInferredMissionLinks(array $entries): array
     {
+        $currentUuid = $this->entry->getId();
         $seen = [];
         $result = [];
 
         foreach ($entries as $entry) {
-            $key = $entry['uuid'] ?? $entry['debug_name'];
+            $uuid = $entry['uuid'] ?? null;
+            $key = $uuid ?? $entry['debug_name'];
 
-            if (isset($seen[$key])) {
+            if (($uuid !== null && $uuid === $currentUuid) || isset($seen[$key])) {
                 continue;
             }
 
@@ -1699,7 +1701,7 @@ final class Contract extends BaseFormat
             fn (string $tag): array => [
                 'uuid' => $tag,
                 'name' => $tagService->getTagName($tag),
-                'unlocks_missions' => $this->deduplicateChainEntries($this->chainIndex['required'][$tag] ?? []),
+                'unlocks_missions' => $this->buildInferredMissionLinks($this->chainIndex['required'][$tag] ?? []),
             ],
             $results->getCompletionTags(),
         );
