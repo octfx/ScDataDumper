@@ -306,6 +306,85 @@ final class ShipIntegrationTest extends ScDataTestCase
         self::assertTrue($turrets['gun_turret']['IsPilotSlaveable']);
         self::assertTrue($turrets['missile_turret']['IsPilotSlaveable'] ?? null);
         self::assertArrayNotHasKey('IsPilotSlaveable', $turrets['crew_missile_turret']);
+
+        $rackIds = [];
+
+        foreach (['missile_turret', 'crew_missile_turret'] as $hardpoint) {
+            $rackIds[] = $ports[$positions[$hardpoint]['PortId']]['Loadout'][0]['PortId'];
+        }
+
+        $racks = $result['Systems']['MissileRacks'];
+
+        self::assertSame(2, $racks['Summary']['Count']);
+        self::assertEqualsCanonicalizing($rackIds, array_column($racks['Ports'], 'PortId'));
+    }
+
+    public function test_to_array_indexes_nested_ground_missile_racks_by_loadout_port_id(): void
+    {
+        $this->writeShipTestCacheFiles($this->writeManufacturerFile());
+        $this->configureServiceFactory();
+
+        $entity = new VehicleDefinition;
+
+        $entity->load($this->writeVehicleEntityFile());
+
+        $vehicle = new Vehicle;
+
+        $vehicle->load($this->writeFile('records/vehicles/test_ship_impl.xml', <<<'XML'
+            <Vehicle.TEST_SHIP_IMPL>
+                <Parts>
+                    <Part name="ground_turret"><ItemPort><Types><Type type="TurretBase"/></Types></ItemPort></Part>
+                </Parts>
+            </Vehicle.TEST_SHIP_IMPL>
+            XML));
+
+        $rackType = 'GroundVehicleMissileLauncher.GroundVehicleMissileRack';
+        $rackNames = ['rack_s05_left', 'rack_s05_right', 'rack_s07_left', 'rack_s07_right'];
+        $rackPorts = [];
+
+        foreach ($rackNames as $index => $name) {
+            $rackPorts[] = [
+                'PortName' => $name,
+                'Types' => [$rackType],
+                'InstalledItem' => ['type' => 'GroundVehicleMissileLauncher', 'stdItem' => [
+                    'ClassName' => $index < 2 ? 'GMRCK_TEST_S05' : 'GMRCK_TEST_S07',
+                    'Type' => $rackType,
+                ]],
+            ];
+        }
+
+        $rackPorts[] = ['PortName' => 'vacant_rack', 'Types' => [$rackType]];
+        $loadout = [[
+            'portName' => 'ground_turret',
+            'className' => 'TEST_GROUND_TURRET',
+            'Item' => ['type' => 'TurretBase', 'stdItem' => [
+                'ClassName' => 'TEST_GROUND_TURRET',
+                'Type' => 'TurretBase.Unmanned',
+                'Ports' => $rackPorts,
+            ]],
+        ]];
+
+        $result = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
+
+        self::assertCount(1, $result['Loadout']);
+
+        $turret = $result['Loadout'][0];
+
+        self::assertSame('ground_turret', $turret['HardpointName']);
+
+        $nestedPorts = array_column($turret['Loadout'], null, 'HardpointName');
+        $rackIds = array_map(static fn (string $name) => $nestedPorts[$name]['PortId'], $rackNames);
+        $racks = $result['Systems']['MissileRacks'];
+
+        self::assertCount(4, array_unique($rackIds));
+        self::assertSame(4, $racks['Summary']['Count'] ?? null);
+        self::assertEqualsCanonicalizing($rackIds, array_column($racks['Ports'], 'PortId'));
+
+        $indexedPorts = array_column($racks['Ports'], null, 'PortId');
+
+        foreach ($rackIds as $rackId) {
+            self::assertSame($turret['PortId'], $indexedPorts[$rackId]['ParentPortId']);
+        }
     }
 
     public function test_to_array_strips_trailing_newline_from_localized_vehicle_name(): void
