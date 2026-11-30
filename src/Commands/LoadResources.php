@@ -403,7 +403,10 @@ final class LoadResources extends AbstractDataCommand
         $lookup = ServiceFactory::getFoundryLookupService();
 
         foreach ($lookup->getDocumentType('SubHarvestableMultiConfigRecord', SubHarvestableMultiConfigRecord::class) as $config) {
-            $this->processCaveConfigRecord($config, $entryBuilder, $resources);
+            if (preg_match('/^(?:Loot_Caves_|Cave_)/i', $config->getClassName()) === 1) {
+                $this->processCaveConfigRecord($config, $entryBuilder, $resources);
+            }
+
             $io->progressAdvance();
         }
     }
@@ -531,12 +534,13 @@ final class LoadResources extends AbstractDataCommand
         }, $resolved['locations']);
 
         $systemName = $resolved['system'];
+        $placementSystems = array_values(array_unique(array_filter(array_column($starmapLocations, 'system'), 'is_string')));
         $groups = [];
         foreach ($config->getTaggedConfigs() as $taggedConfig) {
-            $groups[] = $this->buildCaveGroupEntry($taggedConfig, $resourceIndex, $qualityResolver, $systemName);
+            $groups[] = $this->buildCaveGroupEntry($taggedConfig, $resourceIndex, $qualityResolver, $systemName, $placementSystems);
         }
 
-        return $this->transformArrayKeysToPascalCase($this->removeNullValues([
+        $export = $this->transformArrayKeysToPascalCase($this->removeNullValues([
             'provider' => [
                 'uuid' => $config->getUuid(),
                 'name' => $config->getClassName(),
@@ -552,13 +556,31 @@ final class LoadResources extends AbstractDataCommand
                 'system' => $resolved['system'],
             ]),
         ]));
+
+        foreach ($groups as $groupIndex => $group) {
+            foreach ($group['deposits'] as $depositIndex => $deposit) {
+                if (! isset($deposit['resource_qualities_by_system'])) {
+                    continue;
+                }
+
+                $qualities = [];
+
+                foreach ($deposit['resource_qualities_by_system'] as $system => $list) {
+                    $qualities[$system] = $this->transformArrayKeysToPascalCase($list);
+                }
+
+                $export['Groups'][$groupIndex]['Deposits'][$depositIndex]['ResourceQualitiesBySystem'] = $qualities;
+            }
+        }
+
+        return $export;
     }
 
     /**
      * @param  array<string, array<string, mixed>>  $resourceIndex
      * @return array<string, mixed>
      */
-    private function buildCaveGroupEntry(TaggedSubHarvestableConfig $taggedConfig, array $resourceIndex, QualityRangeResolver $qualityResolver, ?string $systemName = null): array
+    private function buildCaveGroupEntry(TaggedSubHarvestableConfig $taggedConfig, array $resourceIndex, QualityRangeResolver $qualityResolver, ?string $systemName, array $placementSystems): array
     {
         $deposits = [];
         $slots = $taggedConfig->getSubHarvestableSlots();
@@ -588,6 +610,18 @@ final class LoadResources extends AbstractDataCommand
                 : null;
 
             $qualityOverrides = $this->buildCaveQualityOverrides($resource, $qualityResolver, $systemName);
+            $qualitiesBySystem = [];
+
+            if (count($placementSystems) > 1) {
+                foreach ($placementSystems as $system) {
+                    $qualitiesBySystem[$system] = $this->buildCaveQualityOverrides($resource, $qualityResolver, $system);
+                }
+
+                if (count(array_unique(array_map('serialize', $qualitiesBySystem))) < 2) {
+                    $qualitiesBySystem = [];
+                }
+            }
+
             $items = $this->buildCaveItems($resource);
             $harvestableSetup = $this->buildCaveHarvestableSetup($slot);
 
@@ -595,6 +629,7 @@ final class LoadResources extends AbstractDataCommand
                 'resource_uuid' => $entityClassUuid,
                 'relative_probability' => $normalizedProbability,
                 'resource_qualities' => $qualityOverrides === [] ? null : $qualityOverrides,
+                'resource_qualities_by_system' => $qualitiesBySystem === [] ? null : $qualitiesBySystem,
                 'items' => $items,
                 'harvestable_setup' => $harvestableSetup,
             ]);
