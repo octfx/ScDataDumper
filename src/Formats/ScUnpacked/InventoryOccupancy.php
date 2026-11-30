@@ -119,7 +119,9 @@ final class InventoryOccupancy extends BaseFormat
             return null;
         }
 
-        $scu = round($conversion['value'] * (10 ** -$conversion['exponent']), 4);
+        $scu = $conversion['exponent'] === 6 && abs($conversion['value']) < 100
+            ? $conversion['value'] / 1_000_000
+            : round($conversion['value'] * (10 ** -$conversion['exponent']), 4);
 
         return [
             'SCU' => $scu,

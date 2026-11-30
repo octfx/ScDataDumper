@@ -336,6 +336,89 @@ final class LoadBlueprintsCommandTest extends ScDataTestCase
         self::assertSame('output_ammo', $blueprintFile['Blueprint']['Output']['Class']);
         self::assertSame('Input Material', $blueprintFile['Blueprint']['Tiers'][0]['Requirements']['Children'][0]['Children'][0]['Name']);
     }
+
+    public function test_execute_retains_unresolved_blueprint_output_uuids(): void
+    {
+        $missingUuid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+        $resolvedUuid = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+        $outputs = [
+            'BP_CRAFT_MISSING' => [$missingUuid, ['UUID' => $missingUuid]],
+            'BP_CRAFT_RESOLVED' => [$resolvedUuid, [
+                'UUID' => $resolvedUuid,
+                'Class' => 'output_cooler',
+                'Type' => 'Cooler',
+                'Subtype' => 'UNDEFINED',
+                'Grade' => '2',
+                'Name' => 'Test Cooler',
+            ]],
+            'BP_CRAFT_NO_OUTPUT' => [null, []],
+        ];
+        $outputItemPath = $this->writeFile(
+            'Game2/libs/foundry/records/entities/items/output_cooler.xml',
+            <<<XML
+            <EntityClassDefinition.OUTPUT_COOLER __type="EntityClassDefinition" __ref="{$resolvedUuid}" __path="libs/foundry/records/entities/items/output_cooler.xml">
+                <Components>
+                    <SAttachableComponentParams>
+                        <AttachDef Type="Cooler" SubType="UNDEFINED" Grade="2">
+                            <Localization Name="Test Cooler" />
+                        </AttachDef>
+                    </SAttachableComponentParams>
+                </Components>
+            </EntityClassDefinition.OUTPUT_COOLER>
+            XML,
+        );
+
+        $blueprintPaths = [];
+        $uuidToPathMap = [$resolvedUuid => $outputItemPath];
+
+        foreach ($outputs as $class => [$outputUuid]) {
+            $uuid = sprintf('00000000-0000-4000-8000-%012d', count($blueprintPaths) + 1);
+            $relativePath = 'libs/foundry/records/crafting/blueprints/crafting/test/'.strtolower($class).'.xml';
+            $outputAttribute = $outputUuid === null ? '' : ' entityClass="'.$outputUuid.'"';
+            $path = $this->writeFile('Game2/'.$relativePath, <<<XML
+                <CraftingBlueprintRecord.{$class} __type="CraftingBlueprintRecord" __ref="{$uuid}" __path="{$relativePath}">
+                    <blueprint>
+                        <CraftingBlueprint>
+                            <processSpecificData>
+                                <CraftingProcess_Creation{$outputAttribute} />
+                            </processSpecificData>
+                        </CraftingBlueprint>
+                    </blueprint>
+                </CraftingBlueprintRecord.{$class}>
+                XML);
+            $blueprintPaths[$class] = $path;
+            $uuidToPathMap[$uuid] = $path;
+        }
+
+        $this->writeCacheFiles(
+            classToPathMap: [
+                'EntityClassDefinition' => ['OUTPUT_COOLER' => $outputItemPath],
+                'CraftingBlueprintRecord' => $blueprintPaths,
+            ],
+            uuidToPathMap: $uuidToPathMap,
+        );
+
+        $this->writeFile('socpak_mappings.json', '{}');
+        $this->writeFile('Data/Localization/english/global.ini', 'LOC_EMPTY=');
+
+        $tester = new CommandTester(new LoadBlueprints);
+
+        self::assertSame(0, $tester->execute([
+            'scDataPath' => $this->tempDir,
+            'jsonOutPath' => $this->tempDir,
+        ]));
+
+        $index = array_column($this->readJsonFile('blueprints.json'), 'Output', 'Key');
+
+        self::assertCount(3, $index);
+
+        foreach ($outputs as $class => [, $expectedOutput]) {
+            $detail = $this->readJsonFile('blueprints/'.strtolower($class).'.json');
+
+            self::assertSame($expectedOutput, $index[$class], $class);
+            self::assertSame($expectedOutput, $detail['Blueprint']['Output'], $class);
+        }
+    }
 }
 
 final class TestLoadBlueprintsCommand extends LoadBlueprints

@@ -184,6 +184,126 @@ final class LoadItemsCommandTest extends ScDataTestCase
         );
     }
 
+    public function test_execute_classifies_gimbal_mounts_independently_of_gun_turrets(): void
+    {
+        $gunPort = <<<'XML'
+            <SItemPortDef Name="gun" MinSize="3" MaxSize="3">
+                <Types><Type Type="WeaponGun" SubTypes="Gun" /></Types>
+            </SItemPortDef>
+            XML;
+        $items = [
+            'Mount_Gimbal_S3' => ['gimbalMount', $gunPort, 'Ship.WeaponMount.Gimbal'],
+            'TEST_GUN_TURRET' => ['', $gunPort, 'Ship.Turret.GunTurret'],
+            'TEST_TAG_ONLY_HOUSING' => ['gimbalMount', '', 'Ship.Turret.GunTurret'],
+            'TEST_TAGGED_TURRET' => ['gimbalMount', $gunPort.str_replace('Name="gun"', 'Name="gun2"', $gunPort), 'Ship.Turret.GunTurret'],
+        ];
+        $paths = [];
+
+        foreach ($items as $class => [$tags, $ports]) {
+            $uuid = sprintf('00000000-0000-0000-0000-%012d', count($paths) + 1);
+            $relativePath = 'libs/foundry/records/entities/ships/weapons/'.strtolower($class).'.xml';
+            $paths[$class] = $this->writeFile('Game2/'.$relativePath, <<<XML
+                <EntityClassDefinition.{$class} __type="EntityClassDefinition" __ref="{$uuid}" __path="{$relativePath}">
+                    <Components>
+                        <SAttachableComponentParams>
+                            <AttachDef Type="Turret" SubType="GunTurret" Tags="{$tags}" />
+                        </SAttachableComponentParams>
+                        <SItemPortContainerComponentParams><Ports>{$ports}</Ports></SItemPortContainerComponentParams>
+                    </Components>
+                </EntityClassDefinition.{$class}>
+                XML);
+        }
+
+        $this->writeFile('socpak_mappings.json', '{}');
+        $this->writeFile('Data/Localization/english/global.ini', 'LOC_EMPTY=');
+
+        foreach ([$paths, array_reverse($paths, true)] as $orderedPaths) {
+            $this->writeCacheFiles(classToPathMap: ['EntityClassDefinition' => $orderedPaths]);
+
+            $tester = new CommandTester(new LoadItems);
+
+            self::assertSame(0, $tester->execute([
+                'scDataPath' => $this->tempDir,
+                'jsonOutPath' => $this->tempDir,
+                '--overwrite' => true,
+            ]));
+
+            $index = $this->readJsonFile('ship-items.json');
+
+            self::assertSame(array_keys($orderedPaths), array_column($index, 'className'));
+
+            foreach ($index as $row) {
+                $class = $row['className'];
+                $detail = $this->readJsonFile('items/'.strtolower($class).'.json');
+
+                self::assertSame($row, $detail['Item']);
+                self::assertSame($items[$class][2], $row['classification'], $class);
+                self::assertSame('Turret', $row['type']);
+                self::assertSame('GunTurret', $row['subType']);
+            }
+        }
+    }
+
+    public function test_execute_preserves_small_inventory_volumes(): void
+    {
+        $items = [
+            'MICRO_20' => ['<SMicroCargoUnit microSCU="20" />', 0.00002, 20, 'µSCU'],
+            'MICRO_99' => ['<SMicroCargoUnit microSCU="99" />', 0.000099, 99, 'µSCU'],
+            'MICRO_0' => ['<SMicroCargoUnit microSCU="0" />', 0, 0, 'µSCU'],
+            'MICRO_100' => ['<SMicroCargoUnit microSCU="100" />', 0.0001, 100, 'µSCU'],
+            'MICRO_121' => ['<SMicroCargoUnit microSCU="121" />', 0.0001, 121, 'µSCU', 0.000121],
+            'CENTI_12' => ['<SCentiCargoUnit centiSCU="12" />', 0.12, 12, 'cSCU'],
+            'STANDARD_2' => ['<SStandardCargoUnit standardCargoUnits="2" />', 2, 2, 'SCU'],
+            'NO_VOLUME' => ['', null, null, null],
+        ];
+        $paths = [];
+
+        foreach ($items as $class => [$cargoUnit]) {
+            $uuid = sprintf('00000000-0000-0000-0000-%012d', count($paths) + 1);
+            $relativePath = 'libs/foundry/records/entities/items/'.strtolower($class).'.xml';
+            $volume = $cargoUnit === '' ? '' : "<inventoryOccupancyVolume>{$cargoUnit}</inventoryOccupancyVolume>";
+            $paths[$class] = $this->writeFile('Game2/'.$relativePath, <<<XML
+                <EntityClassDefinition.{$class} __type="EntityClassDefinition" __ref="{$uuid}" __path="{$relativePath}">
+                    <Components>
+                        <SAttachableComponentParams>
+                            <AttachDef Type="Carryable" SubType="UNDEFINED">{$volume}</AttachDef>
+                        </SAttachableComponentParams>
+                    </Components>
+                </EntityClassDefinition.{$class}>
+                XML);
+        }
+
+        $this->writeCacheFiles(classToPathMap: ['EntityClassDefinition' => $paths]);
+        $this->writeFile('socpak_mappings.json', '{}');
+        $this->writeFile('Data/Localization/english/global.ini', 'LOC_EMPTY=');
+
+        $tester = new CommandTester(new LoadItems);
+
+        self::assertSame(0, $tester->execute([
+            'scDataPath' => $this->tempDir,
+            'jsonOutPath' => $this->tempDir,
+        ]));
+
+        foreach ($items as $class => $expected) {
+            [, $expectedScu, $converted, $unit] = $expected;
+            $stdItem = $this->readJsonFile('items/'.strtolower($class).'.json')['Item']['stdItem'];
+
+            if ($expectedScu === null) {
+                self::assertArrayNotHasKey('Volume', $stdItem);
+                self::assertArrayNotHasKey('Volume', $stdItem['InventoryOccupancy']);
+
+                continue;
+            }
+
+            $volume = $stdItem['InventoryOccupancy']['Volume'];
+
+            self::assertSame($expectedScu, $volume['SCU'], $class);
+            self::assertEqualsWithDelta($expected[4] ?? $volume['SCU'], $stdItem['Volume'], 1e-12, $class);
+            self::assertSame($converted, $volume['SCUConverted'], $class);
+            self::assertSame($unit, $volume['Unit'], $class);
+        }
+    }
+
     public function test_execute_throws_runtime_exception_when_index_file_cannot_be_opened(): void
     {
         self::assertTrue(mkdir($this->tempDir.DIRECTORY_SEPARATOR.'items.json', 0777, true) || is_dir($this->tempDir.DIRECTORY_SEPARATOR.'items.json'));
