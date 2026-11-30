@@ -14,6 +14,7 @@ use Octfx\ScDataDumper\Services\ItemService;
 use Octfx\ScDataDumper\Services\LocalizationService;
 use Octfx\ScDataDumper\Services\ManufacturerService;
 use Octfx\ScDataDumper\Services\ServiceFactory;
+use Octfx\ScDataDumper\Services\Vehicle\LoadoutBuilder;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 use PHPUnit\Framework\Attributes\TestWith;
 
@@ -446,6 +447,68 @@ final class ShipIntegrationTest extends ScDataTestCase
 
         self::assertSame('TEST_TURRET', $ports['turret_mount']['ClassName']);
         self::assertSame("TurretBase.{$turretSubtype}", $ports['turret_mount']['Type']);
+    }
+
+    public function test_to_array_exports_the_resolved_uuid_relay_class_at_the_matching_hardpoint(): void
+    {
+        $relayUuid = '44444444-4444-4444-8444-444444444444';
+        $relayPath = $this->writeFile('records/entity/test_relay.xml', <<<XML
+            <EntityClassDefinition.RELAY_1slot_slim __ref="{$relayUuid}">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Relay"/></SAttachableComponentParams>
+                    <SItemPortContainerComponentParams>
+                        <Ports><SItemPortDef Name="\$slot_fuse_01"/></Ports>
+                    </SItemPortContainerComponentParams>
+                </Components>
+            </EntityClassDefinition.RELAY_1slot_slim>
+            XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['EntityClassDefinition' => ['RELAY_1slot_slim' => $relayPath]],
+            uuidToPathMap: [$relayUuid => $relayPath],
+        );
+
+        $this->configureServiceFactory();
+
+        $entity = new VehicleDefinition;
+
+        $entity->load($this->writeFile('records/entity/test_relay_ship.xml', <<<XML
+            <VehicleDefinition.TEST_RELAY_SHIP __ref="test-relay-ship">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Vehicle"><Localization Name="Test Relay Ship" Description="Test relay links."/></AttachDef></SAttachableComponentParams>
+                    <SItemPortContainerComponentParams>
+                        <InternalHardpointLinks>
+                            <SInternalHardpointLink port1="hardpoint_relay_cm_docking" port2="hardpoint_dock"/>
+                            <SInternalHardpointLink port1="hardpoint_relay_main" port2="hardpoint_engine"/>
+                        </InternalHardpointLinks>
+                    </SItemPortContainerComponentParams>
+                    <SItemPortLoadoutManualParams>
+                        <entries>
+                            <SItemPortLoadoutEntryParams itemPortName="hardpoint_relay_cm_docking" entityClassReference="{$relayUuid}"/>
+                            <SItemPortLoadoutEntryParams itemPortName="hardpoint_relay_main" entityClassName="RELAY_13slot"/>
+                        </entries>
+                    </SItemPortLoadoutManualParams>
+                </Components>
+            </VehicleDefinition.TEST_RELAY_SHIP>
+            XML));
+
+        $vehicle = new Vehicle;
+
+        $vehicle->load($this->writeVehicleImplementationFile());
+
+        $loadout = new LoadoutBuilder(ServiceFactory::getItemService(), ServiceFactory::getItemClassifierService())
+            ->build($entity->get('Components/SItemPortLoadoutManualParams'));
+
+        $result = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
+        $ports = array_column($result['Loadout'], null, 'HardpointName');
+        $relays = array_column($result['RelayNetwork']['Relays'], null, 'HardpointName');
+        $hardpoint = 'hardpoint_relay_cm_docking';
+
+        self::assertSame($relayUuid, $ports[$hardpoint]['UUID']);
+        self::assertSame('RELAY_1slot_slim', $ports[$hardpoint]['ClassName']);
+        self::assertSame($ports[$hardpoint]['ClassName'], $relays[$hardpoint]['ClassName'] ?? null);
+        self::assertSame(1, $relays[$hardpoint]['FuseSlots']);
+        self::assertSame(14, $result['RelayNetwork']['TotalFuses']);
     }
 
     public function test_to_array_strips_trailing_newline_from_localized_vehicle_name(): void
