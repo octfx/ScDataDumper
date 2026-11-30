@@ -68,6 +68,57 @@ final class GenerateCacheCommandTest extends ScDataTestCase
         $this->assertPlanetMaps('build-a', 'PlanetB');
     }
 
+    public function test_empty_input_fails_without_maps_and_can_retry(): void
+    {
+        foreach (['empty', 'root-only'] as $build) {
+            $this->writeFile("$build/Data/Game2.xml", '<Game2 />');
+
+            if ($build === 'empty') {
+                unlink($this->tempDir."/$build/Data/Game2.xml");
+            }
+
+            $tester = new CommandTester(new GenerateCache);
+
+            $tester->execute(['path' => $this->tempDir."/$build"]);
+            self::assertSame(Command::FAILURE, $tester->getStatusCode(), $tester->getDisplay());
+            self::assertStringContainsString('records', $tester->getDisplay());
+            self::assertSame([], glob($this->tempDir."/$build/*Map-*.json"));
+
+            $this->writePlanet($build, 'PlanetA');
+            $this->generateCache($this->tempDir."/$build");
+
+            $map = $this->readJsonFile(sprintf('%s/uuidToClassMap-%s.json', $build, PHP_OS_FAMILY));
+
+            self::assertSame('PlanetA', $map[self::PLANET_UUID] ?? null);
+            $this->generateCache($this->tempDir."/$build");
+            self::assertSame($map, $this->readJsonFile(sprintf('%s/uuidToClassMap-%s.json', $build, PHP_OS_FAMILY)));
+        }
+    }
+
+    public function test_indexes_extracted_and_pre_extracted_records(): void
+    {
+        $this->writeFile('extracted/Data/Game2.xml', sprintf(
+            '<Game2><Tag.Extracted __ref="%s" __path="libs/tags/extracted.xml" /></Game2>',
+            self::PLANET_UUID,
+        ));
+
+        $this->generateCache($this->tempDir.'/extracted');
+
+        $map = $this->readJsonFile(sprintf('extracted/uuidToClassMap-%s.json', PHP_OS_FAMILY));
+
+        self::assertSame('Extracted', $map[self::PLANET_UUID] ?? null);
+
+        $this->writeFile('pre-extracted/Game2/planet.xml', sprintf(
+            '<StarMapObject.PlanetA __ref="%s" />', self::PLANET_UUID,
+        ));
+
+        $this->generateCache($this->tempDir.'/pre-extracted');
+
+        $map = $this->readJsonFile(sprintf('pre-extracted/uuidToClassMap-%s.json', PHP_OS_FAMILY));
+
+        self::assertSame('PlanetA', $map[self::PLANET_UUID] ?? null);
+    }
+
     private function writePlanet(string $build, string $className): void
     {
         $this->writeFile("$build/Data/Game2.xml", '<Game2 />');
