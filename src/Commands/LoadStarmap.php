@@ -44,10 +44,10 @@ final class LoadStarmap extends AbstractDataCommand
         $service = ServiceFactory::getFoundryLookupService();
         $filter = $this->normalizeFilter($input->getOption('filter'));
         $overwrite = ($input->getOption('overwrite') ?? false) === true;
-        $overwrite = $overwrite || $filter !== null;
         $outDir = rtrim((string) $input->getArgument('jsonOutPath'), DIRECTORY_SEPARATOR);
 
-        $starmapResult = $this->exportStarmap($service, $filter, $overwrite, $outDir, $io);
+        $fullStarmap = [];
+        $starmapResult = $this->exportStarmap($service, $filter, $overwrite || $filter !== null, $outDir, $io, $fullStarmap);
 
         if ($starmapResult !== Command::SUCCESS) {
             return $starmapResult;
@@ -59,7 +59,7 @@ final class LoadStarmap extends AbstractDataCommand
             return $tradeResult;
         }
 
-        $positionsResult = $this->exportStarmapPositions($scDataPath, $overwrite, $outDir, $io);
+        $positionsResult = $this->exportStarmapPositions($scDataPath, $overwrite, $outDir, $io, $filter !== null ? $fullStarmap : null);
 
         if ($positionsResult !== Command::SUCCESS) {
             return $positionsResult;
@@ -96,22 +96,21 @@ final class LoadStarmap extends AbstractDataCommand
         bool $overwrite,
         string $outDir,
         SymfonyStyle $io,
+        array &$fullStarmap,
     ): int {
-        $exports = $this->withLazyReferenceHydration([$service], function () use ($service, $filter, $io): array {
+        $exports = $this->withLazyReferenceHydration([$service], function () use ($service, $filter, $io, &$fullStarmap): array {
             $exports = [];
             $io->progressStart($service->countDocumentType('StarMapObject'));
 
             foreach ($service->getDocumentType('StarMapObject', StarMapObjectDocument::class) as $object) {
-                if ($filter !== null && ! str_contains(strtolower($object->getClassName()), $filter)) {
-                    $io->progressAdvance();
-
-                    continue;
-                }
-
                 $formatted = new StarMapObjectFormat($object)->toArray();
 
                 if ($formatted !== null) {
-                    $exports[] = $formatted;
+                    $fullStarmap[] = $formatted;
+
+                    if ($filter === null || str_contains(strtolower($object->getClassName()), $filter)) {
+                        $exports[] = $formatted;
+                    }
                 }
 
                 $io->progressAdvance();
@@ -203,6 +202,7 @@ final class LoadStarmap extends AbstractDataCommand
         bool $overwrite,
         string $outDir,
         SymfonyStyle $io,
+        ?array $fullStarmap,
     ): int {
         $io->section('Loading starmap positions');
 
@@ -215,7 +215,9 @@ final class LoadStarmap extends AbstractDataCommand
         $this->ensureDirectory($outDir);
 
         $starmapPath = $outDir.DIRECTORY_SEPARATOR.'starmap.json';
-        $starmapLookup = $this->loadStarmapLookup($starmapPath, $io);
+        $starmapLookup = $fullStarmap === null
+            ? $this->loadStarmapLookup($starmapPath, $io)
+            : $this->buildStarmapLookup($fullStarmap);
         $jpFuelCost = ServiceFactory::getFoundryLookupService()->getJumpPointParams()?->getRequiredFuel() ?? 0;
         $socpakReader = new SocpakReader($scDataPath);
         $systemDir = $scDataPath.DIRECTORY_SEPARATOR.'Data'.DIRECTORY_SEPARATOR.'ObjectContainers'
@@ -291,6 +293,11 @@ final class LoadStarmap extends AbstractDataCommand
 
         $data = json_decode(file_get_contents($starmapPath), true, 512, JSON_THROW_ON_ERROR);
 
+        return $this->buildStarmapLookup($data);
+    }
+
+    private function buildStarmapLookup(array $data): array
+    {
         $lookup = [];
 
         foreach ($data as $entry) {

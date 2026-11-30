@@ -414,6 +414,62 @@ final class LoadStarmapCommandTest extends ScDataTestCase
         self::assertSame('44444444-4444-4444-4444-444444444444', $byUuid['55555555-5555-5555-5555-555555555555']['ParentUUID']);
     }
 
+    public function test_filter_only_changes_starmap_and_preserves_companion_files(): void
+    {
+        $this->writeFile('Data/Game2.xml', '<Game2 />');
+        $this->writeFile('Game2/planet.xml', '<StarMapObject.TestPlanet name="Planet" type="31000000-0000-0000-0000-000000000003" hideInStarmap="1" __type="StarMapObject" __ref="31000000-0000-0000-0000-000000000001" />');
+        $this->writeFile('Game2/moon.xml', '<StarMapObject.TestMoon name="Moon" parent="31000000-0000-0000-0000-000000000001" type="31000000-0000-0000-0000-000000000003" __type="StarMapObject" __ref="31000000-0000-0000-0000-000000000002" />');
+        $this->writeFile('Game2/type.xml', '<StarMapObjectType.TestType name="PlanetType" validQuantumTravelDestination="0" __type="StarMapObjectType" __ref="31000000-0000-0000-0000-000000000003" />');
+        $this->writeFile('Game2/trade.xml', '<MissionLocationTemplate.TestTrade __type="MissionLocationTemplate" __ref="31000000-0000-0000-0000-000000000004"><locationData><producesTags><positiveTags><Reference value="trade-tag" /></positiveTags></producesTags></locationData></MissionLocationTemplate.TestTrade>');
+        $this->writeSocpak('Data/ObjectContainers/PU/system/test/testsystem.socpak', 'testsystem.xml', '<ObjectContainer><ChildObjectContainers><Child pos="1,2,3" starMapRecord="31000000-0000-0000-0000-000000000001" entityName="planet" /><Child pos="4,5,6" starMapRecord="31000000-0000-0000-0000-000000000002" entityName="moon" /><Child starMapRecord="31000000-0000-0000-0000-000000000099" entityName="missing" /><Child starMapRecord="31000000-0000-0000-0000-000000000098" entityName="jumppoint_test_other" /><Child starMapRecord="31000000-0000-0000-0000-000000000097" entityName="jumppoint_other_test" /></ChildObjectContainers></ObjectContainer>');
+        self::assertSame(0, (new CommandTester(new GenerateCache))->execute(['path' => $this->tempDir]));
+
+        $run = function (string $directory, array $options = []): void {
+            self::assertSame(0, (new CommandTester(new LoadStarmap))->execute(array_merge(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir.'/'.$directory], $options)));
+        };
+
+        $run('full');
+
+        $fullPositions = $this->readJsonFile('full/starmap_positions.json');
+        $fullTrade = $this->readJsonFile('full/trade_locations.json');
+
+        self::assertCount(1, $fullTrade);
+        self::assertSame('Planet', $fullPositions['entities'][0]['name']);
+        self::assertSame('unknown', $fullPositions['entities'][2]['type']);
+        self::assertTrue($fullPositions['entities'][0]['hidden']);
+        self::assertFalse($fullPositions['entities'][0]['qt_valid']);
+        self::assertSame('31000000-0000-0000-0000-000000000001', $fullPositions['entities'][1]['parent_uuid']);
+        self::assertCount(1, $fullPositions['connections']);
+        $run('filtered', ['--filter' => 'pLaNeT']);
+        self::assertSame(['31000000-0000-0000-0000-000000000001'], array_column($this->readJsonFile('filtered/starmap.json'), 'UUID'));
+        self::assertSame($fullPositions, $this->readJsonFile('filtered/starmap_positions.json'));
+        self::assertSame($fullTrade, $this->readJsonFile('filtered/trade_locations.json'));
+        $run('none', ['--filter' => 'no-match']);
+        self::assertSame([], $this->readJsonFile('none/starmap.json'));
+        self::assertSame($fullPositions, $this->readJsonFile('none/starmap_positions.json'));
+        self::assertSame($fullTrade, $this->readJsonFile('none/trade_locations.json'));
+        file_put_contents($this->tempDir.'/full/starmap_positions.json', '{"sentinel":true}');
+        file_put_contents($this->tempDir.'/full/trade_locations.json', '{"sentinel":true}');
+        $run('full', ['--filter' => 'moon']);
+        self::assertSame(['sentinel' => true], $this->readJsonFile('full/starmap_positions.json'));
+        self::assertSame(['sentinel' => true], $this->readJsonFile('full/trade_locations.json'));
+        $run('full', ['--filter' => 'moon', '--overwrite' => true]);
+        self::assertSame($fullPositions, $this->readJsonFile('full/starmap_positions.json'));
+        self::assertSame($fullTrade, $this->readJsonFile('full/trade_locations.json'));
+    }
+
+    public function test_filter_does_not_overwrite_existing_companion_files(): void
+    {
+        $this->writeFile('Data/Game2.xml', '<Game2 />');
+        $this->writeFile('Game2/moon.xml', '<StarMapObject.TestMoon name="Moon" __type="StarMapObject" __ref="31000000-0000-0000-0000-000000000002" />');
+        self::assertSame(0, (new CommandTester(new GenerateCache))->execute(['path' => $this->tempDir]));
+        $this->writeFile('starmap_positions.json', '{"sentinel":true}');
+        $this->writeFile('trade_locations.json', '{"sentinel":true}');
+        self::assertSame(0, (new CommandTester(new LoadStarmap))->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir, '--filter' => 'moon']));
+        self::assertSame(['sentinel' => true], $this->readJsonFile('starmap_positions.json'));
+        self::assertSame(['sentinel' => true], $this->readJsonFile('trade_locations.json'));
+    }
+
     private function writeSocpak(string $relativePath, string $entryName, string $xml): void
     {
         $path = $this->tempDir.DIRECTORY_SEPARATOR.$relativePath;
