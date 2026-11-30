@@ -35,8 +35,6 @@ final class SocpakMappingGenerator extends BaseService
 
     private const string NULL_UUID = '00000000-0000-0000-0000-000000000000';
 
-    private const string OBJECTCONTAINERS_PATTERN = '#^Data/objectcontainers/#i';
-
     /** @var array<string, true>|null */
     private ?array $hppUuidSet = null;
 
@@ -467,7 +465,7 @@ final class SocpakMappingGenerator extends BaseService
 
             $childClassName = $this->resolveChildClassName($node, $parentClassName, $pinned);
 
-            if ($childClassName !== null && $parentClassName !== null) {
+            if ($childClassName !== null && $parentClassName !== null && $childClassName !== $parentClassName) {
                 $parentMappings[$childClassName] = $parentClassName;
             }
 
@@ -524,7 +522,15 @@ final class SocpakMappingGenerator extends BaseService
 
     private function resolveSocpakPath(string $childRef, string $systemDir): ?string
     {
-        $filename = basename(str_replace('\\', '/', $childRef));
+        $normalized = str_replace('\\', '/', $childRef);
+
+        if (str_contains($normalized, '/')) {
+            $normalized = preg_replace('#^/?Data/#i', '', $normalized);
+
+            return $this->reader->resolveSocpakPath($normalized);
+        }
+
+        $filename = $normalized;
 
         $searchDirs = [
             $systemDir,
@@ -536,18 +542,6 @@ final class SocpakMappingGenerator extends BaseService
 
         foreach ($searchDirs as $dir) {
             $matchedName = $this->reader->findFileInDir($filename, $dir);
-
-            if ($matchedName !== null) {
-                return $dir.DIRECTORY_SEPARATOR.$matchedName;
-            }
-        }
-
-        if (preg_match(self::OBJECTCONTAINERS_PATTERN, $childRef)) {
-            $relative = preg_replace(self::OBJECTCONTAINERS_PATTERN, '', $childRef);
-            $basePath = dirname($systemDir, 2);
-            $fullPath = $basePath.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
-            $dir = dirname($fullPath);
-            $matchedName = $this->reader->findFileInDir(basename($fullPath), $dir);
 
             if ($matchedName !== null) {
                 return $dir.DIRECTORY_SEPARATOR.$matchedName;
