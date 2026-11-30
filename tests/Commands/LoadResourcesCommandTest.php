@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Tests\Commands;
 
+use Octfx\ScDataDumper\Commands\GenerateCache;
 use Octfx\ScDataDumper\Commands\LoadResources;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
+use ZipArchive;
 
 final class LoadResourcesCommandTest extends ScDataTestCase
 {
@@ -527,6 +529,58 @@ final class LoadResourcesCommandTest extends ScDataTestCase
             'cave_mappings.json',
             json_encode(['Stanton' => ['rock' => ['occupied' => ['TestCave_ClassName']]]], JSON_THROW_ON_ERROR)
         );
+    }
+
+    public function test_cache_pinned_socpak_wins_over_automatic_provider_match(): void
+    {
+        $this->writeFile('Data/Game2.xml', '<Game2 />');
+        $this->writeFile('Game2/yela.xml', '<StarMapObject.Stanton2c name="Yela" __type="StarMapObject" __ref="ee63a520-43df-4e1c-8af7-8b8df06b3dd2" />');
+        $this->writeFile('Game2/pyro.xml', '<StarMapObject.Pyro6 name="Terminus" __type="StarMapObject" __ref="30000000-0000-0000-0000-000000000099" />');
+        $this->writeFile('Game2/belt.xml', '<HarvestableProviderPreset.HPP_Stanton2c_Belt __type="HarvestableProviderPreset" __ref="67d7df21-dd57-436f-97ae-2b7f72271950" />');
+        $this->writeFile('Game2/control.xml', '<HarvestableProviderPreset.HPP_Control __type="HarvestableProviderPreset" __ref="30000000-0000-0000-0000-000000000098" />');
+
+        $archives = [
+            'stanton/stanton2c.socpak' => ['<ObjectContainer />', '67d7df21-dd57-436f-97ae-2b7f72271950'],
+            'pyro/pyrosystem.socpak' => ['<ObjectContainer><ChildObjectContainers><Child name="pyro6.socpak" starMapRecord="30000000-0000-0000-0000-000000000099" /><Child name="control.socpak" starMapRecord="30000000-0000-0000-0000-000000000099" /></ChildObjectContainers></ObjectContainer>', null],
+            'pyro/pyro6.socpak' => ['<ObjectContainer />', '67d7df21-dd57-436f-97ae-2b7f72271950'],
+            'pyro/control.socpak' => ['<ObjectContainer />', '30000000-0000-0000-0000-000000000098'],
+        ];
+
+        foreach ($archives as $name => [$xml, $uuid]) {
+            $path = $this->tempDir.'/Data/ObjectContainers/PU/system/'.$name;
+
+            if (! is_dir(dirname($path))) {
+                mkdir(dirname($path), 0777, true);
+            }
+
+            $zip = new ZipArchive;
+
+            self::assertTrue($zip->open($path, ZipArchive::CREATE));
+            self::assertTrue($zip->addFromString(pathinfo($path, PATHINFO_FILENAME).'.xml', $xml));
+
+            if ($uuid !== null) {
+                self::assertTrue($zip->addFromString('provider.soc', "preset\0".$uuid));
+            }
+
+            self::assertTrue($zip->close());
+        }
+
+        self::assertSame(0, (new CommandTester(new GenerateCache))->execute(['path' => $this->tempDir, '--overwrite' => true]));
+
+        $mappings = json_decode(file_get_contents($this->tempDir.'/socpak_mappings.json'), true, 512, JSON_THROW_ON_ERROR);
+
+        self::assertSame(['Stanton2c'], $mappings['67d7df21-dd57-436f-97ae-2b7f72271950']);
+        self::assertSame(['Pyro6'], $mappings['30000000-0000-0000-0000-000000000098']);
+        self::assertSame(0, (new CommandTester(new LoadResources))->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir, '--overwrite' => true]));
+
+        $locations = json_decode(file_get_contents($this->tempDir.'/resources/locations.json'), true, 512, JSON_THROW_ON_ERROR);
+        $byProvider = [];
+
+        foreach ($locations as $location) {
+            $byProvider[$location['Provider']['Name']] = $location;
+        }
+
+        self::assertSame('ee63a520-43df-4e1c-8af7-8b8df06b3dd2', $byProvider['HPP_Stanton2c_Belt']['Locations'][0]['Object']);
     }
 
     public function test_execute_exports_index_and_locations_into_resources_folder(): void

@@ -317,6 +317,75 @@ final class LoadStarmapCommandTest extends ScDataTestCase
         self::assertSame('TestPlanet', $parents['TestStation'] ?? null);
     }
 
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_qualified_child_uses_declared_archive(bool $declaredExists): void
+    {
+        $this->writeFile('Data/Game2.xml', '<Game2 />');
+
+        foreach (['TestPlanet' => '001', 'TestStation' => '003', 'DecoyStation' => '004'] as $name => $suffix) {
+            $this->writeFile('Game2/'.$name.'.xml', '<StarMapObject.'.$name.' name="'.$name.'" __type="StarMapObject" __ref="31000000-0000-0000-0000-000000000'.$suffix.'" />');
+        }
+
+        $this->writeSocpak('Data/ObjectContainers/PU/system/stanton/stantonsystem.socpak', 'stantonsystem.xml', '<ObjectContainer><ChildObjectContainers><Child external="1" name="dAtA/OBJECTcontainers/pu/system/stanton/LAGRANGEPOINTS/planet.socpak" pos="1000,2000,3000" starMapRecord="31000000-0000-0000-0000-000000000001" /></ChildObjectContainers></ObjectContainer>');
+        $this->writeSocpak('Data/ObjectContainers/PU/system/stanton/planet.socpak', 'planet.xml', '<ObjectContainer><ChildObjectContainers><Child name="station.socpak" pos="500,600,700" starMapRecord="31000000-0000-0000-0000-000000000004" /></ChildObjectContainers></ObjectContainer>');
+
+        if ($declaredExists) {
+            $this->writeSocpak('Data/ObjectContainers/PU/system/stanton/lagrangepoints/Planet.socpak', 'Planet.xml', '<ObjectContainer><ChildObjectContainers><Child name="station.socpak" pos="500,600,700" starMapRecord="31000000-0000-0000-0000-000000000003" /></ChildObjectContainers></ObjectContainer>');
+        }
+
+        $this->writeSocpak('Data/ObjectContainers/PU/system/stanton/station.socpak', 'station.xml', '<ObjectContainer><ChildObjectContainers><Child name="untagged.socpak" /></ChildObjectContainers></ObjectContainer>');
+        self::assertSame(0, (new CommandTester(new GenerateCache))->execute(['path' => $this->tempDir]));
+        self::assertSame(0, (new CommandTester(new LoadStarmap))->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir, '--overwrite' => true]));
+
+        $parents = $this->readJsonFile('socpak_parent_mappings.json');
+
+        self::assertArrayNotHasKey('DecoyStation', $parents);
+
+        $positions = array_column($this->readJsonFile('starmap_positions.json')['entities'], null, 'name');
+
+        self::assertArrayNotHasKey('DecoyStation', $positions);
+
+        if ($declaredExists) {
+            self::assertSame('TestPlanet', $parents['TestStation'] ?? null);
+
+            $objects = array_column($this->readJsonFile('starmap.json'), null, 'UUID');
+
+            self::assertSame('31000000-0000-0000-0000-000000000001', $objects['31000000-0000-0000-0000-000000000003']['ParentUUID'] ?? null);
+            self::assertSame([1500, 2600, 3700], [$positions['TestStation']['x'], $positions['TestStation']['y'], $positions['TestStation']['z']]);
+        } else {
+            self::assertArrayNotHasKey('TestStation', $parents);
+            self::assertArrayNotHasKey('TestStation', $positions);
+        }
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_bare_child_uses_first_folder_and_first_case_match(bool $caseTie): void
+    {
+        $this->writeFile('Data/Game2.xml', '<Game2 />');
+
+        foreach (['TestPlanet' => '001', 'TestStation' => '003', 'DecoyStation' => '004'] as $name => $suffix) {
+            $this->writeFile('Game2/'.$name.'.xml', '<StarMapObject.'.$name.' __type="StarMapObject" __ref="31000000-0000-0000-0000-000000000'.$suffix.'" />');
+        }
+
+        $base = 'Data/ObjectContainers/PU/system/stanton/';
+
+        $this->writeSocpak($base.'stantonsystem.socpak', 'stantonsystem.xml', '<ObjectContainer><ChildObjectContainers><Child name="planet.socpak" starMapRecord="31000000-0000-0000-0000-000000000001" /></ChildObjectContainers></ObjectContainer>');
+
+        $station = '<ObjectContainer><ChildObjectContainers><Child name="station.socpak" starMapRecord="31000000-0000-0000-0000-000000000003" /></ChildObjectContainers></ObjectContainer>';
+        $decoy = '<ObjectContainer><ChildObjectContainers><Child name="station.socpak" starMapRecord="31000000-0000-0000-0000-000000000004" /></ChildObjectContainers></ObjectContainer>';
+
+        $this->writeSocpak($base.'Planet.socpak', 'Planet.xml', $station);
+        $this->writeSocpak($base.($caseTie ? 'planet.socpak' : 'lagrangepoints/planet.socpak'), 'planet.xml', $decoy);
+        self::assertSame(0, (new CommandTester(new GenerateCache))->execute(['path' => $this->tempDir]));
+
+        $parents = $this->readJsonFile('socpak_parent_mappings.json');
+
+        self::assertSame('TestPlanet', $parents['TestStation'] ?? null);
+        self::assertArrayNotHasKey('DecoyStation', $parents);
+    }
+
     public function test_parent_fallback_uses_starmap_uuid_and_explicit_parent_wins(): void
     {
         $this->writeFile('Game2/first.xml', '');
