@@ -75,28 +75,21 @@ class ContractEntry extends RootDocument
 
     public function getTitleKey(): ?string
     {
-        $value = $this->get('paramOverrides/stringParamOverrides/ContractStringParam[@param="Title"]@value', raw: true);
-
-        if (is_string($value) && str_starts_with($value, '@')) {
-            return ltrim($value, '@');
-        }
-
-        $template = $this->resolveTemplateDisplayStrings()[0];
-
-        return is_string($template) && str_starts_with($template, '@') ? ltrim($template, '@') : null;
+        return $this->getDisplayKey('paramOverrides/stringParamOverrides/ContractStringParam[@param="Title"]@value', 0);
     }
 
     public function getDescriptionKey(): ?string
     {
-        $value = $this->get('paramOverrides/stringParamOverrides/ContractStringParam[@param="Description"]@value', raw: true);
+        return $this->getDisplayKey('paramOverrides/stringParamOverrides/ContractStringParam[@param="Description"]@value', 1);
+    }
 
-        if (is_string($value) && str_starts_with($value, '@')) {
-            return ltrim($value, '@');
-        }
+    private function getDisplayKey(string $overridePath, int $templateIndex): ?string
+    {
+        $value = $this->getString($overridePath) !== null
+            ? $this->get($overridePath, raw: true)
+            : $this->resolveTemplateDisplayStrings()[$templateIndex];
 
-        $template = $this->resolveTemplateDisplayStrings()[1];
-
-        return is_string($template) && str_starts_with($template, '@') ? ltrim($template, '@') : null;
+        return is_string($value) && str_starts_with($value, '@') ? ltrim($value, '@') : null;
     }
 
     public function getContractor(): ?string
