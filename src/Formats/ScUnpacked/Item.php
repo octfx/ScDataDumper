@@ -68,6 +68,9 @@ final class Item extends BaseFormat
             }
         }
 
+        $tags = $this->item->getTagList();
+        $ports = $this->buildPortsList();
+
         $data = [
             'className' => $this->item->getClassName(),
             'reference' => $this->item->getUuid(),
@@ -85,8 +88,8 @@ final class Item extends BaseFormat
                 'name' => $entityTagNames->getTagName($tag),
             ], $entityTags),
             'manufacturer' => $resolvedManufacturer['code'] ?? null,
-            'classification' => $this->item->getClassification(),
-            'event_source' => self::resolveEventSource($this->item->getClassName(), $this->item->getTagList(), $this->item->getUuid()),
+            'classification' => $this->getExportClassification($tags, $ports),
+            'event_source' => self::resolveEventSource($this->item->getClassName(), $tags, $this->item->getUuid()),
             'ammo_feed' => $this->buildAmmoFeed(),
             'stdItem' => [
                 'UUID' => $this->item->getUuid(),
@@ -113,10 +116,10 @@ final class Item extends BaseFormat
                         'UUID' => $resolvedManufacturer['uuid'],
                     ]
                     : $defaultManufacturer,
-                'Tags' => $this->item->getTagList(),
+                'Tags' => $tags,
                 'RequiredTags' => $this->item->getRequiredTagList(),
                 'Rarity' => $rarity,
-                'Ports' => $this->buildPortsList(),
+                'Ports' => $ports,
 
                 'Ammunition' => new LazyFormat(fn () => new Ammunition($this->item)),
                 'SecondaryAmmunition' => new LazyFormat(fn () => new Ammunition($this->item, secondary: true)),
@@ -312,6 +315,19 @@ final class Item extends BaseFormat
         }
 
         return "{$major}.{$minor}";
+    }
+
+    private function getExportClassification(array $tags, array $ports): ?string
+    {
+        $classification = $this->item->getClassification();
+
+        if (strcasecmp($classification ?? '', 'Ship.Turret.GunTurret') === 0
+            && in_array('gimbalmount', array_map(strtolower(...), $tags), true)
+            && count(array_filter($ports, static fn (array $port): bool => ItemPort::accepts($port, 'WeaponGun'))) === 1) {
+            return 'Ship.WeaponMount.Gimbal';
+        }
+
+        return $classification;
     }
 
     private function buildPortsList(): array
