@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Octfx\ScDataDumper\Formats\ScUnpacked\Concerns;
 
 use Octfx\ScDataDumper\DocumentTypes\Mission\MissionBrokerEntry;
+use Octfx\ScDataDumper\DocumentTypes\Starmap\StarMapObject;
 use Octfx\ScDataDumper\Services\FoundryLookupService;
 use Octfx\ScDataDumper\Services\LocalizationService;
 use Octfx\ScDataDumper\Services\ServiceFactory;
@@ -891,41 +892,34 @@ trait FormatsMissionBrokerEntries
 
     protected function buildMbeAvailabilityLocations(MissionBrokerEntry $mbe): array
     {
-        $localityUuid = $mbe->getLocationAvailableUuid();
+        $rows = [];
+        $locationUuid = $mbe->getLocationAvailableUuid();
 
-        if ($localityUuid === null) {
-            return [];
+        if ($locationUuid !== null) {
+            $rows[] = ['resolved_locations' => [$this->formatMbeAvailabilityLocation($locationUuid, $mbe->getAvailableLocation())]];
         }
 
-        $lookup = ServiceFactory::getFoundryLookupService();
-        $locality = $lookup->getMissionLocalityByReference($localityUuid);
+        $locality = $mbe->getAvailableLocality();
 
-        if ($locality === null) {
-            return [[
-                'name' => null,
-                'resolved_locations' => [[
-                    'uuid' => $localityUuid,
-                    'name' => null,
-                ]],
-            ]];
-        }
-
-        $resolvedLocations = [];
-
-        foreach ($locality->getAvailableLocationReferences() as $locationUuid) {
-            $smo = $lookup->getStarMapObjectByReference($locationUuid);
-            $resolvedLocations[] = [
-                'uuid' => $locationUuid,
-                'name' => $smo !== null
-                    ? $this->translateLocalizationValue($smo->getName())
-                    : null,
+        if ($locality !== null) {
+            $rows[] = [
+                'name' => $locality->getClassName(),
+                'resolved_locations' => array_map(
+                    fn (array $location): array => $this->formatMbeAvailabilityLocation($location['uuid'], $location['location']),
+                    $locality->getAvailableLocations(),
+                ),
             ];
         }
 
-        return [[
-            'name' => $locality->getClassName(),
-            'resolved_locations' => $resolvedLocations,
-        ]];
+        return $rows;
+    }
+
+    private function formatMbeAvailabilityLocation(string $uuid, ?StarMapObject $location): array
+    {
+        return [
+            'uuid' => $uuid,
+            'name' => ServiceFactory::getLocalizationService()->translateValue($location?->getName()),
+        ];
     }
 
     /**

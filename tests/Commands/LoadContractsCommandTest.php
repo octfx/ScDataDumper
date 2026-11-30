@@ -11,6 +11,8 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 final class LoadContractsCommandTest extends ScDataTestCase
 {
+    private const string HURSTON_UUID = '551af60b-7727-4936-acc7-763d25d7a1de';
+
     public function test_load_contracts_exports_a_numeric_broker_token_as_text(): void
     {
         $uuid = 'ee000000-0000-0000-0000-000000000001';
@@ -43,6 +45,108 @@ final class LoadContractsCommandTest extends ScDataTestCase
 
         self::assertSame('Defeat 8 targets.', $contract['DisplayTitle']);
         self::assertSame(['8'], $contract['MissionTokens']['KillCount']);
+    }
+
+    public function test_broker_availability_exports_the_direct_location_and_locality_separately(): void
+    {
+        $pyro = 'a14bec87-5801-4440-8ca8-35597487ac9a';
+        $monox = 'ee842006-2374-4fe9-939d-8f02ac8cd4f3';
+        $clinic = '50280c46-358d-4c22-a24f-5b258b4967a2';
+        $locality = '7a2e709c-042a-4c46-b776-0c66a587af4f';
+        $unknownLocation = 'ee000000-0000-0000-0000-000000000091';
+        $unknownLocality = 'ee000000-0000-0000-0000-000000000092';
+        $references = [
+            $pyro => $this->writeFile('Game2/libs/foundry/records/starmap/pu/pyrostar.xml', <<<XML
+            <StarMapObject.PyroStar __type="StarMapObject" __ref="{$pyro}" name="@PyroStar" />
+            XML),
+            $monox => $this->writeFile('Game2/libs/foundry/records/starmap/pu/pyro2.xml', <<<XML
+            <StarMapObject.Pyro2 __type="StarMapObject" __ref="{$monox}" name="@Pyro2" />
+            XML),
+            $clinic => $this->writeFile('Game2/libs/foundry/records/starmap/pu/rr_p2_leo_clinic.xml', <<<XML
+            <StarMapObject.RR_P2_Clinic __type="StarMapObject" __ref="{$clinic}" name="@RR_P2_Clinic" />
+            XML),
+            $locality => $this->writeFile('Game2/libs/foundry/records/missiondata/pu_missionlocality/pyro2.xml', <<<XML
+            <MissionLocality.Pyro2 __type="MissionLocality" __ref="{$locality}">
+                <availableLocations><Reference value="{$monox}" /><Reference value="{$clinic}" /><Reference value="{$unknownLocation}" /></availableLocations>
+            </MissionLocality.Pyro2>
+            XML),
+        ];
+        $brokerPaths = [];
+        $localityRow = ['Name' => 'Pyro2', 'ResolvedLocations' => [
+            ['UUID' => $monox, 'Name' => 'Monox'], ['UUID' => $clinic], ['UUID' => $unknownLocation],
+        ]];
+        $brokers = [
+            'cf00fc51-8154-4459-8740-8628f2c35384' => [
+                "locationMissionAvailable=\"{$pyro}\" localityAvailable=\"{$locality}\"",
+                [['ResolvedLocations' => [['UUID' => $pyro, 'Name' => 'Pyro']]], $localityRow],
+            ],
+            '0a3bf0df-0f8b-4fa9-8b7c-cb381ba13885' => ["localityAvailable=\"{$locality}\"", [$localityRow]],
+            'ee000000-0000-0000-0000-000000000093' => [
+                "locationMissionAvailable=\"{$unknownLocation}\" localityAvailable=\"{$unknownLocality}\"",
+                [['ResolvedLocations' => [['UUID' => $unknownLocation]]]],
+            ],
+            'ee000000-0000-0000-0000-000000000094' => ['', []],
+        ];
+
+        foreach ($brokers as $uuid => [$attributes]) {
+            $class = 'Availability_'.$uuid;
+            $brokerPaths[$class] = $references[$uuid] = $this->writeFile('Game2/libs/foundry/records/missionbroker/'.$uuid.'.xml', <<<XML
+            <MissionBrokerEntry.{$class} __type="MissionBrokerEntry" __ref="{$uuid}" {$attributes} />
+            XML);
+        }
+
+        $this->writeCacheFiles(classToPathMap: ['MissionBrokerEntry' => $brokerPaths], uuidToPathMap: $references);
+        $this->writeFile('Data/Localization/english/global.ini', "PyroStar=Pyro\nPyro2=Monox\n");
+
+        $this->loadContracts();
+
+        foreach ($brokers as $uuid => [, $expected]) {
+            $contract = $this->readJsonFile('contracts/'.$uuid.'.json');
+
+            self::assertSame($expected, $contract['AvailabilityLocations'], $uuid);
+            self::assertSame([], $contract['LocationPools'], $uuid);
+        }
+    }
+
+    public function test_linked_covalex_intro_exports_broker_availability_without_generator_location_gates(): void
+    {
+        $contract = $this->exportCovalexIntroWithLocationGates('', '');
+
+        self::assertSame('legacy', $contract['entry_type']);
+        self::assertSame([['ResolvedLocations' => [['UUID' => self::HURSTON_UUID, 'Name' => 'Hurston']]]], $contract['AvailabilityLocations']);
+        self::assertSame([], $contract['RequiredLocations']);
+        self::assertSame(['PickupLocation' => ['Purpose' => 'Pickup', 'ResolvedLocations' => []]], $contract['LocationPools']);
+    }
+
+    #[TestWith(['<ContractPrerequisite_Locality localityAvailable="ee000000-0000-0000-0000-000000000092" />', ''], 'unresolved handler locality')]
+    #[TestWith(['', '<ContractPrerequisite_Locality localityAvailable="ee000000-0000-0000-0000-000000000092" />'], 'unresolved entry locality')]
+    public function test_linked_covalex_intro_does_not_replace_an_unresolved_locality_gate(string $handlerGate, string $entryGate): void
+    {
+        $contract = $this->exportCovalexIntroWithLocationGates($handlerGate, $entryGate);
+
+        self::assertSame([], $contract['AvailabilityLocations']);
+        self::assertSame([], $contract['RequiredLocations']);
+    }
+
+    public function test_linked_covalex_intro_keeps_the_generator_required_location(): void
+    {
+        $contract = $this->exportCovalexIntroWithLocationGates('', '<ContractPrerequisite_Location locationAvailable="'.self::HURSTON_UUID.'" />');
+
+        self::assertSame([], $contract['AvailabilityLocations']);
+        self::assertSame([['UUID' => self::HURSTON_UUID, 'Name' => 'Hurston']], $contract['RequiredLocations']);
+    }
+
+    #[TestWith(['<ContractPrerequisite_LocationProperty propertyVariableName="MissionLocation_BP" propertyExtendedTextToken="Location" locationLevelType="SolarSystem" />', ''], 'handler property gate')]
+    #[TestWith(['', '<ContractPrerequisite_LocationProperty propertyVariableName="BP_MissionLocation" propertyExtendedTextToken="Location" locationLevelType="LocalSystem" />'], 'entry property gate')]
+    #[TestWith(['', '<ContractPrerequisite_LocationProperty />'], 'property gate without attributes')]
+    public function test_linked_covalex_intro_suppresses_broker_availability_without_exporting_property_gates(string $handlerGate, string $entryGate): void
+    {
+        $contract = $this->exportCovalexIntroWithLocationGates($handlerGate, $entryGate);
+
+        self::assertSame([], $contract['AvailabilityLocations']);
+        self::assertSame([], $contract['RequiredLocations']);
+        self::assertSame([], $contract['Prerequisites']);
+        self::assertSame(['PickupLocation' => ['Purpose' => 'Pickup', 'ResolvedLocations' => []]], $contract['LocationPools']);
     }
 
     public function test_repair_o2_kiosk_exports_the_same_fixed_reward_fields_as_a_broker(): void
@@ -705,6 +809,47 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame('PickupLocation', $orders[0]['PickupPool']);
         self::assertSame('DropoffLocation', $orders[0]['DropoffPool']);
         self::assertSame(['MinItems' => 1, 'MaxItems' => 1, 'Items' => $resolvedCargo], $contract['ItemCounts']);
+    }
+
+    private function exportCovalexIntroWithLocationGates(string $handlerGate, string $entryGate): array
+    {
+        $entryUuid = '9663d2cd-6e5a-4764-be19-08ad88df7507';
+        $brokerUuid = '88c3f363-6fbe-4324-862c-23563c0d34b3';
+        $generatorUuid = 'ee000000-0000-0000-0000-000000000002';
+        $hurston = self::HURSTON_UUID;
+        $broker = $this->writeFile('Game2/libs/foundry/records/missionbroker/covalex_intro.xml', <<<XML
+        <MissionBrokerEntry.CovalexIntro __type="MissionBrokerEntry" __ref="{$brokerUuid}" locationMissionAvailable="{$hurston}">
+            <properties><MissionProperty missionVariableName="PickupLocation" extendedTextToken="Pickup">
+                <value><MissionPropertyValue_Location><matchConditions><DataSetMatchCondition_TagSearch>
+                    <tagSearch><TagSearchTerm /></tagSearch>
+                </DataSetMatchCondition_TagSearch></matchConditions></MissionPropertyValue_Location></value>
+            </MissionProperty></properties>
+        </MissionBrokerEntry.CovalexIntro>
+        XML);
+        $generator = $this->writeFile('Game2/libs/foundry/records/contracts/contractgenerator/covalex.xml', <<<XML
+        <ContractGenerator.Covalex __type="ContractGenerator" __ref="{$generatorUuid}">
+            <generators><ContractGeneratorHandler_Legacy>
+                <defaultAvailability><prerequisites>{$handlerGate}</prerequisites></defaultAvailability>
+                <legacyContracts><ContractLegacy id="{$entryUuid}" missionBrokerEntry="{$brokerUuid}">
+                    <additionalPrerequisites>{$entryGate}</additionalPrerequisites>
+                </ContractLegacy></legacyContracts>
+            </ContractGeneratorHandler_Legacy></generators>
+        </ContractGenerator.Covalex>
+        XML);
+        $location = $this->writeFile('Game2/libs/foundry/records/starmap/pu/stanton1.xml', <<<XML
+        <StarMapObject.Stanton1 __type="StarMapObject" __ref="{$hurston}" name="@Stanton1" />
+        XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['ContractGenerator' => ['Covalex' => $generator], 'MissionBrokerEntry' => ['CovalexIntro' => $broker]],
+            uuidToPathMap: [$generatorUuid => $generator, $brokerUuid => $broker, $hurston => $location],
+        );
+
+        $this->writeFile('Data/Localization/english/global.ini', 'Stanton1=Hurston');
+
+        $this->loadContracts();
+
+        return $this->readJsonFile('contracts/'.$entryUuid.'.json');
     }
 
     private function writeContractGenerator(

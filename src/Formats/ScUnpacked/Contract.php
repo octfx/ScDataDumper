@@ -207,6 +207,12 @@ final class Contract extends BaseFormat
         }
 
         $missionText = $this->renderMissionTextFields($title, $description, $missionTokens);
+        $requirements = $this->buildRequirements();
+
+        if ($mbe !== null && $this->entry->getClassName() === 'ContractLegacy'
+            && $requirements['availability_locations'] === [] && ! $this->hasAuthoredLocationPrerequisites()) {
+            $requirements['availability_locations'] = $this->buildMbeAvailabilityLocations($mbe);
+        }
 
         return $this->transformArrayKeysToPascalCase($this->removeNullValuesPreservingEmptyArrays([
             'uuid' => $this->entry->getId(),
@@ -223,7 +229,7 @@ final class Contract extends BaseFormat
             ...$mergedRewards,
             'partial_reward_payout' => ($this->getContractTemplate() ?? $mbe)?->getPartialRewardPayout(),
             'hauling_orders' => $haulingOrders,
-            ...$this->buildRequirements(),
+            ...$requirements,
             ...$this->buildProperties(),
             'generator_class' => $meta['generator_class'] ?? null,
             'not_for_release' => $meta['not_for_release'] ?? null,
@@ -343,6 +349,18 @@ final class Contract extends BaseFormat
             'availability_locations' => $localities,
             'required_locations' => $requiredLocations,
         ]);
+    }
+
+    private function hasAuthoredLocationPrerequisites(): bool
+    {
+        return $this->entry->getLocationPrerequisites() !== []
+            || $this->entry->getLocalityPrerequisites() !== []
+            || $this->entry->hasLocationPropertyPrerequisite()
+            || array_any($this->handler->getDefaultPrerequisites(), static fn (array $prerequisite): bool => in_array(
+                $prerequisite['type'],
+                ['ContractPrerequisite_Location', 'ContractPrerequisite_Locality', 'ContractPrerequisite_LocationProperty'],
+                true,
+            ));
     }
 
     private function resolveStanding(FoundryLookupService $lookup, ?string $ref): ?array

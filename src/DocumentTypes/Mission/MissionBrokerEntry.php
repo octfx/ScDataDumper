@@ -6,7 +6,9 @@ namespace Octfx\ScDataDumper\DocumentTypes\Mission;
 
 use Octfx\ScDataDumper\DocumentTypes\Contract\ReadsPartialRewardPayout;
 use Octfx\ScDataDumper\DocumentTypes\RootDocument;
+use Octfx\ScDataDumper\DocumentTypes\Starmap\StarMapObject;
 use Octfx\ScDataDumper\Helper\Element;
+use Octfx\ScDataDumper\Services\ServiceFactory;
 
 final class MissionBrokerEntry extends RootDocument
 {
@@ -54,6 +56,29 @@ final class MissionBrokerEntry extends RootDocument
     public function getLocationAvailableUuid(): ?string
     {
         return $this->getString('@locationMissionAvailable');
+    }
+
+    public function getAvailableLocation(): ?StarMapObject
+    {
+        $reference = $this->getLocationAvailableUuid();
+
+        return $reference !== null && ServiceFactory::isInitialized()
+            ? ServiceFactory::getFoundryLookupService()->getStarMapObjectByReference($reference)
+            : null;
+    }
+
+    public function getLocalityAvailableUuid(): ?string
+    {
+        return $this->getString('@localityAvailable');
+    }
+
+    public function getAvailableLocality(): ?MissionLocality
+    {
+        $reference = $this->getLocalityAvailableUuid();
+
+        return $reference !== null && ServiceFactory::isInitialized()
+            ? ServiceFactory::getFoundryLookupService()->getMissionLocalityByReference($reference)
+            : null;
     }
 
     public function getRewardAmount(): ?int
