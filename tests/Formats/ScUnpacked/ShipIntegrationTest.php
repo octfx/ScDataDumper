@@ -387,6 +387,67 @@ final class ShipIntegrationTest extends ScDataTestCase
         }
     }
 
+    #[TestWith(['Unmanned', false])]
+    #[TestWith(['MannedTurret', true])]
+    public function test_to_array_counts_turret_seats_only_with_a_seat_component(string $turretSubtype, bool $hasSeat): void
+    {
+        $turretUuid = '33333333-3333-4333-8333-333333333333';
+        $seatComponent = $hasSeat ? '<SCItemSeatParams/>' : '';
+        $turretPath = $this->writeFile('records/entity/test_turret.xml', <<<XML
+            <EntityClassDefinition.TEST_TURRET __ref="{$turretUuid}">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="TurretBase" SubType="{$turretSubtype}"/></SAttachableComponentParams>
+                    {$seatComponent}
+                </Components>
+            </EntityClassDefinition.TEST_TURRET>
+            XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['EntityClassDefinition' => ['TEST_TURRET' => $turretPath]],
+            uuidToPathMap: [$turretUuid => $turretPath],
+        );
+
+        $this->configureServiceFactory();
+
+        $entity = new VehicleDefinition;
+
+        $entity->load($this->writeVehicleEntityFile());
+
+        $vehicle = new Vehicle;
+
+        $vehicle->load($this->writeVehicleImplementationFile());
+
+        $loadout = [];
+
+        foreach ([
+            'seat_mount' => ['TEST_PILOT', 'Seat', 'Pilot'],
+            'copilot_mount' => ['TEST_COPILOT', 'Seat', 'CoPilot'],
+            'med_bed_mount' => ['Bed_Medical_T3_Test', 'Bed', 'Medical'],
+        ] as $hardpoint => [$className, $type, $subType]) {
+            $loadout[] = [
+                'portName' => $hardpoint,
+                'className' => $className,
+                'Item' => ['type' => $type, 'stdItem' => ['ClassName' => $className, 'Type' => "{$type}.{$subType}"]],
+            ];
+        }
+
+        $loadout[] = ['portName' => 'turret_mount', 'classReference' => $turretUuid];
+
+        $result = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
+        $expectedSeats = $hasSeat ? ['TEST_PILOT', 'TEST_COPILOT', 'TEST_TURRET'] : ['TEST_PILOT', 'TEST_COPILOT'];
+
+        self::assertSame(count($expectedSeats), $result['Seats']);
+        self::assertSame(count($expectedSeats), $result['Seating']['CrewStations']);
+        self::assertSame($expectedSeats, array_column($result['Seating']['Seats'], 'ClassName'));
+        self::assertSame(1, $result['Seating']['TotalBeds']);
+        self::assertSame([['Tier' => 'T3', 'Count' => 1]], $result['Seating']['MedicalBeds']);
+
+        $ports = array_column($result['Loadout'], null, 'HardpointName');
+
+        self::assertSame('TEST_TURRET', $ports['turret_mount']['ClassName']);
+        self::assertSame("TurretBase.{$turretSubtype}", $ports['turret_mount']['Type']);
+    }
+
     public function test_to_array_strips_trailing_newline_from_localized_vehicle_name(): void
     {
         $manufacturerPath = $this->writeManufacturerFile();
