@@ -16,6 +16,7 @@ use Octfx\ScDataDumper\Formats\BaseFormat;
 use Octfx\ScDataDumper\Services\Resource\HarvestableProviderStarmapResolver;
 use Octfx\ScDataDumper\Services\Resource\QualityRangeResolver;
 use Octfx\ScDataDumper\Services\ServiceFactory;
+use RuntimeException;
 
 final class ResourceLocation extends BaseFormat
 {
@@ -204,7 +205,7 @@ final class ResourceLocation extends BaseFormat
         $clustering = $this->resolveHarvestableClustering($element);
         $setup = $this->resolveHarvestableSetup($element);
         $entityClass = $this->resolveEntityClass($element, $entityClassUuid);
-        $resourceTypeUuids = $this->extractResourceTypeUuids($resource);
+        $resourceTypeUuids = $this->extractResourceTypeUuids($resource, includeHarvestableParts: true);
 
         if ($entityClassUuid === null) {
             return null;
@@ -308,7 +309,7 @@ final class ResourceLocation extends BaseFormat
     /**
      * @return list<string>
      */
-    private function extractResourceTypeUuids(?array $resource): array
+    private function extractResourceTypeUuids(?array $resource, bool $includeHarvestableParts = false): array
     {
         if (! is_array($resource)) {
             return [];
@@ -319,6 +320,28 @@ final class ResourceLocation extends BaseFormat
         foreach ($resource['composition']['parts'] ?? [] as $part) {
             if (is_string($part['resource_type_uuid'] ?? null)) {
                 $uuids[] = $part['resource_type_uuid'];
+            }
+        }
+
+        if ($includeHarvestableParts && ($resource['kind'] ?? null) === 'harvestable') {
+            foreach ($resource['parts'] ?? [] as $part) {
+                foreach ($part['resource_types'] ?? [] as $resourceType) {
+                    $uuid = $resourceType['resource_type_uuid'] ?? null;
+
+                    if (! is_string($uuid)) {
+                        continue;
+                    }
+
+                    try {
+                        $resourceType = ServiceFactory::getFoundryLookupService()->getResourceTypeByReference($uuid);
+                    } catch (RuntimeException) {
+                        $resourceType = null;
+                    }
+
+                    if ($resourceType !== null) {
+                        $uuids[] = $uuid;
+                    }
+                }
             }
         }
 

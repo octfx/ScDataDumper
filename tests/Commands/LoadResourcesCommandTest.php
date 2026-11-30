@@ -615,6 +615,33 @@ final class LoadResourcesCommandTest extends ScDataTestCase
         self::assertNotContains('Cave_Prison_Harvestables', array_column(array_column($locations, 'Provider'), 'Name'));
     }
 
+    public function test_gathering_deposit_links_only_resolved_commodities_once(): void
+    {
+        $path = $this->tempDir.'/Game2/libs/foundry/records/entities/harvestable/sample_plant_fruit.xml';
+        $xml = file_get_contents($path);
+        $entry = '<ResourceContainerDefaultCompositionEntry entry="'.self::PLANT_RESOURCE_UUID.'" weight="1" />';
+        $extra = $entry.'<ResourceContainerDefaultCompositionEntry entry="'.self::ENTITY_ONE_UUID.'" weight="1" /><ResourceContainerDefaultCompositionEntry entry="00000000-0000-0000-0000-000000000123" weight="1" />';
+
+        file_put_contents($path, str_replace($entry, $entry.$extra, $xml));
+
+        self::assertSame(0, (new CommandTester(new LoadResources))->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir]));
+
+        $locations = json_decode(file_get_contents($this->tempDir.'/resources/locations.json'), true, 512, JSON_THROW_ON_ERROR);
+
+        foreach ($locations as $location) {
+            if ($location['Provider']['UUID'] === self::PLANT_PROVIDER_UUID) {
+                $deposit = $location['Groups'][0]['Deposits'][0];
+
+                self::assertSame(self::PLANT_BASE_ENTITY_UUID, $deposit['ResourceUUID']);
+                self::assertSame([self::PLANT_RESOURCE_UUID], $deposit['ResourceTypeUuids']);
+
+                return;
+            }
+        }
+
+        self::fail('Plant provider missing');
+    }
+
     public function test_execute_exports_index_and_locations_into_resources_folder(): void
     {
         $tester = new CommandTester(new LoadResources);
@@ -746,6 +773,7 @@ final class LoadResourcesCommandTest extends ScDataTestCase
         self::assertCount(1, $locationsByProvider['HPP_SpaceDerelict_General']['Groups'][0]['Deposits']);
         $salvageDeposit = $locationsByProvider['HPP_SpaceDerelict_General']['Groups'][0]['Deposits'][0];
         self::assertSame(self::SALVAGE_ENTITY_UUID, $salvageDeposit['ResourceUUID']);
+        self::assertArrayNotHasKey('ResourceTypeUuids', $salvageDeposit);
         self::assertSame(1, $salvageDeposit['RelativeProbability']);
         self::assertSame(self::SALVAGE_SETUP_UUID, $salvageDeposit['HarvestableSetup']['UUID']);
         self::assertSame(7200, $salvageDeposit['HarvestableSetup']['RespawnInSlotTime']);
@@ -785,6 +813,7 @@ final class LoadResourcesCommandTest extends ScDataTestCase
 
         $deposit0 = $locationsByProvider['HPP_Stanton1']['Groups'][0]['Deposits'][0];
         self::assertSame(self::ENTITY_ONE_UUID, $deposit0['ResourceUUID']);
+        self::assertSame([self::RESOURCE_UUID], $deposit0['ResourceTypeUuids']);
         self::assertEquals(0.5, $deposit0['RelativeProbability']);
         self::assertArrayNotHasKey('HarvestableSetup', $deposit0);
         self::assertArrayNotHasKey('QualityOverrides', $deposit0);
