@@ -88,7 +88,6 @@ class LoadContracts extends AbstractDataCommand
      */
     private function buildChainIndex(ContractGeneratorService $service): array
     {
-        $localization = ServiceFactory::getLocalizationService();
         $awarded = [];
         $required = [];
         $count = 0;
@@ -99,14 +98,11 @@ class LoadContracts extends AbstractDataCommand
                 $count += count($entries);
 
                 foreach ($entries as $entry) {
-                    $rawTitle = $entry->getTitle();
-                    $translatedTitle = $rawTitle !== null
-                        ? ($localization->translateValue($rawTitle) ?? $rawTitle)
-                        : null;
+                    $title = new ContractFormat($entry, $handler, $record)->getTitle();
 
                     $summary = [
                         'uuid' => $entry->getId() ?? '',
-                        'title' => $translatedTitle,
+                        'title' => $title !== '' ? $title : null,
                         'debug_name' => $entry->getDebugName(),
                     ];
 

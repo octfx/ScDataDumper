@@ -114,6 +114,24 @@ final class Contract extends BaseFormat
         return $results;
     }
 
+    public function getTitle(): string
+    {
+        $title = $this->translateLocalizationValue($this->entry->getTitle());
+
+        return $this->selectTitle($title, $title === '' ? $this->getMissionBrokerEntry() : null)['text'];
+    }
+
+    private function selectTitle(string $title, ?MissionBrokerEntry $mbe): array
+    {
+        if ($title !== '') {
+            return ['text' => $title, 'key' => $this->entry->getTitleKey()];
+        }
+
+        $title = $this->translateMbeText($mbe?->getTitle());
+
+        return ['text' => $title, 'key' => $title !== '' ? $mbe?->getTitleKey() : null];
+    }
+
     public function toArray(): ?array
     {
         $results = $this->entry->getResults();
@@ -132,8 +150,6 @@ final class Contract extends BaseFormat
 
         $resolvedReputation = $this->buildFaction();
 
-        $titleKey = $this->entry->getTitleKey();
-        $descriptionKey = $this->entry->getDescriptionKey();
         $title = $this->translateLocalizationValue($this->entry->getTitle());
         $description = $this->translateLocalizationValue($this->entry->getDescription());
         $locationPools = $this->buildLocationPools();
@@ -144,24 +160,16 @@ final class Contract extends BaseFormat
         $missionTokens = $this->buildMissionTokens($title, $description, $locationPools);
 
         $mbe = $this->getMissionBrokerEntry();
+        ['text' => $title, 'key' => $titleKey] = $this->selectTitle($title, $mbe);
+
+        if ($description !== '') {
+            $descriptionKey = $this->entry->getDescriptionKey();
+        } else {
+            $description = $this->translateMbeText($mbe?->getDescription());
+            $descriptionKey = $description !== '' ? $mbe?->getDescriptionKey() : null;
+        }
 
         if ($mbe !== null) {
-            if ($title === '') {
-                $title = $this->translateMbeText($mbe->getTitle());
-            }
-
-            if ($description === '') {
-                $description = $this->translateMbeText($mbe->getDescription());
-            }
-
-            if ($titleKey === null) {
-                $titleKey = $mbe->getTitleKey();
-            }
-
-            if ($descriptionKey === null) {
-                $descriptionKey = $mbe->getDescriptionKey();
-            }
-
             if ($locationPools === []) {
                 $locationPools = $this->buildMbeLocationPools($mbe);
             }
@@ -475,10 +483,6 @@ final class Contract extends BaseFormat
         return [$crimeStat, $reputationPrereq];
     }
 
-    /**
-     * @param  array{factionReputation: ?string, scope: ?string, minStanding: ?string, maxStanding: ?string}  $prereq
-     * @return array{faction: ?string, faction_uuid: ?string, scope: ?string, scope_uuid: ?string, min_standing: ?array, max_standing: ?array}|null
-     */
     private function buildReputationPrerequisite(FoundryLookupService $lookup, array $prereq): ?array
     {
         if ($prereq['factionReputation'] === null) {
@@ -505,6 +509,7 @@ final class Contract extends BaseFormat
             'scope_uuid' => $prereq['scope'],
             'min_standing' => $this->resolveStanding($lookup, $prereq['minStanding']),
             'max_standing' => $this->resolveStanding($lookup, $prereq['maxStanding']),
+            'exclude' => $prereq['exclude'],
         ];
     }
 
