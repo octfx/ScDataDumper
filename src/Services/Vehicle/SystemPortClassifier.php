@@ -114,6 +114,10 @@ final class SystemPortClassifier
             };
         }
 
+        if ($type === 'GroundVehicleMissileLauncher' && $subType === 'GroundVehicleMissileRack') {
+            return 'MissileRacks';
+        }
+
         if ($this->isWeaponMount($type, $subType, $className, $ref, $index)) {
             return 'WeaponMounts';
         }

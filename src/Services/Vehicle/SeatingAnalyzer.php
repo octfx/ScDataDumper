@@ -98,7 +98,9 @@ final class SeatingAnalyzer implements VehicleDataCalculator
             }
 
             if ($type === 'turretbase') {
-                $seats[] = $this->buildSeatEntry($item, $portName);
+                if ($this->hasIntegratedSeat($item)) {
+                    $seats[] = $this->buildSeatEntry($item, $portName);
+                }
 
                 continue;
             }
@@ -175,6 +177,14 @@ final class SeatingAnalyzer implements VehicleDataCalculator
     public function getPriority(): int
     {
         return 40;
+    }
+
+    private function hasIntegratedSeat(array $item): bool
+    {
+        $hasExportedSeat = isset($item['stdItem']['Seat']);
+
+        return $hasExportedSeat
+            || $this->itemService?->getByReference($item['stdItem']['UUID'] ?? null)?->hasIntegratedSeat() === true;
     }
 
     private function buildSeatEntry(array $item, string $portName): array

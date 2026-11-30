@@ -108,12 +108,13 @@ final class RelayNetwork extends BaseFormat
 
         foreach (array_keys($relayNames) as $relayName) {
             $loadoutEntry = $loadoutByPort[strtolower($relayName)] ?? null;
-            $className = $loadoutEntry['className'] ?? null;
-            $fuseSlots = $this->countFuseSlots($loadoutEntry, $className);
+            $rawClassName = $loadoutEntry['className'] ?? null;
+            $className = ($loadoutEntry['Item']['stdItem']['ClassName'] ?? null) ?: $rawClassName;
+            $fuseSlots = $this->countFuseSlots($loadoutEntry, $rawClassName);
 
             $relays[] = [
                 'HardpointName' => $relayName,
-                'ClassName' => $className,
+                ...($className === null || $className === '' ? [] : ['ClassName' => $className]),
                 'FuseSlots' => $fuseSlots,
                 'Room' => $roomMap[$relayName] ?? null,
                 'ConnectedHardpoints' => $this->enrichHardpoints(

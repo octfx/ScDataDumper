@@ -14,6 +14,7 @@ use Octfx\ScDataDumper\Services\ItemService;
 use Octfx\ScDataDumper\Services\LocalizationService;
 use Octfx\ScDataDumper\Services\ManufacturerService;
 use Octfx\ScDataDumper\Services\ServiceFactory;
+use Octfx\ScDataDumper\Services\Vehicle\LoadoutBuilder;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 use PHPUnit\Framework\Attributes\TestWith;
 
@@ -306,6 +307,208 @@ final class ShipIntegrationTest extends ScDataTestCase
         self::assertTrue($turrets['gun_turret']['IsPilotSlaveable']);
         self::assertTrue($turrets['missile_turret']['IsPilotSlaveable'] ?? null);
         self::assertArrayNotHasKey('IsPilotSlaveable', $turrets['crew_missile_turret']);
+
+        $rackIds = [];
+
+        foreach (['missile_turret', 'crew_missile_turret'] as $hardpoint) {
+            $rackIds[] = $ports[$positions[$hardpoint]['PortId']]['Loadout'][0]['PortId'];
+        }
+
+        $racks = $result['Systems']['MissileRacks'];
+
+        self::assertSame(2, $racks['Summary']['Count']);
+        self::assertEqualsCanonicalizing($rackIds, array_column($racks['Ports'], 'PortId'));
+    }
+
+    public function test_to_array_indexes_nested_ground_missile_racks_by_loadout_port_id(): void
+    {
+        $this->writeShipTestCacheFiles($this->writeManufacturerFile());
+        $this->configureServiceFactory();
+
+        $entity = new VehicleDefinition;
+
+        $entity->load($this->writeVehicleEntityFile());
+
+        $vehicle = new Vehicle;
+
+        $vehicle->load($this->writeFile('records/vehicles/test_ship_impl.xml', <<<'XML'
+            <Vehicle.TEST_SHIP_IMPL>
+                <Parts>
+                    <Part name="ground_turret"><ItemPort><Types><Type type="TurretBase"/></Types></ItemPort></Part>
+                </Parts>
+            </Vehicle.TEST_SHIP_IMPL>
+            XML));
+
+        $rackType = 'GroundVehicleMissileLauncher.GroundVehicleMissileRack';
+        $rackNames = ['rack_s05_left', 'rack_s05_right', 'rack_s07_left', 'rack_s07_right'];
+        $rackPorts = [];
+
+        foreach ($rackNames as $index => $name) {
+            $rackPorts[] = [
+                'PortName' => $name,
+                'Types' => [$rackType],
+                'InstalledItem' => ['type' => 'GroundVehicleMissileLauncher', 'stdItem' => [
+                    'ClassName' => $index < 2 ? 'GMRCK_TEST_S05' : 'GMRCK_TEST_S07',
+                    'Type' => $rackType,
+                ]],
+            ];
+        }
+
+        $rackPorts[] = ['PortName' => 'vacant_rack', 'Types' => [$rackType]];
+        $loadout = [[
+            'portName' => 'ground_turret',
+            'className' => 'TEST_GROUND_TURRET',
+            'Item' => ['type' => 'TurretBase', 'stdItem' => [
+                'ClassName' => 'TEST_GROUND_TURRET',
+                'Type' => 'TurretBase.Unmanned',
+                'Ports' => $rackPorts,
+            ]],
+        ]];
+
+        $result = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
+
+        self::assertCount(1, $result['Loadout']);
+
+        $turret = $result['Loadout'][0];
+
+        self::assertSame('ground_turret', $turret['HardpointName']);
+
+        $nestedPorts = array_column($turret['Loadout'], null, 'HardpointName');
+        $rackIds = array_map(static fn (string $name) => $nestedPorts[$name]['PortId'], $rackNames);
+        $racks = $result['Systems']['MissileRacks'];
+
+        self::assertCount(4, array_unique($rackIds));
+        self::assertSame(4, $racks['Summary']['Count'] ?? null);
+        self::assertEqualsCanonicalizing($rackIds, array_column($racks['Ports'], 'PortId'));
+
+        $indexedPorts = array_column($racks['Ports'], null, 'PortId');
+
+        foreach ($rackIds as $rackId) {
+            self::assertSame($turret['PortId'], $indexedPorts[$rackId]['ParentPortId']);
+        }
+    }
+
+    #[TestWith(['Unmanned', false])]
+    #[TestWith(['MannedTurret', true])]
+    public function test_to_array_counts_turret_seats_only_with_a_seat_component(string $turretSubtype, bool $hasSeat): void
+    {
+        $turretUuid = '33333333-3333-4333-8333-333333333333';
+        $seatComponent = $hasSeat ? '<SCItemSeatParams/>' : '';
+        $turretPath = $this->writeFile('records/entity/test_turret.xml', <<<XML
+            <EntityClassDefinition.TEST_TURRET __ref="{$turretUuid}">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="TurretBase" SubType="{$turretSubtype}"/></SAttachableComponentParams>
+                    {$seatComponent}
+                </Components>
+            </EntityClassDefinition.TEST_TURRET>
+            XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['EntityClassDefinition' => ['TEST_TURRET' => $turretPath]],
+            uuidToPathMap: [$turretUuid => $turretPath],
+        );
+
+        $this->configureServiceFactory();
+
+        $entity = new VehicleDefinition;
+
+        $entity->load($this->writeVehicleEntityFile());
+
+        $vehicle = new Vehicle;
+
+        $vehicle->load($this->writeVehicleImplementationFile());
+
+        $loadout = [];
+
+        foreach ([
+            'seat_mount' => ['TEST_PILOT', 'Seat', 'Pilot'],
+            'copilot_mount' => ['TEST_COPILOT', 'Seat', 'CoPilot'],
+            'med_bed_mount' => ['Bed_Medical_T3_Test', 'Bed', 'Medical'],
+        ] as $hardpoint => [$className, $type, $subType]) {
+            $loadout[] = [
+                'portName' => $hardpoint,
+                'className' => $className,
+                'Item' => ['type' => $type, 'stdItem' => ['ClassName' => $className, 'Type' => "{$type}.{$subType}"]],
+            ];
+        }
+
+        $loadout[] = ['portName' => 'turret_mount', 'classReference' => $turretUuid];
+
+        $result = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
+        $expectedSeats = $hasSeat ? ['TEST_PILOT', 'TEST_COPILOT', 'TEST_TURRET'] : ['TEST_PILOT', 'TEST_COPILOT'];
+
+        self::assertSame(count($expectedSeats), $result['Seats']);
+        self::assertSame(count($expectedSeats), $result['Seating']['CrewStations']);
+        self::assertSame($expectedSeats, array_column($result['Seating']['Seats'], 'ClassName'));
+        self::assertSame(1, $result['Seating']['TotalBeds']);
+        self::assertSame([['Tier' => 'T3', 'Count' => 1]], $result['Seating']['MedicalBeds']);
+
+        $ports = array_column($result['Loadout'], null, 'HardpointName');
+
+        self::assertSame('TEST_TURRET', $ports['turret_mount']['ClassName']);
+        self::assertSame("TurretBase.{$turretSubtype}", $ports['turret_mount']['Type']);
+    }
+
+    public function test_to_array_exports_the_resolved_uuid_relay_class_at_the_matching_hardpoint(): void
+    {
+        $relayUuid = '44444444-4444-4444-8444-444444444444';
+        $relayPath = $this->writeFile('records/entity/test_relay.xml', <<<XML
+            <EntityClassDefinition.RELAY_1slot_slim __ref="{$relayUuid}">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Relay"/></SAttachableComponentParams>
+                    <SItemPortContainerComponentParams>
+                        <Ports><SItemPortDef Name="\$slot_fuse_01"/></Ports>
+                    </SItemPortContainerComponentParams>
+                </Components>
+            </EntityClassDefinition.RELAY_1slot_slim>
+            XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['EntityClassDefinition' => ['RELAY_1slot_slim' => $relayPath]],
+            uuidToPathMap: [$relayUuid => $relayPath],
+        );
+
+        $this->configureServiceFactory();
+
+        $entity = new VehicleDefinition;
+
+        $entity->load($this->writeFile('records/entity/test_relay_ship.xml', <<<XML
+            <VehicleDefinition.TEST_RELAY_SHIP __ref="test-relay-ship">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Vehicle"><Localization Name="Test Relay Ship" Description="Test relay links."/></AttachDef></SAttachableComponentParams>
+                    <SItemPortContainerComponentParams>
+                        <InternalHardpointLinks>
+                            <SInternalHardpointLink port1="hardpoint_relay_cm_docking" port2="hardpoint_dock"/>
+                            <SInternalHardpointLink port1="hardpoint_relay_main" port2="hardpoint_engine"/>
+                        </InternalHardpointLinks>
+                    </SItemPortContainerComponentParams>
+                    <SItemPortLoadoutManualParams>
+                        <entries>
+                            <SItemPortLoadoutEntryParams itemPortName="hardpoint_relay_cm_docking" entityClassReference="{$relayUuid}"/>
+                            <SItemPortLoadoutEntryParams itemPortName="hardpoint_relay_main" entityClassName="RELAY_13slot"/>
+                        </entries>
+                    </SItemPortLoadoutManualParams>
+                </Components>
+            </VehicleDefinition.TEST_RELAY_SHIP>
+            XML));
+
+        $vehicle = new Vehicle;
+
+        $vehicle->load($this->writeVehicleImplementationFile());
+
+        $loadout = new LoadoutBuilder(ServiceFactory::getItemService(), ServiceFactory::getItemClassifierService())
+            ->build($entity->get('Components/SItemPortLoadoutManualParams'));
+
+        $result = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
+        $ports = array_column($result['Loadout'], null, 'HardpointName');
+        $relays = array_column($result['RelayNetwork']['Relays'], null, 'HardpointName');
+        $hardpoint = 'hardpoint_relay_cm_docking';
+
+        self::assertSame($relayUuid, $ports[$hardpoint]['UUID']);
+        self::assertSame('RELAY_1slot_slim', $ports[$hardpoint]['ClassName']);
+        self::assertSame($ports[$hardpoint]['ClassName'], $relays[$hardpoint]['ClassName'] ?? null);
+        self::assertSame(1, $relays[$hardpoint]['FuseSlots']);
+        self::assertSame(14, $result['RelayNetwork']['TotalFuses']);
     }
 
     public function test_to_array_strips_trailing_newline_from_localized_vehicle_name(): void

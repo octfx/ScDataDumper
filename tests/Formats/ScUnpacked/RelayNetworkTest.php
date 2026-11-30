@@ -201,6 +201,33 @@ final class RelayNetworkTest extends ScDataTestCase
         self::assertSame('hardpoint_seat', $result['Links'][0]['To']);
     }
 
+    public function test_to_array_prefers_resolved_relay_classes_and_keeps_the_named_fallback(): void
+    {
+        $entity = $this->createEntityWithLinks([
+            ['port1' => 'hardpoint_relay_resolved', 'port2' => 'hardpoint_seat'],
+            ['port1' => 'hardpoint_relay_named', 'port2' => 'hardpoint_radar'],
+            ['port1' => 'hardpoint_relay_unknown', 'port2' => 'hardpoint_engine'],
+        ]);
+        $rawLoadout = [
+            [
+                'portName' => 'hardpoint_relay_resolved',
+                'className' => 'RELAY_2slot',
+                'Item' => ['stdItem' => ['ClassName' => 'RELAY_1slot_slim']],
+            ],
+            ['portName' => 'hardpoint_relay_named', 'className' => 'RELAY_3slot'],
+            ['portName' => 'hardpoint_relay_unknown', 'classReference' => 'unresolved-uuid'],
+        ];
+
+        $result = new RelayNetwork($entity, $rawLoadout)->toArray();
+        $relays = array_column($result['Relays'], null, 'HardpointName');
+
+        self::assertSame('RELAY_1slot_slim', $relays['hardpoint_relay_resolved']['ClassName']);
+        self::assertSame(2, $relays['hardpoint_relay_resolved']['FuseSlots']);
+        self::assertSame('RELAY_3slot', $relays['hardpoint_relay_named']['ClassName']);
+        self::assertArrayNotHasKey('ClassName', $relays['hardpoint_relay_unknown']);
+        self::assertSame(5, $result['TotalFuses']);
+    }
+
     public function test_to_array_handles_multiple_relays(): void
     {
         $entity = $this->createEntityWithLinks([
