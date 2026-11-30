@@ -335,7 +335,7 @@ final class Contract extends BaseFormat
 
         $standingReqs = $this->buildStandingRequirements($lookup);
         $tagPrerequisites = $this->buildTagPrerequisites($tagService);
-        [$crimeStat, $reputationPrereq] = $this->buildHandlerPrerequisites($lookup);
+        [$crimeStat, $reputationPrerequisite, $reputationPrerequisites] = $this->buildCrimeAndReputationPrerequisites($lookup);
         $localities = $this->buildLocalityPrerequisites($lookup);
         $requiredLocations = $this->buildLocationPrerequisites($lookup);
 
@@ -344,7 +344,8 @@ final class Contract extends BaseFormat
             'max_standing' => $standingReqs['max'],
             'rank_index' => $standingReqs['rank_index'],
             'crime_stat' => $crimeStat,
-            'reputation_prerequisite' => $reputationPrereq,
+            'reputation_prerequisite' => $reputationPrerequisite,
+            'reputation_prerequisites' => count($reputationPrerequisites) > 1 ? $reputationPrerequisites : null,
             'prerequisites' => $tagPrerequisites,
             'availability_locations' => $localities,
             'required_locations' => $requiredLocations,
@@ -469,52 +470,54 @@ final class Contract extends BaseFormat
         return $prereq['requiredCountValue'].':'.$prereq['excludedCountValue'].':'.$norm($prereq['requiredTags']).':'.$norm($prereq['excludedTags']);
     }
 
-    /**
-     * @return array{0: ?array, 1: ?array}
-     */
-    private function buildHandlerPrerequisites(FoundryLookupService $lookup): array
+    private function buildCrimeAndReputationPrerequisites(FoundryLookupService $lookup): array
     {
         $crimeStat = null;
-        $reputationPrereq = null;
+        $reputationPrerequisite = null;
+        $reputationPrerequisites = [];
+        $prerequisites = [...$this->handler->getDefaultPrerequisites(), ...$this->entry->getReputationPrerequisites()];
 
-        foreach ($this->handler->getDefaultPrerequisites() as $prereq) {
-            if ($prereq['minCrimeStat'] !== null || $prereq['maxCrimeStat'] !== null) {
+        foreach ($prerequisites as $prerequisite) {
+            if (isset($prerequisite['minCrimeStat']) || isset($prerequisite['maxCrimeStat'])) {
                 $crimeStat = [
-                    'min' => $prereq['minCrimeStat'],
-                    'max' => $prereq['maxCrimeStat'],
+                    'min' => $prerequisite['minCrimeStat'],
+                    'max' => $prerequisite['maxCrimeStat'],
                 ];
             }
 
-            $rep = $this->buildReputationPrerequisite($lookup, $prereq);
+            $isReputationGate = ($prerequisite['type'] ?? 'ContractPrerequisite_Reputation') === 'ContractPrerequisite_Reputation';
+            $hasFaction = $prerequisite['factionReputation'] !== null;
 
-            if ($rep !== null) {
-                $reputationPrereq = $rep;
+            if (! $isReputationGate && ! $hasFaction) {
+                continue;
+            }
+
+            $gate = $this->buildReputationPrerequisite($lookup, $prerequisite);
+
+            if ($hasFaction) {
+                $reputationPrerequisite = $gate;
+            }
+
+            if ($isReputationGate) {
+                $reputationPrerequisites[] = [
+                    ...$gate,
+                    'faction_reputation_uuid' => $prerequisite['factionReputation'],
+                    'min_standing_uuid' => $prerequisite['minStanding'],
+                    'max_standing_uuid' => $prerequisite['maxStanding'],
+                ];
             }
         }
 
-        // TheCollector/Wikelo shape
-        foreach ($this->entry->getReputationPrerequisites() as $prereq) {
-            $rep = $this->buildReputationPrerequisite($lookup, $prereq);
-
-            if ($rep !== null) {
-                $reputationPrereq = $rep;
-            }
-        }
-
-        return [$crimeStat, $reputationPrereq];
+        return [$crimeStat, $reputationPrerequisite, $reputationPrerequisites];
     }
 
-    private function buildReputationPrerequisite(FoundryLookupService $lookup, array $prereq): ?array
+    private function buildReputationPrerequisite(FoundryLookupService $lookup, array $prereq): array
     {
-        if ($prereq['factionReputation'] === null) {
-            return null;
-        }
-
-        $factionData = $this->resolveFactionReputationSummary(
+        $factionData = $prereq['factionReputation'] !== null ? $this->resolveFactionReputationSummary(
             $lookup,
             ServiceFactory::getLocalizationService(),
             $prereq['factionReputation'],
-        );
+        ) : null;
 
         $scopeName = null;
 
@@ -524,8 +527,8 @@ final class Contract extends BaseFormat
         }
 
         return [
-            'faction' => $factionData['name'],
-            'faction_uuid' => $factionData['uuid'],
+            'faction' => $factionData['name'] ?? null,
+            'faction_uuid' => $factionData['uuid'] ?? null,
             'scope' => $scopeName,
             'scope_uuid' => $prereq['scope'],
             'min_standing' => $this->resolveStanding($lookup, $prereq['minStanding']),

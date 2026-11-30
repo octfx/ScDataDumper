@@ -619,6 +619,125 @@ final class LoadContractsCommandTest extends ScDataTestCase
         }
     }
 
+    #[TestWith([null, ['cfp', 'headhunters'], 'headhunters'], 'two entry gates')]
+    #[TestWith([null, ['headhunters', 'cfp'], 'cfp'], 'reversed entry order')]
+    #[TestWith(['cfp', ['headhunters'], 'headhunters'], 'handler before entry')]
+    #[TestWith([null, ['cfp'], 'cfp'], 'single gate with explicit false')]
+    #[TestWith([null, ['cfp'], 'cfp', null], 'single gate with absent exclusion')]
+    public function test_generated_contract_exports_authored_reputation_gates(
+        ?string $handlerGate,
+        array $entryGates,
+        string $selectedGate,
+        ?bool $cfpExclude = false,
+    ): void {
+        $contractUuid = '5d0d0508-0a59-474f-b231-96a5d5f84266';
+        $cfp = '5a6914c9-3d56-47e0-9fe2-b264ee17b992';
+        $cfpFaction = 'ee000000-0000-0000-0000-000000000032';
+        $headhunters = '09efeef4-c646-408d-a979-3ae56a3b1beb';
+        $cfpScope = 'd31bd373-35ab-4ea4-b0a7-0ccc867ef082';
+        $headhunterScope = 'ee000000-0000-0000-0000-000000000033';
+        $junior = 'fc15a087-8f8f-4cad-bc45-2e6617d7a363';
+        $elite = '426da095-27b1-4ac3-8722-af57a973c79c';
+        $neutral = 'a8f635c5-7fc0-4d27-8a08-27bb3476bfb8';
+        $senior = 'ee000000-0000-0000-0000-000000000035';
+        $root = 'Game2/libs/foundry/records/';
+        $references = [
+            $cfpFaction => $this->writeFile($root.'factions/cfp.xml', <<<XML
+                <Faction.CFP __type="Faction" __ref="{$cfpFaction}" name="Citizens for Prosperity" factionReputationRef="{$cfp}" />
+                XML),
+            $cfp => $this->writeFile($root.'factions/factionreputation/cfp.xml', <<<XML
+                <FactionReputation.CFP __ref="{$cfp}" displayName="CFP Reputation" />
+                XML),
+            $headhunters => $this->writeFile($root.'factions/factionreputation/headhunters.xml', <<<XML
+                <FactionReputation.Headhunters __ref="{$headhunters}" displayName="Headhunters" />
+                XML),
+            $cfpScope => $this->writeFile($root.'reputation/scopes/cfp.xml', <<<XML
+                <SReputationScopeParams.CFP __ref="{$cfpScope}" scopeName="FactionReputation" />
+                XML),
+            $headhunterScope => $this->writeFile($root.'reputation/scopes/headhunters.xml', <<<XML
+                <SReputationScopeParams.Headhunters __ref="{$headhunterScope}" scopeName="HeadhunterReputation" />
+                XML),
+            $junior => $this->writeFile($root.'reputation/standings/junior.xml', <<<XML
+                <SReputationStandingParams.Junior __ref="{$junior}" displayName="Jr. Contractor" minReputation="800" />
+                XML),
+            $elite => $this->writeFile($root.'reputation/standings/elite.xml', <<<XML
+                <SReputationStandingParams.Elite __ref="{$elite}" displayName="Elite Contractor" minReputation="95250" />
+                XML),
+            $neutral => $this->writeFile($root.'reputation/standings/neutral.xml', <<<XML
+                <SReputationStandingParams.Neutral __ref="{$neutral}" displayName="Neutral" minReputation="0" />
+                XML),
+            $senior => $this->writeFile($root.'reputation/standings/senior.xml', <<<XML
+                <SReputationStandingParams.Senior __ref="{$senior}" displayName="Sr. Contractor" minReputation="10000" />
+                XML),
+        ];
+        $cfpExcludeAttribute = $cfpExclude === false ? ' exclude="0"' : '';
+        $gates = [
+            'cfp' => <<<XML
+                <ContractPrerequisite_Reputation factionReputation="{$cfp}" scope="{$cfpScope}"
+                    minStanding="{$junior}" maxStanding="{$elite}"{$cfpExcludeAttribute} />
+                XML,
+            'headhunters' => <<<XML
+                <ContractPrerequisite_Reputation factionReputation="{$headhunters}" scope="{$headhunterScope}"
+                    minStanding="{$neutral}" maxStanding="{$senior}" exclude="1" />
+                XML,
+        ];
+        $entryPrerequisites = implode('', array_map(static fn (string $key): string => $gates[$key], $entryGates));
+        $handlerPrerequisites = $handlerGate !== null ? $gates[$handlerGate] : '';
+
+        $this->writeContractGenerator(<<<XML
+        <Contract id="{$contractUuid}" debugName="CFP_DisableCommsTowers_Easy">
+            <additionalPrerequisites>{$entryPrerequisites}</additionalPrerequisites>
+        </Contract>
+        XML, $references, $handlerPrerequisites, factionPaths: ['CFP' => $references[$cfpFaction]]);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$contractUuid.'.json');
+        $cfpGate = [
+            'Faction' => 'Citizens for Prosperity',
+            'FactionUUID' => $cfpFaction,
+            'Scope' => 'FactionReputation',
+            'ScopeUUID' => $cfpScope,
+            'MinStanding' => ['Name' => 'Jr. Contractor', 'MinReputation' => 800],
+            'MaxStanding' => ['Name' => 'Elite Contractor', 'MinReputation' => 95250],
+        ];
+
+        if ($cfpExclude !== null) {
+            $cfpGate['Exclude'] = $cfpExclude;
+        }
+
+        $headhunterGate = [
+            'Faction' => 'Headhunters',
+            'FactionUUID' => $headhunters,
+            'Scope' => 'HeadhunterReputation',
+            'ScopeUUID' => $headhunterScope,
+            'MinStanding' => ['Name' => 'Neutral', 'MinReputation' => 0],
+            'MaxStanding' => ['Name' => 'Sr. Contractor', 'MinReputation' => 10000],
+            'Exclude' => true,
+        ];
+
+        $singularGates = ['cfp' => $cfpGate, 'headhunters' => $headhunterGate];
+        $gateOrder = $handlerGate !== null ? [$handlerGate, ...$entryGates] : $entryGates;
+
+        self::assertSame($singularGates[$selectedGate], $contract['ReputationPrerequisite']);
+
+        if (count($gateOrder) === 1) {
+            self::assertArrayNotHasKey('ReputationPrerequisites', $contract);
+
+            return;
+        }
+
+        $listGates = [
+            'cfp' => [...$cfpGate, 'FactionReputationUUID' => $cfp, 'MinStandingUUID' => $junior, 'MaxStandingUUID' => $elite],
+            'headhunters' => [...$headhunterGate, 'FactionReputationUUID' => $headhunters, 'MinStandingUUID' => $neutral, 'MaxStandingUUID' => $senior],
+        ];
+
+        self::assertArrayHasKey('ReputationPrerequisites', $contract);
+        self::assertSame(array_map(static fn (string $key): array => $listGates[$key], $gateOrder), $contract['ReputationPrerequisites']);
+    }
+
     #[TestWith([1, 1, 1], 'single cargo slot')]
     #[TestWith([1, 0, 1], 'authored zero minimum')]
     #[TestWith([1, null, 1], 'absent minimum')]
@@ -857,6 +976,7 @@ final class LoadContractsCommandTest extends ScDataTestCase
         array $references,
         string $handlerPrerequisites = '',
         array $brokerPaths = [],
+        array $factionPaths = [],
     ): void
     {
         $uuid = 'ee000000-0000-0000-0000-000000000002';
@@ -870,7 +990,7 @@ final class LoadContractsCommandTest extends ScDataTestCase
         XML);
 
         $this->writeCacheFiles(
-            classToPathMap: ['ContractGenerator' => ['Test' => $path], 'MissionBrokerEntry' => $brokerPaths],
+            classToPathMap: ['ContractGenerator' => ['Test' => $path], 'MissionBrokerEntry' => $brokerPaths, 'Faction' => $factionPaths],
             uuidToPathMap: [$uuid => $path] + $references,
         );
     }
