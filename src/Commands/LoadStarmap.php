@@ -385,6 +385,7 @@ final class LoadStarmap extends AbstractDataCommand
         array &$jumpPoints,
         ?SocpakReader $socpakReader = null,
         int $depth = 0,
+        array $parentRotation = [1, 0, 0, 0],
     ): void {
         $childObjectContainers = $node->getElementsByTagName('ChildObjectContainers');
         if ($childObjectContainers->length === 0) {
@@ -401,9 +402,21 @@ final class LoadStarmap extends AbstractDataCommand
 
             $parts = explode(',', $child->getAttribute('pos'));
 
-            $worldX = $parentWorld[0] + (float) ($parts[0] ?? 0);
-            $worldY = $parentWorld[1] + (float) ($parts[1] ?? 0);
-            $worldZ = $parentWorld[2] + (float) ($parts[2] ?? 0);
+            [$x, $y, $z] = $this->rotateOffset($parentRotation, [(float) ($parts[0] ?? 0), (float) ($parts[1] ?? 0), (float) ($parts[2] ?? 0)]);
+            $worldX = $parentWorld[0] + $x;
+            $worldY = $parentWorld[1] + $y;
+            $worldZ = $parentWorld[2] + $z;
+            $rotation = $child->getAttribute('rot');
+            $childRotation = $rotation === '' ? [1, 0, 0, 0] : array_map('floatval', explode(',', $rotation));
+            $worldRotation = $this->multiplyRotations($parentRotation, $childRotation);
+            $archiveName = basename(str_replace('\\', '/', $child->getAttribute('name')));
+            $usesPublishedSystemFrame = $node === $node->ownerDocument->documentElement
+                && $depth === 0
+                && strcasecmp($archiveName, $system.'star.socpak') === 0;
+
+            if ($usesPublishedSystemFrame) {
+                $worldRotation = $parentRotation;
+            }
 
             $starMapUuid = $child->getAttribute('starMapRecord');
             $entityName = $child->getAttribute('entityName');
@@ -419,11 +432,12 @@ final class LoadStarmap extends AbstractDataCommand
                     $jumpPoints,
                     $socpakReader,
                     $depth,
+                    $worldRotation,
                 );
             }
 
             if ($starMapUuid === '' && preg_match('/^SD_|^ab_/', $entityName)) {
-                $this->extractEntities($child, [$worldX, $worldY, $worldZ], $system, $starmapLookup, $entities, $jumpPoints, $socpakReader, $depth);
+                $this->extractEntities($child, [$worldX, $worldY, $worldZ], $system, $starmapLookup, $entities, $jumpPoints, $socpakReader, $depth, $worldRotation);
 
                 continue;
             }
@@ -439,7 +453,7 @@ final class LoadStarmap extends AbstractDataCommand
                 $entities[] = $this->buildEntityRecord($starMapUuid, $entityName, $system, $starmapLookup, $worldX, $worldY, $worldZ);
             }
 
-            $this->extractEntities($child, [$worldX, $worldY, $worldZ], $system, $starmapLookup, $entities, $jumpPoints, $socpakReader, $depth);
+            $this->extractEntities($child, [$worldX, $worldY, $worldZ], $system, $starmapLookup, $entities, $jumpPoints, $socpakReader, $depth, $worldRotation);
         }
     }
 
@@ -463,6 +477,7 @@ final class LoadStarmap extends AbstractDataCommand
         array &$jumpPoints,
         SocpakReader $socpakReader,
         int $depth,
+        array $parentRotation,
     ): void {
         $normalizedPath = ltrim(str_replace('\\', '/', $socpakRelativePath), '/');
         $normalizedPath = preg_replace('#^Data/#i', '', $normalizedPath);
@@ -491,7 +506,36 @@ final class LoadStarmap extends AbstractDataCommand
             $jumpPoints,
             $socpakReader,
             $depth + 1,
+            $parentRotation,
         );
+    }
+
+    private function multiplyRotations(array $a, array $b): array
+    {
+        [$w, $x, $y, $z] = $a;
+        [$v, $i, $j, $k] = $b;
+
+        return [
+            $w * $v - $x * $i - $y * $j - $z * $k,
+            $w * $i + $x * $v + $y * $k - $z * $j,
+            $w * $j - $x * $k + $y * $v + $z * $i,
+            $w * $k + $x * $j - $y * $i + $z * $v,
+        ];
+    }
+
+    private function rotateOffset(array $rotation, array $offset): array
+    {
+        [$w, $x, $y, $z] = $rotation;
+        $length = sqrt($w * $w + $x * $x + $y * $y + $z * $z);
+
+        if ($length == 0.0) {
+            return $offset;
+        }
+
+        $q = [$w / $length, $x / $length, $y / $length, $z / $length];
+        $result = $this->multiplyRotations($this->multiplyRotations($q, [0, ...$offset]), [$q[0], -$q[1], -$q[2], -$q[3]]);
+
+        return [$result[1], $result[2], $result[3]];
     }
 
     /**
