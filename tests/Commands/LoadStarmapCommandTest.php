@@ -224,6 +224,7 @@ final class LoadStarmapCommandTest extends ScDataTestCase
             <StarMapObject.TestPlanet name="Test Planet" __type="StarMapObject" __ref="31000000-0000-0000-0000-000000000001" __path="libs/foundry/records/starmap/pu/system/stanton/test_planet.xml" />
             XML
         );
+
         $this->writeFile(
             'Game2/libs/foundry/records/starmap/pu/system/stanton/test_station.xml',
             <<<'XML'
@@ -272,6 +273,7 @@ final class LoadStarmapCommandTest extends ScDataTestCase
         );
 
         $cacheTester = new CommandTester(new GenerateCache);
+
         self::assertSame(0, $cacheTester->execute(['path' => $this->tempDir]));
 
         $tester = new CommandTester(new LoadStarmap);
@@ -311,6 +313,7 @@ final class LoadStarmapCommandTest extends ScDataTestCase
         ]);
 
         $parents = $this->readJsonFile('socpak_parent_mappings.json');
+
         self::assertSame('TestPlanet', $parents['TestStation'] ?? null);
     }
 

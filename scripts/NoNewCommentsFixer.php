@@ -12,7 +12,7 @@ use SplFileInfo;
 
 final readonly class NoNewCommentsFixer implements FixerInterface
 {
-    public function __construct(private array $hunksByFile) {}
+    public function __construct(private PhpPatch $patch) {}
 
     public function getName(): string
     {
@@ -41,7 +41,7 @@ final readonly class NoNewCommentsFixer implements FixerInterface
 
     public function supports(SplFileInfo $file): bool
     {
-        return isset($this->hunksByFile[$file->getRealPath()]);
+        return $this->patch->contains($file);
     }
 
     public function isCandidate(Tokens $tokens): bool
@@ -51,31 +51,18 @@ final readonly class NoNewCommentsFixer implements FixerInterface
 
     public function fix(SplFileInfo $file, Tokens $tokens): void
     {
-        $hunks = $this->hunksByFile[$file->getRealPath()] ?? [];
         $startLine = 1;
 
         foreach ($tokens as $index => $token) {
-            $endLine = $startLine + substr_count($token->getContent(), "\n");
+            $text = $token->getContent();
+            $endLine = $startLine + substr_count($text, "\n");
 
-            if ($token->isComment() && $this->touchesComment($hunks, $startLine, $endLine)) {
-                $tokens[$index] = new Token([T_WHITESPACE, ' ']);
+            if ($token->isComment() && $this->patch->touches($file, $startLine, $endLine)) {
+                $spacing = preg_replace('/[^\r\n]+/', ' ', $text) ?? ' ';
+                $tokens[$index] = new Token([T_WHITESPACE, $spacing]);
             }
 
             $startLine = $endLine;
         }
-    }
-
-    private function touchesComment(array $hunks, int $firstLine, int $lastLine): bool
-    {
-        foreach ($hunks as [$start, $count]) {
-            $deletionInsideComment = $count === 0 && $firstLine <= $start && $start < $lastLine;
-            $additionTouchesComment = $count > 0 && $start <= $lastLine && $start + $count > $firstLine;
-
-            if ($deletionInsideComment || $additionTouchesComment) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

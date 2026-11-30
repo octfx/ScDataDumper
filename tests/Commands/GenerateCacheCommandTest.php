@@ -38,6 +38,7 @@ final class GenerateCacheCommandTest extends ScDataTestCase
         $this->writeCaveArchive('build-b/input');
 
         $originalDir = getcwd();
+
         self::assertNotFalse($originalDir);
 
         try {
@@ -79,8 +80,11 @@ final class GenerateCacheCommandTest extends ScDataTestCase
     private function writeCaveArchive(string $build): void
     {
         $systemDir = $this->tempDir."/$build/Data/ObjectContainers/PU/system/stanton";
+
         self::assertTrue(mkdir($systemDir, 0777, true));
+
         $archive = new ZipArchive;
+
         self::assertTrue($archive->open($systemDir.'/planet.socpak', ZipArchive::CREATE));
         self::assertTrue($archive->addFromString('planet.xml', sprintf(
             <<<'XML'
@@ -92,12 +96,14 @@ final class GenerateCacheCommandTest extends ScDataTestCase
             XML,
             self::PLANET_UUID,
         )));
+
         self::assertTrue($archive->close());
     }
 
     private function generateCache(string $path, bool $overwrite = false): void
     {
         $tester = new CommandTester(new GenerateCache);
+
         $tester->execute(['path' => $path, '--overwrite' => $overwrite]);
         self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
     }
@@ -111,9 +117,11 @@ final class GenerateCacheCommandTest extends ScDataTestCase
     private function assertPlanetMaps(string $build, string $className): void
     {
         $uuidToClassMap = $this->readJsonFile(sprintf('%s/uuidToClassMap-%s.json', $build, PHP_OS_FAMILY));
+
         self::assertSame($className, $uuidToClassMap[self::PLANET_UUID] ?? null);
 
         $caveMappings = $this->readJsonFile($build.'/cave_mappings.json');
+
         self::assertSame([$className], $caveMappings['Stanton']['rock']['occupied'] ?? null);
     }
 }

@@ -77,13 +77,16 @@ final class ServiceFactoryTest extends ScDataTestCase
         $this->writeFile('dump-a/Data/Localization/english/global.ini', 'resource=Astatine');
 
         (new ServiceFactory($this->dumpA))->initialize();
+
         $lookup = ServiceFactory::getFoundryLookupService();
+
         self::assertSame(
             'Astatine',
             $lookup->getResourceTypeByReference(self::ASTATINE_UUID)?->getClassName()
         );
 
         $tester = new CommandTester(new LoadTranslations);
+
         $tester->execute(['scDataPath' => $this->dumpB, 'jsonOutPath' => $this->tempDir]);
         self::assertSame(Command::SUCCESS, $tester->getStatusCode(), $tester->getDisplay());
         self::assertSame(['resource' => 'Bexalite'], $this->readJsonFile('labels.json'));

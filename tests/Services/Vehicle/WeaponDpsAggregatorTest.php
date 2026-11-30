@@ -98,6 +98,7 @@ final class WeaponDpsAggregatorTest extends TestCase
         $weaponry = $this->calculateForItems([$item])['Weaponry'];
         $fixed = $weaponry['FixedWeapons'];
         $row = $fixed['Weapons'][0];
+
         self::assertSame($expectedStats['Dps'] ?? 0.0, $row['Dps']);
         self::assertSame($expectedStats['Alpha'] ?? 0.0, $row['Alpha']);
         self::assertSame($expectedStats['SustainedDps'] ?? null, $row['SustainedDps']);

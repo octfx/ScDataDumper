@@ -153,6 +153,7 @@ final class ShipIntegrationTest extends ScDataTestCase
             if ($hardpoint === 'gun_turret') {
                 $payload['Weapon']['Damage'] = ['DpsTotal' => 100];
             }
+
             $installedItem = ['type' => explode('.', $type)[0], 'stdItem' => $payload];
             $payloadPort = [
                 'PortName' => 'payload',
@@ -177,6 +178,7 @@ final class ShipIntegrationTest extends ScDataTestCase
                 $ports = [$firstGun, $secondGun];
                 $childLoadoutOverrides = [];
             }
+
             $loadout[] = [
                 'portName' => $hardpoint,
                 'className' => 'remote_'.$hardpoint,
@@ -221,22 +223,28 @@ final class ShipIntegrationTest extends ScDataTestCase
             self::assertCount(2, $gunPositions);
             self::assertNotSame($gunPositions[0]['PortId'], $gunPositions[1]['PortId']);
             self::assertSame(200.0, $turrets['gun_turret']['DpsTotal']);
+
             $expectedDps = ['first_gun' => 60.0, 'second_gun' => 40.0];
 
             foreach ($gunPositions as $position) {
                 $parentPort = $ports[$position['PortId']];
+
                 self::assertArrayNotHasKey('_sourcePort', $parentPort);
+
                 $childPorts = array_column($parentPort['Loadout'], null, 'PortId');
+
                 self::assertSame(['payload', 'payload'], array_column($childPorts, 'HardpointName'));
                 self::assertSame(array_keys($expectedDps), array_column($childPorts, 'ClassName'));
                 self::assertSame(array_keys($childPorts), array_column($position['Payload'], 'PortId'));
 
                 foreach ($position['Payload'] as $payload) {
                     $gun = $childPorts[$payload['PortId']];
+
                     self::assertArrayNotHasKey('_sourcePort', $gun);
                     self::assertSame($gun['ClassName'], $payload['ClassName']);
                     self::assertSame(['Dps' => $expectedDps[$gun['ClassName']]], $payload['CombatStats']);
                 }
+
                 self::assertSame(['Dps' => 100.0], $position['CombatStats']);
                 self::assertArrayNotHasKey('LegacyTurret', $position);
             }

@@ -165,6 +165,7 @@ final class MountingPositionBuilderTest extends ScDataTestCase
         // A legacy size no position field can reproduce is carried explicitly.
         $legacy['MannedTurrets'][0]['Size'] = 9;
         [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
+
         self::assertSame([], $issues);
         self::assertSame(9, $positions[0]['LegacySize']);
     }

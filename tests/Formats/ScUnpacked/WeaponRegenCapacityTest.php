@@ -35,6 +35,7 @@ final class WeaponRegenCapacityTest extends ScDataTestCase
         self::assertSame(1.0, $result['Consumption']['CostPerBullet']);
 
         $mode = $result['Modes'][0];
+
         self::assertSame(27500.0, $mode['DamagePerSecond']);
         self::assertSame(2750000.0, $mode['MaxDamagePerMagazine']);
     }

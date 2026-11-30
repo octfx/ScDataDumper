@@ -41,7 +41,9 @@ final class ContractPropertyTokenTest extends ScDataTestCase
         $this->bootServices($translations);
 
         $handler = new ContractHandler;
+
         $handler->loadXML($handlerXml);
+
         $entry = $handler->getContracts()[0];
 
         $record = new ContractGeneratorRecord;
@@ -53,6 +55,7 @@ final class ContractPropertyTokenTest extends ScDataTestCase
     private function writeBrokerEntry(string $title, string $description, string $properties): void
     {
         $uuid = self::BROKER_UUID;
+
         $this->writeFoundryRecord($uuid, 'records/missionbroker', <<<XML
         <MissionBrokerEntry.Test __type="MissionBrokerEntry" __ref="{$uuid}" __path="libs/foundry/records/missionbroker/{$uuid}.xml" title="{$title}" description="{$description}">
             <properties>{$properties}</properties>
@@ -63,6 +66,7 @@ final class ContractPropertyTokenTest extends ScDataTestCase
     private function exportBrokerEntry(): ?array
     {
         $entry = ServiceFactory::getFoundryLookupService()->getMissionBrokerEntryByReference(self::BROKER_UUID);
+
         self::assertNotNull($entry);
 
         return (new MissionBroker($entry))->toArray();
@@ -455,6 +459,7 @@ final class ContractPropertyTokenTest extends ScDataTestCase
             </value>
         </MissionProperty>
         XML;
+
         $this->writeBrokerEntry('Title without tokens', 'Description without tokens', $property);
 
         $xml = <<<XML
@@ -501,6 +506,7 @@ final class ContractPropertyTokenTest extends ScDataTestCase
             </locationData>
         </MissionLocationTemplate.Orison>
         XML);
+
         $this->mergeCacheFile('classToPathMap', ['MissionLocationTemplate' => ['Orison' => $path]]);
 
         $extraOption = $otherOption !== null ? '<MissionPropertyValueOption_StringHash value="'.$otherOption.'" weighting="1" />' : '';
@@ -532,6 +538,7 @@ final class ContractPropertyTokenTest extends ScDataTestCase
             </value>
         </MissionProperty>
         XML;
+
         $this->writeBrokerEntry('@nested_title', '@nested_description', $properties);
 
         $xml = <<<XML
@@ -589,6 +596,7 @@ final class ContractPropertyTokenTest extends ScDataTestCase
             </MissionPropertyValue_StringHash></value>
         </MissionProperty>
         XML);
+
         $override = $hasOverride ? <<<'XML'
         <MissionProperty extendedTextToken="Grade">
             <value><MissionPropertyValue_StringHash>

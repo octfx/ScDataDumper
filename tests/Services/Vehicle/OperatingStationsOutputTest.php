@@ -929,6 +929,7 @@ final class OperatingStationsOutputTest extends ScDataTestCase
         $this->initializeMinimalItemServices();
         $vehicle = new Vehicle;
         $vehicle->load($this->writeFile('vehicle.xml', '<Vehicle><Parts>'.$parts.'</Parts></Vehicle>'));
+
         $sourcePortsById = [];
 
         foreach ($loadout as $i => &$entry) {
@@ -936,6 +937,7 @@ final class OperatingStationsOutputTest extends ScDataTestCase
         }
 
         unset($entry);
+
         [$positions] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, (new OperatingStationResolver)->resolve($vehicle, $loadout));
 
         return $positions;

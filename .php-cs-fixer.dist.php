@@ -3,14 +3,20 @@
 declare(strict_types=1);
 
 use Octfx\ScDataDumper\Lint\NoNewCommentsFixer;
+use Octfx\ScDataDumper\Lint\PhpPatch;
+use Octfx\ScDataDumper\Lint\StatementPaddingFixer;
 use PhpCsFixer\Config;
 use PhpCsFixer\Finder;
 
+require_once __DIR__.'/vendor/autoload.php';
+require_once __DIR__.'/scripts/PhpPatch.php';
 require_once __DIR__.'/scripts/NoNewCommentsFixer.php';
+require_once __DIR__.'/scripts/StatementPaddingFixer.php';
 
 $base = getenv('LINT_BASE') ?: 'origin/master';
 $options = '--merge-base --relative --no-prefix --no-color --no-ext-diff --no-textconv --no-renames --text --diff-filter=AM -U0 --inter-hunk-context=0';
-exec('git diff '.$options.' --end-of-options '.escapeshellarg($base)." -- '*.php'", $patch, $status);
+
+exec('git diff '.$options.' --end-of-options '.escapeshellarg($base)." -- '*.php'", $patchLines, $status);
 
 if ($status !== 0) {
     throw new RuntimeException('Cannot read PHP changes against '.$base);
@@ -19,7 +25,7 @@ if ($status !== 0) {
 $hunksByFile = [];
 $file = null;
 
-foreach ($patch as $line) {
+foreach ($patchLines as $line) {
     if (str_starts_with($line, 'diff --git ')) {
         $file = null;
     } elseif ($file === null && str_starts_with($line, '+++ ')) {
@@ -31,14 +37,14 @@ foreach ($patch as $line) {
     }
 }
 
+$patch = new PhpPatch($hunksByFile);
+
 return (new Config)
     ->setFinder(Finder::create()->append(array_keys($hunksByFile)))
     ->setUsingCache(false)
     ->setRiskyAllowed(true)
-    ->registerCustomFixers([new NoNewCommentsFixer($hunksByFile)])
+    ->registerCustomFixers([new NoNewCommentsFixer($patch), new StatementPaddingFixer($patch)])
     ->setRules([
         'ScDataDumper/no_new_comments' => true,
-        'blank_line_before_statement' => [
-            'statements' => ['return', 'if', 'for', 'foreach', 'while', 'do', 'switch', 'try'],
-        ],
+        'ScDataDumper/statement_padding' => true,
     ]);

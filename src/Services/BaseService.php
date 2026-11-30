@@ -132,6 +132,7 @@ abstract class BaseService
         }
 
         $this->validateCachePaths();
+
         self::$recordMapsSourceDir = $sourceDir;
     }
 
