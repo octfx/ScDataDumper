@@ -91,6 +91,10 @@ final class LocalizationService
 
         $translations = [];
 
+        if (fread($fp, 3) !== "\xEF\xBB\xBF") {
+            rewind($fp);
+        }
+
         while (! feof($fp)) {
             $line = fgets($fp);
 

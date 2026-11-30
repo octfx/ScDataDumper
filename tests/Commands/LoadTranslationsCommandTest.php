@@ -7,6 +7,7 @@ namespace Octfx\ScDataDumper\Tests\Commands;
 use Octfx\ScDataDumper\Commands\GenerateCache;
 use Octfx\ScDataDumper\Commands\LoadData;
 use Octfx\ScDataDumper\Commands\LoadTranslations;
+use Octfx\ScDataDumper\Services\LocalizationService;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
@@ -18,6 +19,40 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 final class LoadTranslationsCommandTest extends ScDataTestCase
 {
+    public function test_bom_is_only_removed_at_file_start(): void
+    {
+        $bom = "\xEF\xBB\xBF";
+        $contents = "2019_Ann_Sale_Day1=Expo-hall Day 01\nlater=inside{$bom}value\n{$bom}key=retained\nfallback,P=Fallback\nexact=Exact\nexact,P=Other\n";
+
+        $this->writeFile('Data/Localization/french/global.ini', 'fallback=Français');
+
+        $exports = [];
+
+        foreach (['', $bom] as $prefix) {
+            $this->writeFile('Data/Localization/english/global.ini', $prefix.$contents);
+
+            $service = new LocalizationService($this->tempDir);
+
+            self::assertSame('Expo-hall Day 01', $service->getTranslation('2019_Ann_Sale_Day1'));
+            self::assertSame('Fallback', $service->getTranslation('fallback'));
+            self::assertSame('Exact', $service->getTranslation('exact'));
+            self::assertSame('missing', $service->getTranslation('missing'));
+            self::assertSame('Français', $service->getTranslation('fallback', 'french'));
+
+            $tester = new CommandTester(new LoadTranslations);
+
+            self::assertSame(0, $tester->execute(['scDataPath' => $this->tempDir, 'jsonOutPath' => $this->tempDir.'/output']));
+
+            $exports[] = $this->readJsonFile('output/labels.json');
+        }
+
+        self::assertSame($exports[0], $exports[1]);
+        self::assertArrayNotHasKey($bom.'2019_Ann_Sale_Day1', $exports[1]);
+        self::assertSame('Expo-hall Day 01', $exports[1]['2019_Ann_Sale_Day1']);
+        self::assertSame('inside'.$bom.'value', $exports[1]['later']);
+        self::assertSame('retained', $exports[1][$bom.'key']);
+    }
+
     public function test_creates_nested_destination(): void
     {
         $this->writeFile('Data/Localization/english/global.ini', 'greeting=Hello');
