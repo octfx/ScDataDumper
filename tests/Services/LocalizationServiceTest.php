@@ -31,6 +31,38 @@ final class LocalizationServiceTest extends ScDataTestCase
         self::assertSame('Argo CSV-SM', $service->getAllTranslations()['english']['CSV_NAME']);
     }
 
+    public function test_translate_value_preserves_utf8_at_edges(): void
+    {
+        $nbsp = "\xC2\xA0";
+
+        $this->writeFile('Data/Localization/english/global.ini', "unit={$nbsp}°C{$nbsp}\nword,P={$nbsp}déjà{$nbsp}\n");
+
+        $service = new LocalizationService($this->tempDir);
+        $values = [
+            $service->translateValue(" \t{$nbsp}°C{$nbsp} "),
+            $service->translateValue("{$nbsp}déjà{$nbsp}"),
+            $service->translateValue('@unit'),
+            $service->translateValue('@word'),
+            $service->translateValue(" {$nbsp}a{$nbsp} b\nc{$nbsp} "),
+        ];
+        $expected = ['°C', 'déjà', '°C', 'déjà', "a{$nbsp} b\nc"];
+
+        self::assertSame($expected, $values);
+        self::assertSame($expected, json_decode(json_encode($values, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+    }
+
+    public function test_translate_value_preserves_long_internal_whitespace(): void
+    {
+        $spaces = str_repeat(' ', 200000);
+
+        $this->writeFile('Data/Localization/english/global.ini', "long=a{$spaces}b\n");
+
+        $service = new LocalizationService($this->tempDir);
+
+        self::assertSame("a{$spaces}b", $service->translateValue(" a{$spaces}b "));
+        self::assertSame("a{$spaces}b", $service->translateValue('@long'));
+    }
+
     public function test_translate_value_returns_null_for_null_input(): void
     {
         $this->writeCacheFiles();
