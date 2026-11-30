@@ -209,9 +209,16 @@ final class Contract extends BaseFormat
         $missionText = $this->renderMissionTextFields($title, $description, $missionTokens);
         $requirements = $this->buildRequirements();
 
-        if ($mbe !== null && $this->entry->getClassName() === 'ContractLegacy'
-            && $requirements['availability_locations'] === [] && ! $this->hasAuthoredLocationPrerequisites()) {
-            $requirements['availability_locations'] = $this->buildMbeAvailabilityLocations($mbe);
+        if ($mbe !== null && $this->entry->getClassName() === 'ContractLegacy') {
+            if ($requirements['availability_locations'] === [] && ! $this->hasAuthoredLocationPrerequisites()) {
+                $requirements['availability_locations'] = $this->buildMbeAvailabilityLocations($mbe);
+            }
+
+            if ($requirements['prerequisites'] === []) {
+                $requirements['prerequisites'] = $this->buildMbeTagPrerequisites($mbe);
+            }
+
+            $mergedRewards['completion_tags'] ??= $this->buildMbeCompletionTags($mbe);
         }
 
         return $this->transformArrayKeysToPascalCase($this->removeNullValuesPreservingEmptyArrays([

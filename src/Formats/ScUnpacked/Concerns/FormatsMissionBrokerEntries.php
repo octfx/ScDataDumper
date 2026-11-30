@@ -91,6 +91,30 @@ trait FormatsMissionBrokerEntries
         return $record->getClassName();
     }
 
+    protected function buildMbeCompletionTags(MissionBrokerEntry $mbe): ?array
+    {
+        $tags = $mbe->getCompletionTagUuids();
+
+        return $tags !== []
+            ? ServiceFactory::getTagDatabaseService()->resolveUuidsToNameObjects($tags)
+            : null;
+    }
+
+    protected function buildMbeTagPrerequisites(MissionBrokerEntry $mbe): array
+    {
+        $tagService = ServiceFactory::getTagDatabaseService();
+        $prerequisites = [];
+
+        foreach ($mbe->getRequiredCompletedMissionTagTerms() as $term) {
+            $prerequisites[] = [
+                'required_tags' => $tagService->resolveUuidsToNameObjects($term['positiveTags']),
+                'excluded_tags' => $tagService->resolveUuidsToNameObjects($term['negativeTags']),
+            ];
+        }
+
+        return $prerequisites;
+    }
+
     protected function buildMbeLocationPools(MissionBrokerEntry $mbe): array
     {
         $pools = [];
