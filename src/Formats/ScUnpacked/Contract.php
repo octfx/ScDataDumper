@@ -35,6 +35,7 @@ use Octfx\ScDataDumper\Services\FoundryLookupService;
 use Octfx\ScDataDumper\Services\ItemService;
 use Octfx\ScDataDumper\Services\LocalizationService;
 use Octfx\ScDataDumper\Services\ServiceFactory;
+use Octfx\ScDataDumper\Services\TagDatabaseService;
 
 final class Contract extends BaseFormat
 {
@@ -356,7 +357,30 @@ final class Contract extends BaseFormat
             'prerequisites' => $tagPrerequisites,
             'availability_locations' => $localities,
             'required_locations' => $requiredLocations,
+            'sub_contracts' => $this->buildSubContracts($lookup, $tagService) ?: null,
         ]);
+    }
+
+    private function buildSubContracts(FoundryLookupService $lookup, TagDatabaseService $tagService): array
+    {
+        $subContracts = [];
+
+        foreach ($this->entry->getTagGatedSubContracts() as $subContract) {
+            $prerequisites = [];
+
+            foreach ($subContract['tagPrerequisites'] as $gate) {
+                $prerequisites[] = $this->formatCompletedContractTagPrerequisite($gate, $tagService);
+            }
+
+            $subContracts[] = [
+                'uuid' => $subContract['id'],
+                'prerequisites' => $prerequisites,
+                'availability_locations' => $this->resolveLocalityPrerequisites($lookup, $subContract['localityUuids']),
+                'required_locations' => $this->resolveLocationPrerequisites($lookup, $subContract['locationUuids']),
+            ];
+        }
+
+        return $subContracts;
     }
 
     private function hasAuthoredLocationPrerequisites(): bool
@@ -422,7 +446,7 @@ final class Contract extends BaseFormat
         ];
     }
 
-    private function buildTagPrerequisites($tagService): array
+    private function buildTagPrerequisites(TagDatabaseService $tagService): array
     {
         // Chain gates can live on the handler (defaultAvailability, shared by every
         // contract under it) and/or the entry (additionalPrerequisites, per-contract).
@@ -456,15 +480,22 @@ final class Contract extends BaseFormat
             }
 
             $prerequisites[] = [
-                'required_count' => $prereq['requiredCountValue'],
-                'excluded_count' => $prereq['excludedCountValue'],
-                'required_tags' => $tagService->resolveUuidsToNameObjects($prereq['requiredTags']),
-                'excluded_tags' => $tagService->resolveUuidsToNameObjects($prereq['excludedTags']),
+                ...$this->formatCompletedContractTagPrerequisite($prereq, $tagService),
                 'required_missions' => $this->buildInferredMissionLinks($requiredMissions),
             ];
         }
 
         return $prerequisites;
+    }
+
+    private function formatCompletedContractTagPrerequisite(array $prerequisite, TagDatabaseService $tagService): array
+    {
+        return [
+            'required_count' => $prerequisite['requiredCountValue'],
+            'excluded_count' => $prerequisite['excludedCountValue'],
+            'required_tags' => $tagService->resolveUuidsToNameObjects($prerequisite['requiredTags']),
+            'excluded_tags' => $tagService->resolveUuidsToNameObjects($prerequisite['excludedTags']),
+        ];
     }
 
     /**
@@ -568,9 +599,14 @@ final class Contract extends BaseFormat
             }
         }
 
+        return $this->resolveLocalityPrerequisites($lookup, array_keys($localityUuids));
+    }
+
+    private function resolveLocalityPrerequisites(FoundryLookupService $lookup, array $localityUuids): array
+    {
         $localities = [];
 
-        foreach (array_keys($localityUuids) as $uuid) {
+        foreach ($localityUuids as $uuid) {
             $locality = $lookup->getMissionLocalityByReference($uuid);
 
             if ($locality === null) {
@@ -617,9 +653,14 @@ final class Contract extends BaseFormat
             }
         }
 
+        return $this->resolveLocationPrerequisites($lookup, array_keys($uuids));
+    }
+
+    private function resolveLocationPrerequisites(FoundryLookupService $lookup, array $uuids): array
+    {
         $locations = [];
 
-        foreach (array_keys($uuids) as $uuid) {
+        foreach ($uuids as $uuid) {
             $smo = $lookup->getStarMapObjectByReference($uuid);
             $locations[] = [
                 'uuid' => $uuid,
