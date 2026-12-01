@@ -100,9 +100,7 @@ final class Radar extends BaseFormat
             }
         }
 
-        return $this->toFloatOrNull(
-            $this->get($basePath.'/SCItemRadarSensitivityModifier@sensitivityAddition')
-        );
+        return null;
     }
 
     private function repeatAcrossSignatureColumns(?float $value): array
