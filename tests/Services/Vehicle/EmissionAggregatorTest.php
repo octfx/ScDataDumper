@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Tests\Services\Vehicle;
 
+use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\DocumentTypes\VehicleDefinition;
+use Octfx\ScDataDumper\Formats\ScUnpacked\ResourceNetwork;
 use Octfx\ScDataDumper\Helper\VehicleWrapper;
 use Octfx\ScDataDumper\Services\Vehicle\EmissionAggregator;
 use Octfx\ScDataDumper\Services\Vehicle\StandardisedPartWalker;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleDataContext;
 use Octfx\ScDataDumper\Tests\Fixtures\BuildsTestItems;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class EmissionAggregatorTest extends TestCase
@@ -132,6 +135,65 @@ final class EmissionAggregatorTest extends TestCase
         self::assertSame(5.0, $result['power']['used_segments_grouped']['WeaponGun']);
         self::assertSame(50.0, $result['emission']['em_groups_shields']['WeaponGun']);
         self::assertSame(5.0, $result['power_pools']['WeaponGun']['size']);
+    }
+
+    #[DataProvider('weaponPowerPools')]
+    public function test_cooling_counts_weapon_power_once_when_coolant_is_derived_from_power(?int $poolSize, float $expectedSegments): void
+    {
+        $weapon = new EntityClassDefinition;
+
+        $weapon->loadXML(<<<'XML'
+            <EntityClassDefinition.KLWE_LaserRepeater_S3 __type="EntityClassDefinition">
+                <Components>
+                    <SAttachableComponentParams>
+                        <AttachDef Type="WeaponGun" />
+                    </SAttachableComponentParams>
+                    <ItemResourceComponentParams isResourceNetworked="1">
+                        <states>
+                            <ItemResourceState name="Online">
+                                <deltas>
+                                    <ItemResourceDeltaConsumption minimumConsumptionFraction="0">
+                                        <consumption resource="Power">
+                                            <resourceAmountPerSecond>
+                                                <SStandardResourceUnit standardResourceUnits="1" />
+                                            </resourceAmountPerSecond>
+                                        </consumption>
+                                    </ItemResourceDeltaConsumption>
+                                </deltas>
+                                <powerRanges>
+                                    <low start="0" modifier="1" registerRange="0" />
+                                    <medium start="0" modifier="1" registerRange="0" />
+                                    <high start="0" modifier="1" registerRange="0" />
+                                </powerRanges>
+                            </ItemResourceState>
+                        </states>
+                    </ItemResourceComponentParams>
+                </Components>
+            </EntityClassDefinition.KLWE_LaserRepeater_S3>
+            XML);
+
+        $weapon->initXPath();
+
+        $resourceNetwork = new ResourceNetwork($weapon)->toArray();
+
+        self::assertSame(1.0, $resourceNetwork['Usage']['Coolant']['Maximum']);
+
+        $weaponItem = $this->makeItem('WeaponGun', ['ResourceNetwork' => $resourceNetwork]);
+        $pools = $poolSize === null ? [] : [['itemType' => 'WeaponGun', 'poolSize' => $poolSize]];
+
+        $result = $this->calculateForItems([$weaponItem, $weaponItem, $weaponItem], $pools);
+
+        self::assertSame($expectedSegments, $result['power']['used_segments_grouped']['WeaponGun']);
+        self::assertSame($expectedSegments, $result['cooling']['used_segments_shields']);
+        self::assertSame($expectedSegments, $result['cooling']['used_segments_quantum']);
+        self::assertSame(['PowerPlant' => $expectedSegments], $result['cooling']['used_segments_shields_grouped']);
+        self::assertSame(['PowerPlant' => $expectedSegments], $result['cooling']['used_segments_quantum_grouped']);
+    }
+
+    public static function weaponPowerPools(): iterable
+    {
+        yield 'without a power pool' => [null, 3.0];
+        yield 'with a binding power pool' => [2, 2.0];
     }
 
     public function test_armor_signal_multipliers_affect_em_and_ir_totals(): void
