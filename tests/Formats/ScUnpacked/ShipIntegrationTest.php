@@ -570,12 +570,11 @@ final class ShipIntegrationTest extends ScDataTestCase
 
         $this->initializeMinimalItemServices();
 
-        $entity = new VehicleDefinition;
-
-        $entity->load($this->writeFile('records/entity/test_loadout_ship.xml', <<<'XML'
+        $entityPath = $this->writeFile('records/entity/test_loadout_ship.xml', <<<'XML'
             <VehicleDefinition.TEST_LOADOUT_SHIP __ref="test-loadout-ship">
                 <Components>
                     <SAttachableComponentParams><AttachDef Type="Vehicle"><Localization Name="Test Loadout Ship" Description="Test nested loadout."/></AttachDef></SAttachableComponentParams>
+                    <VehicleComponentParams vehicleDefinition="test_loadout_ship.xml"/>
                     <SEntityComponentDefaultLoadoutParams>
                         <loadout><SItemPortLoadoutManualParams><entries>
                             <SItemPortLoadoutEntryParams itemPortName="seat_mount" entityClassName="ROOT_SEAT"/>
@@ -583,16 +582,22 @@ final class ShipIntegrationTest extends ScDataTestCase
                     </SEntityComponentDefaultLoadoutParams>
                 </Components>
             </VehicleDefinition.TEST_LOADOUT_SHIP>
-            XML));
+            XML);
 
-        $vehicle = new Vehicle;
+        $this->writeFile('Data/Scripts/Entities/Vehicles/Implementations/Xml/test_loadout_ship.xml', <<<'XML'
+            <Vehicle.TEST_LOADOUT_SHIP_IMPL>
+                <Parts><Part name="seat_mount"><ItemPort><Types><Type type="Seat" subtypes="Pilot"/></Types></ItemPort></Part></Parts>
+            </Vehicle.TEST_LOADOUT_SHIP_IMPL>
+            XML);
 
-        $vehicle->load($this->writeStandardVehicleImplementationFile());
+        $vehicle = ServiceFactory::getVehicleService()->load($entityPath);
 
-        $loadout = new LoadoutBuilder(ServiceFactory::getItemService(), ServiceFactory::getItemClassifierService())
-            ->build($entity->get('Components/SEntityComponentDefaultLoadoutParams/loadout/SItemPortLoadoutManualParams'));
-        $result = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
-        $carrier = $result['Loadout'][0]['Loadout'][0];
+        self::assertNotNull($vehicle);
+
+        $result = new Ship($vehicle)->toArray();
+        $rootPorts = array_column($result['Loadout'], null, 'HardpointName');
+        $seatPorts = array_column($rootPorts['seat_mount']['Loadout'], null, 'HardpointName');
+        $carrier = $seatPorts['CarrierPort'];
         $ports = array_column($carrier['Loadout'], null, 'HardpointName');
 
         self::assertSame('CARRIER_SEAT', $carrier['ClassName']);
