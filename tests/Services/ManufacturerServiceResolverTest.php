@@ -95,19 +95,24 @@ final class ManufacturerServiceResolverTest extends ScDataTestCase
         self::assertNull($result);
     }
 
-    public function test_cache_load_runs_only_once_across_calls(): void
+    public function test_resolve_canonical_by_name_or_code_reloads_wiki_manufacturers_only_after_reset(): void
     {
-        $this->useWikiManufacturers([
-            'ANVL' => 'Anvil Aerospace',
-            'ORIG' => 'Origin Jumpworks',
-            'CRUS' => 'Crusader Industries',
-        ]);
+        $fixture = 'wiki_manufacturers.json';
+        $path = $this->writeFile($fixture, '{"ANVL":{"name":"Anvil"}}');
+        $original = ['code' => 'ANVL', 'name' => 'Anvil', 'uuid' => null];
+        $updated = ['code' => 'ANVL', 'name' => 'Anvil Aerospace', 'uuid' => null];
 
-        $this->service->resolveCanonicalByNameOrCode('Anvil', 'ANVL');
-        $this->service->resolveCanonicalByNameOrCode('Origin Jumpworks', 'ORIG');
-        $result = $this->service->resolveCanonicalByNameOrCode('Crusader Industries', 'CRUS');
+        ManufacturerService::useWikiDataPath($path);
 
-        self::assertNotNull($result);
+        self::assertSame($original, $this->service->resolveCanonicalByNameOrCode(null, 'ANVL'));
+
+        $this->writeFile($fixture, '{"ANVL":{"name":"Anvil Aerospace"}}');
+
+        self::assertSame($original, $this->service->resolveCanonicalByNameOrCode(null, 'ANVL'));
+
+        ManufacturerService::resetDataOverrideCache();
+
+        self::assertSame($updated, $this->service->resolveCanonicalByNameOrCode(null, 'ANVL'));
     }
 
     public function test_resolve_canonical_by_code_returns_name_for_known_code(): void

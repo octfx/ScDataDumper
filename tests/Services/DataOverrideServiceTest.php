@@ -39,28 +39,24 @@ final class DataOverrideServiceTest extends ScDataTestCase
         self::assertSame([], $facts);
     }
 
-    public function test_loads_once_across_calls(): void
+    public function test_facts_for_reloads_wiki_items_only_after_reset(): void
     {
-        $this->useWikiItems(['1782c749-a756-4244-96f9-26362c81abeb' => ['event' => 'Foundation Festival']]);
+        $uuid = '1782c749-a756-4244-96f9-26362c81abeb';
+        $fixture = 'wiki_items.json';
+        $original = ['event' => 'Foundation Festival'];
+        $updated = ['event' => 'Ship Showdown'];
+        $path = $this->writeFile($fixture, json_encode([$uuid => $original], JSON_THROW_ON_ERROR));
 
-        $this->service->factsFor('1782c749-a756-4244-96f9-26362c81abeb');
-        $this->service->factsFor('00000000-0000-0000-0000-000000000000');
-        $facts = $this->service->factsFor('1782c749-a756-4244-96f9-26362c81abeb');
+        DataOverrideService::useItemsPath($path);
 
-        self::assertSame('Foundation Festival', $facts['event'] ?? null);
-    }
+        self::assertSame($original, $this->service->factsFor($uuid));
 
-    public function test_reset_clears_loaded_state(): void
-    {
-        $this->useWikiItems(['1782c749-a756-4244-96f9-26362c81abeb' => ['event' => 'Foundation Festival']]);
+        $this->writeFile($fixture, json_encode([$uuid => $updated], JSON_THROW_ON_ERROR));
 
-        $this->service->factsFor('1782c749-a756-4244-96f9-26362c81abeb');
+        self::assertSame($original, $this->service->factsFor($uuid));
 
         DataOverrideService::reset();
 
-        $fresh = ServiceFactory::getDataOverrideService();
-        $facts = $fresh->factsFor('1782c749-a756-4244-96f9-26362c81abeb');
-
-        self::assertSame('Foundation Festival', $facts['event'] ?? null);
+        self::assertSame($updated, $this->service->factsFor($uuid));
     }
 }
