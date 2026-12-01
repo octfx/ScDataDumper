@@ -132,6 +132,323 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame(['InstanceLifeTime' => 15, 'InstanceLifeTimeVariation' => 5], $contract['Lifetime']);
     }
 
+    public function test_northrock_exports_direct_certification_and_negative_tag_as_separate_gates(): void
+    {
+        $northRockUuid = '1096135f-98fd-4b6f-9258-6f2f5a37b76f';
+        $certificationUuid = 'f57525b5-844a-4cea-9937-1c71ff26aba8';
+        $introductionUuid = '37cbcf74-35d4-4531-9e10-0c28e3b24d57';
+        $northRockPath = $this->writeFile('Game2/libs/foundry/records/missionbroker/northrock_intro.xml', <<<XML
+        <MissionBrokerEntry.PU_Bounty_PVE_Group_NorthRock_Intro __type="MissionBrokerEntry" __ref="{$northRockUuid}">
+            <completionTags><tags><Reference value="{$introductionUuid}" /></tags></completionTags>
+            <requiredMissions><Reference value="{$certificationUuid}" /></requiredMissions>
+            <requiredCompletedMissionTags><TagSearchTerm>
+                <negativeTags><Reference value="{$introductionUuid}" /></negativeTags>
+            </TagSearchTerm></requiredCompletedMissionTags>
+        </MissionBrokerEntry.PU_Bounty_PVE_Group_NorthRock_Intro>
+        XML);
+        $certificationPath = $this->writeFile('Game2/libs/foundry/records/missionbroker/certification.xml', <<<XML
+        <MissionBrokerEntry.PU_CertificationMission_PVE_Medium __type="MissionBrokerEntry" __ref="{$certificationUuid}" />
+        XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['MissionBrokerEntry' => [
+                'PU_Bounty_PVE_Group_NorthRock_Intro' => $northRockPath,
+                'PU_CertificationMission_PVE_Medium' => $certificationPath,
+            ]],
+            uuidToPathMap: [$northRockUuid => $northRockPath, $certificationUuid => $certificationPath],
+        );
+
+        $this->writeExtractedTagFiles([['uuid' => $introductionUuid, 'name' => 'Introduction']]);
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $northRock = $this->readJsonFile('contracts/'.$northRockUuid.'.json');
+        $directMissions = [['UUID' => $certificationUuid, 'DebugName' => 'PU_CertificationMission_PVE_Medium']];
+        $introduction = [['UUID' => $introductionUuid, 'Name' => 'Introduction']];
+
+        self::assertSame($directMissions, $northRock['RequiredMissions']);
+        self::assertSame($introduction, $northRock['CompletionTags']);
+        self::assertSame([
+            ['RequiredCount' => 1, 'ExcludedCount' => 0, 'RequiredTags' => [], 'ExcludedTags' => [], 'RequiredMissions' => $directMissions],
+            ['RequiredTags' => [], 'ExcludedTags' => $introduction],
+        ], $northRock['Prerequisites']);
+    }
+
+    public function test_family_low_reliability_exports_three_tag_groups_with_the_same_name(): void
+    {
+        $brokerUuid = '13bbf694-0484-46e2-a370-7c2e22577c75';
+        $firstTag = '1e48b03e-73e8-437d-be96-d7ea0660915b';
+        $secondTag = 'b0b460e8-2443-4a60-af56-2e1cccf15d23';
+        $thirdTag = 'd7f7d169-2ae7-4792-8d7e-e70984b65039';
+        $broker = $this->writeFile('Game2/libs/foundry/records/missionbroker/family_low_reliability.xml', <<<XML
+        <MissionBrokerEntry.PU_Bounty_PVE_Family_LowReliability __type="MissionBrokerEntry" __ref="{$brokerUuid}">
+            <requiredCompletedMissionTags>
+                <TagSearchTerm><positiveTags><Reference value="{$firstTag}" /></positiveTags></TagSearchTerm>
+                <TagSearchTerm><positiveTags><Reference value="{$secondTag}" /></positiveTags></TagSearchTerm>
+                <TagSearchTerm><positiveTags><Reference value="{$thirdTag}" /></positiveTags></TagSearchTerm>
+            </requiredCompletedMissionTags>
+        </MissionBrokerEntry.PU_Bounty_PVE_Family_LowReliability>
+        XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['MissionBrokerEntry' => ['PU_Bounty_PVE_Family_LowReliability' => $broker]],
+            uuidToPathMap: [$brokerUuid => $broker],
+        );
+
+        $this->writeExtractedTagFiles([
+            ['uuid' => $firstTag, 'name' => 'Easy'],
+            ['uuid' => $secondTag, 'name' => 'Easy'],
+            ['uuid' => $thirdTag, 'name' => 'Easy'],
+        ]);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$brokerUuid.'.json');
+
+        self::assertArrayNotHasKey('RequiredMissions', $contract);
+        self::assertSame([
+            ['RequiredTags' => [['UUID' => $firstTag, 'Name' => 'Easy']], 'ExcludedTags' => []],
+            ['RequiredTags' => [['UUID' => $secondTag, 'Name' => 'Easy']], 'ExcludedTags' => []],
+            ['RequiredTags' => [['UUID' => $thirdTag, 'Name' => 'Easy']], 'ExcludedTags' => []],
+        ], $contract['Prerequisites'] ?? null);
+    }
+
+    #[TestWith([false, false], 'no generator tag data')]
+    #[TestWith([true, false], 'generator gates only')]
+    #[TestWith([false, true], 'generator awards only')]
+    public function test_linked_covalex_rehire_fills_only_missing_generator_tag_categories(bool $generatorGate, bool $generatorAward): void
+    {
+        $entryUuid = 'a6d62a67-ba06-4bb1-a3bb-99a4ebc9e3ec';
+        $rehireBroker = 'b8f13f88-9184-4966-ac40-188ee92a127e';
+        $introBroker = '88c3f363-6fbe-4324-862c-23563c0d34b3';
+        $otherIntroBroker = 'ee000000-0000-0000-0000-000000000106';
+        $peerUuid = 'ee000000-0000-0000-0000-000000000107';
+        $introTag = '980f153f-be88-4ac0-a229-02fe1ac592b6';
+        $rehireTag = '5110870f-543f-40cc-bb27-add243e50a86';
+        $brokerPaths = [];
+
+        foreach ([$introBroker, $otherIntroBroker] as $uuid) {
+            $brokerPaths[$uuid] = $this->writeFile('Game2/libs/foundry/records/missionbroker/'.$uuid.'.xml', <<<XML
+            <MissionBrokerEntry.Intro_{$uuid} __type="MissionBrokerEntry" __ref="{$uuid}">
+                <completionTags><tags><Reference value="{$introTag}" /></tags></completionTags>
+            </MissionBrokerEntry.Intro_{$uuid}>
+            XML);
+        }
+
+        $brokerPaths[$rehireBroker] = $this->writeFile('Game2/libs/foundry/records/missionbroker/rehire.xml', <<<XML
+        <MissionBrokerEntry.ReHire __type="MissionBrokerEntry" __ref="{$rehireBroker}">
+            <requiredCompletedMissionTags><TagSearchTerm>
+                <positiveTags><Reference value="{$introTag}" /></positiveTags>
+                <negativeTags><Reference value="{$rehireTag}" /></negativeTags>
+            </TagSearchTerm></requiredCompletedMissionTags>
+            <completionTags><tags><Reference value="{$introTag}" /><Reference value="{$rehireTag}" /></tags></completionTags>
+        </MissionBrokerEntry.ReHire>
+        XML);
+        $gate = <<<XML
+        <additionalPrerequisites><ContractPrerequisite_CompletedContractTags requiredCountValue="3" excludedCountValue="0">
+            <requiredCompletedContractTags><tags><Reference value="{$introTag}" /></tags></requiredCompletedContractTags>
+        </ContractPrerequisite_CompletedContractTags></additionalPrerequisites>
+        XML;
+        $award = <<<XML
+        <contractResults><contractResults><ContractResult_CompletionTags><completionTags>
+            <ContractResult_CompletionTag tag="{$introTag}" count="5" />
+        </completionTags></ContractResult_CompletionTags></contractResults></contractResults>
+        XML;
+        $entryGate = $generatorGate ? $gate : '';
+        $entryAward = $generatorAward ? $award : '<contractResults />';
+        $generator = $this->writeFile('Game2/libs/foundry/records/contracts/contractgenerator/covalex.xml', <<<XML
+        <ContractGenerator.Covalex __type="ContractGenerator">
+            <generators><ContractGeneratorHandler_Legacy><legacyContracts>
+                <ContractLegacy id="{$entryUuid}" missionBrokerEntry="{$rehireBroker}">{$entryGate}{$entryAward}</ContractLegacy>
+                <ContractLegacy id="{$peerUuid}">{$gate}{$award}</ContractLegacy>
+            </legacyContracts></ContractGeneratorHandler_Legacy></generators>
+        </ContractGenerator.Covalex>
+        XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['ContractGenerator' => ['Covalex' => $generator], 'MissionBrokerEntry' => $brokerPaths],
+            uuidToPathMap: $brokerPaths,
+        );
+
+        $this->writeExtractedTagFiles([['uuid' => $introTag, 'name' => 'Intro']]);
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $linked = $this->readJsonFile('contracts/'.$entryUuid.'.json');
+        $peer = $this->readJsonFile('contracts/'.$peerUuid.'.json');
+        $intro = ['UUID' => $introTag, 'Name' => 'Intro'];
+        $rehire = ['UUID' => $rehireTag];
+
+        self::assertSame($entryUuid, $linked['UUID']);
+        self::assertSame('legacy', $linked['entry_type']);
+        self::assertFileDoesNotExist($this->tempDir.'/contracts/'.$rehireBroker.'.json');
+        self::assertArrayNotHasKey('RequiredMissions', $linked);
+        self::assertSame($generatorGate ? [[
+            'RequiredCount' => 3,
+            'ExcludedCount' => 0,
+            'RequiredTags' => [$intro],
+            'ExcludedTags' => [],
+            'RequiredMissions' => [['UUID' => $peerUuid]],
+        ]] : [['RequiredTags' => [$intro], 'ExcludedTags' => [$rehire]]], $linked['Prerequisites']);
+
+        self::assertSame($generatorAward ? [
+            $intro + ['UnlocksMissions' => [['UUID' => $peerUuid]], 'Count' => 5],
+        ] : [$intro, $rehire], $linked['CompletionTags'] ?? null);
+
+        self::assertSame($generatorAward ? [['UUID' => $entryUuid]] : [], $peer['Prerequisites'][0]['RequiredMissions']);
+        self::assertSame($generatorGate ? [['UUID' => $entryUuid]] : [], $peer['CompletionTags'][0]['UnlocksMissions']);
+
+        foreach ([$introBroker, $otherIntroBroker] as $uuid) {
+            $standalone = $this->readJsonFile('contracts/'.$uuid.'.json');
+
+            self::assertSame([$intro], $standalone['CompletionTags']);
+            self::assertArrayNotHasKey('RequiredMissions', $standalone);
+        }
+    }
+
+    public function test_subcontract_tag_gates_stay_with_their_variant_and_locations(): void
+    {
+        $parent = '3d3b9d80-bfab-45c6-8e50-b278b737d044';
+        $first = 'bb45fb34-6a7a-44f8-9dbd-c2128d107612';
+        $second = '8bc333f8-eb70-4cdc-815f-044b52f40599';
+        $third = 'fcc6fb3c-14a2-4cbb-9c3b-0fd522746d4b';
+        $ungated = 'db1892da-bf10-4768-a876-3c2512bc8d44';
+        $award = 'ee000000-0000-0000-0000-000000000108';
+        $shubinTag = '9bbb0de3-76b0-4021-a3b2-fbd236e6b136';
+        $otherTag = 'ee000000-0000-0000-0000-000000000109';
+        $pyro2 = '7a2e709c-042a-4c46-b776-0c66a587af4f';
+        $pyro5 = '9a5db783-28de-42fc-97b8-4e9adb34d561';
+        $monox = 'ee842006-2374-4fe9-939d-8f02ac8cd4f3';
+        $ignis = 'ee000000-0000-0000-0000-000000000110';
+        $hurston = self::HURSTON_UUID;
+        $references = [];
+
+        foreach ([$monox => 'Monox', $ignis => 'Ignis', $hurston => 'Hurston'] as $uuid => $name) {
+            $references[$uuid] = $this->writeFile('Game2/libs/foundry/records/starmap/pu/'.$uuid.'.xml', <<<XML
+            <StarMapObject.{$name} __type="StarMapObject" __ref="{$uuid}" name="@{$name}" />
+            XML);
+        }
+
+        foreach ([$pyro2 => ['Pyro2', $monox], $pyro5 => ['Pyro5', $ignis]] as $uuid => [$name, $location]) {
+            $references[$uuid] = $this->writeFile('Game2/libs/foundry/records/missiondata/pu_missionlocality/'.$uuid.'.xml', <<<XML
+            <MissionLocality.{$name} __type="MissionLocality" __ref="{$uuid}">
+                <availableLocations><Reference value="{$location}" /></availableLocations>
+            </MissionLocality.{$name}>
+            XML);
+        }
+
+        $this->writeFile('Data/Localization/english/global.ini', "Monox=Monox\nIgnis=Ignis\nHurston=Hurston\n");
+
+        $contracts = <<<XML
+        <CareerContract id="{$parent}">
+            <subContracts>
+                <SubContract id="{$first}"><additionalPrerequisites>
+                    <ContractPrerequisite_Locality localityAvailable="{$pyro2}" />
+                    %s
+                </additionalPrerequisites></SubContract>
+                <SubContract id="{$second}"><additionalPrerequisites>
+                    <ContractPrerequisite_Locality localityAvailable="{$pyro5}" />
+                    <ContractPrerequisite_Location locationAvailable="{$ignis}" />
+                    %s
+                </additionalPrerequisites></SubContract>
+                <SubContract id="{$third}"><additionalPrerequisites>
+                    <ContractPrerequisite_Locality localityAvailable="{$pyro2}" />
+                    %s
+                </additionalPrerequisites></SubContract>
+                <SubContract id="{$ungated}"><additionalPrerequisites>
+                    <ContractPrerequisite_Locality localityAvailable="{$pyro5}" />
+                </additionalPrerequisites></SubContract>
+            </subContracts>
+            <additionalPrerequisites>
+                <ContractPrerequisite_Location locationAvailable="{$hurston}" />
+                <ContractPrerequisite_CompletedContractTags requiredCountValue="2" excludedCountValue="0">
+                    <requiredCompletedContractTags><tags><Reference value="{$otherTag}" /></tags></requiredCompletedContractTags>
+                </ContractPrerequisite_CompletedContractTags>
+            </additionalPrerequisites>
+        </CareerContract>
+        <CareerContract id="{$award}"><contractResults><contractResults><ContractResult_CompletionTags><completionTags>
+            <ContractResult_CompletionTag tag="{$shubinTag}" count="1" />
+            <ContractResult_CompletionTag tag="{$otherTag}" count="1" />
+        </completionTags></ContractResult_CompletionTags></contractResults></contractResults></CareerContract>
+        XML;
+        $requiredGate = <<<XML
+        <ContractPrerequisite_CompletedContractTags requiredCountValue="1" excludedCountValue="1">
+            <requiredCompletedContractTags><tags><Reference value="{$shubinTag}" /></tags></requiredCompletedContractTags>
+        </ContractPrerequisite_CompletedContractTags>
+        XML;
+        $excludedGate = <<<XML
+        <ContractPrerequisite_CompletedContractTags requiredCountValue="0" excludedCountValue="3">
+            <excludedCompletedContractTags><tags><Reference value="{$otherTag}" /></tags></excludedCompletedContractTags>
+        </ContractPrerequisite_CompletedContractTags>
+        XML;
+        $otherGate = <<<XML
+        <ContractPrerequisite_CompletedContractTags requiredCountValue="4" excludedCountValue="0">
+            <requiredCompletedContractTags><tags><Reference value="{$otherTag}" /></tags></requiredCompletedContractTags>
+        </ContractPrerequisite_CompletedContractTags>
+        XML;
+
+        $this->writeContractGenerator(sprintf($contracts, '', '', ''), $references);
+        $this->writeExtractedTagFiles([['uuid' => $shubinTag, 'name' => 'ShubinInterstellar']]);
+        $this->loadContracts();
+
+        $baseline = $this->readJsonFile('contracts/'.$parent.'.json');
+        $baselineAward = $this->readJsonFile('contracts/'.$award.'.json');
+        $baselineFiles = glob($this->tempDir.'/contracts/*.json');
+
+        $this->writeContractGenerator(sprintf($contracts, $requiredGate.$excludedGate, $excludedGate, $otherGate), $references);
+        $this->loadContracts(overwrite: true);
+
+        $contract = $this->readJsonFile('contracts/'.$parent.'.json');
+        $pyro2Row = ['Name' => 'Pyro2', 'ResolvedLocations' => [['UUID' => $monox, 'Name' => 'Monox']]];
+        $pyro5Row = ['Name' => 'Pyro5', 'ResolvedLocations' => [['UUID' => $ignis, 'Name' => 'Ignis']]];
+        $excluded = [
+            'RequiredCount' => 0, 'ExcludedCount' => 3,
+            'RequiredTags' => [], 'ExcludedTags' => [['UUID' => $otherTag]],
+        ];
+
+        self::assertArrayNotHasKey('SubContracts', $baseline);
+        self::assertSame([$pyro2Row, $pyro5Row], $baseline['AvailabilityLocations']);
+        self::assertSame([['UUID' => $hurston, 'Name' => 'Hurston']], $baseline['RequiredLocations']);
+        self::assertSame([['UUID' => $award]], $baseline['Prerequisites'][0]['RequiredMissions']);
+        self::assertSame($baseline, array_diff_key($contract, ['SubContracts' => true]));
+        self::assertSame($baselineAward, $this->readJsonFile('contracts/'.$award.'.json'));
+        self::assertSame([$parent.'.json', $award.'.json'], array_map(basename(...), $baselineFiles));
+        self::assertSame($baselineFiles, glob($this->tempDir.'/contracts/*.json'));
+        self::assertSame([
+            [
+                'UUID' => $first,
+                'Prerequisites' => [
+                    [
+                        'RequiredCount' => 1, 'ExcludedCount' => 1,
+                        'RequiredTags' => [['UUID' => $shubinTag, 'Name' => 'ShubinInterstellar']], 'ExcludedTags' => [],
+                    ],
+                    $excluded,
+                ],
+                'AvailabilityLocations' => [$pyro2Row],
+                'RequiredLocations' => [],
+            ],
+            [
+                'UUID' => $second,
+                'Prerequisites' => [$excluded],
+                'AvailabilityLocations' => [$pyro5Row],
+                'RequiredLocations' => [['UUID' => $ignis, 'Name' => 'Ignis']],
+            ],
+            [
+                'UUID' => $third,
+                'Prerequisites' => [[
+                    'RequiredCount' => 4, 'ExcludedCount' => 0,
+                    'RequiredTags' => [['UUID' => $otherTag]], 'ExcludedTags' => [],
+                ]],
+                'AvailabilityLocations' => [$pyro2Row],
+                'RequiredLocations' => [],
+            ],
+        ], $contract['SubContracts'] ?? null);
+    }
+
     public function test_broker_availability_exports_the_direct_location_and_locality_separately(): void
     {
         $pyro = 'a14bec87-5801-4440-8ca8-35597487ac9a';
@@ -1284,7 +1601,7 @@ final class LoadContractsCommandTest extends ScDataTestCase
         );
     }
 
-    private function loadContracts(): void
+    private function loadContracts(bool $overwrite = false): void
     {
         $this->writeFile('socpak_mappings.json', '{}');
 
@@ -1293,6 +1610,7 @@ final class LoadContractsCommandTest extends ScDataTestCase
         $tester->execute([
             'scDataPath' => $this->tempDir,
             'jsonOutPath' => $this->tempDir,
+            '--overwrite' => $overwrite,
         ]);
 
         $tester->assertCommandIsSuccessful();

@@ -220,6 +220,36 @@ class ContractEntry extends RootDocument
         return $results;
     }
 
+    public function getTagGatedSubContracts(): array
+    {
+        $subContracts = [];
+
+        foreach ($this->getAll('subContracts/SubContract') as $subContract) {
+            $id = $subContract->get('@id', raw: true);
+
+            if (! is_string($id) || $id === '') {
+                continue;
+            }
+
+            $tagPrerequisites = $this->readCompletedContractTagPrerequisites(
+                $subContract->getAll('additionalPrerequisites/ContractPrerequisite_CompletedContractTags'),
+            );
+
+            if ($tagPrerequisites === []) {
+                continue;
+            }
+
+            $subContracts[] = [
+                'id' => $id,
+                'tagPrerequisites' => $tagPrerequisites,
+                'localityUuids' => array_filter($subContract->getAll('additionalPrerequisites/ContractPrerequisite_Locality@localityAvailable'), is_string(...)),
+                'locationUuids' => array_filter($subContract->getAll('additionalPrerequisites/ContractPrerequisite_Location@locationAvailable'), is_string(...)),
+            ];
+        }
+
+        return $subContracts;
+    }
+
     public function hasLocationPropertyPrerequisite(): bool
     {
         return $this->get('additionalPrerequisites/ContractPrerequisite_LocationProperty') !== null;
@@ -247,8 +277,14 @@ class ContractEntry extends RootDocument
      */
     public function getCompletedContractTagPrerequisites(): array
     {
+        return $this->readCompletedContractTagPrerequisites(
+            $this->getAll('additionalPrerequisites/ContractPrerequisite_CompletedContractTags'),
+        );
+    }
+
+    private function readCompletedContractTagPrerequisites(array $nodes): array
+    {
         $results = [];
-        $nodes = $this->getAll('additionalPrerequisites/ContractPrerequisite_CompletedContractTags');
 
         foreach ($nodes as $node) {
             $requiredTags = [];

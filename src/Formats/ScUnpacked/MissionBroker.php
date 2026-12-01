@@ -71,7 +71,7 @@ final class MissionBroker extends BaseFormat
             'lifetime' => $this->buildLifetime(),
             'faction' => $resolvedReputation['faction_reputation'] ?? null,
             'reputation_scope' => $resolvedReputation['reputation_scope']['scope_name'] ?? null,
-            'completion_tags' => $this->buildCompletionTags(),
+            'completion_tags' => $this->buildMbeCompletionTags($this->entry),
             'required_missions' => $requiredMissions = $this->buildRequiredMissions(),
             'prerequisites' => $this->buildPrerequisites($requiredMissions),
             'item_counts' => $itemCounts,
@@ -130,15 +130,6 @@ final class MissionBroker extends BaseFormat
         ]);
     }
 
-    private function buildCompletionTags(): ?array
-    {
-        $tags = $this->entry->getCompletionTagUuids();
-
-        return $tags !== []
-            ? ServiceFactory::getTagDatabaseService()->resolveUuidsToNameObjects($tags)
-            : null;
-    }
-
     private function buildRequiredMissions(): ?array
     {
         $required = [];
@@ -155,17 +146,21 @@ final class MissionBroker extends BaseFormat
 
     private function buildPrerequisites(?array $requiredMissions): ?array
     {
-        if ($requiredMissions === null) {
-            return null;
+        $prerequisites = [];
+
+        if ($requiredMissions !== null) {
+            $prerequisites[] = [
+                'required_count' => count($requiredMissions),
+                'excluded_count' => 0,
+                'required_tags' => [],
+                'excluded_tags' => [],
+                'required_missions' => $requiredMissions,
+            ];
         }
 
-        return [[
-            'required_count' => count($requiredMissions),
-            'excluded_count' => 0,
-            'required_tags' => [],
-            'excluded_tags' => [],
-            'required_missions' => $requiredMissions,
-        ]];
+        array_push($prerequisites, ...$this->buildMbeTagPrerequisites($this->entry));
+
+        return $prerequisites !== [] ? $prerequisites : null;
     }
 
     private function buildMbeItemCounts(): ?array

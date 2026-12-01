@@ -231,7 +231,7 @@ final class MissionBrokerEntry extends RootDocument
                 'textId' => $options[0]['textId'] ?? $valueElement?->get('@textId'),
                 'options' => $options,
                 'organizations' => $this->referenceValues($valueElement, 'matchConditions/DataSetMatchCondition_SpecificOrganizationsDef/organizations/Reference@value'),
-                'tagSearchTerms' => $this->tagSearchTerms($valueElement),
+                'tagSearchTerms' => $this->tagSearchTerms($valueElement?->getAll('matchConditions/DataSetMatchCondition_TagSearch/tagSearch/TagSearchTerm') ?? []),
                 'resourceTags' => $this->referenceValues($valueElement, 'resourceTags/Reference@value'),
                 'specificItems' => $this->referenceValues($valueElement, 'matchConditions/DataSetMatchCondition_SpecificItemsDef/items/Reference@value'),
                 'minItemsToFind' => $valueElement !== null ? (int) ($valueElement->get('@minItemsToFind') ?? 0) : 0,
@@ -298,6 +298,11 @@ final class MissionBrokerEntry extends RootDocument
     public function getRequiredMissionUuids(): array
     {
         return $this->referenceValues($this, 'requiredMissions/Reference@value');
+    }
+
+    public function getRequiredCompletedMissionTagTerms(): array
+    {
+        return $this->tagSearchTerms($this->getAll('requiredCompletedMissionTags/TagSearchTerm'));
     }
 
     public function canBeShared(): bool
@@ -488,15 +493,11 @@ final class MissionBrokerEntry extends RootDocument
     /**
      * @return list<array{positiveTags: list<string>, negativeTags: list<string>}>
      */
-    private function tagSearchTerms(?Element $valueElement): array
+    private function tagSearchTerms(array $terms): array
     {
-        if ($valueElement === null) {
-            return [];
-        }
-
         $results = [];
 
-        foreach ($valueElement->getAll('matchConditions/DataSetMatchCondition_TagSearch/tagSearch/TagSearchTerm') as $term) {
+        foreach ($terms as $term) {
             $results[] = [
                 'positiveTags' => $this->referenceValues($term, 'positiveTags/Reference@value'),
                 'negativeTags' => $this->referenceValues($term, 'negativeTags/Reference@value'),
