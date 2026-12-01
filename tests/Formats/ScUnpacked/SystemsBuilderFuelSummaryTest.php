@@ -319,12 +319,13 @@ final class SystemsBuilderFuelSummaryTest extends TestCase
         $this->assertNull($systems['Missiles']['Summary']);
     }
 
-    public function test_armors_summary_stays_null_for_now(): void
+    public function test_armors_lists_installed_armor_without_a_summary(): void
     {
-        $systems = $this->buildSystemsFromFixture();
+        $armor = $this->buildSystemsFromFixture()['Armors'];
 
-        $this->assertNull($systems['Armors']['Summary']);
-        $this->assertNotEmpty($systems['Armors']['Ports']);
+        self::assertCount(1, $armor['Ports']);
+        self::assertSame('a1', $armor['Ports'][0]['UUID']);
+        self::assertNull($armor['Summary']);
     }
 
     public function test_missile_racks_and_missiles_ports_still_populated(): void
