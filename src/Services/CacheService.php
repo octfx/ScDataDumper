@@ -88,52 +88,43 @@ final readonly class CacheService
             }
         }
 
-        if ($uuidToPathMap === []) {
-            throw new \RuntimeException('No usable records found. Provide extracted Foundry records or a valid Data/Game2.xml.');
-        }
-
         $classToUuidMap = [];
 
         foreach ($uuidToClassMap as $uuid => $className) {
             $classToUuidMap[$className] = $uuid;
         }
 
-        $files = [
-            [
-                sprintf('classToPathMap-%s.json', PHP_OS_FAMILY),
-                $classToPathMap,
-            ],
-            [
-                sprintf('classToTypeMap-%s.json', PHP_OS_FAMILY),
-                $classToTypeMap,
-            ],
-            [
-                sprintf('entityMetadataMap-%s.json', PHP_OS_FAMILY),
-                $entityMetadataMap,
-            ],
-            [
-                sprintf('classToUuidMap-%s.json', PHP_OS_FAMILY),
-                $classToUuidMap,
-            ],
-            [
-                sprintf('uuidToClassMap-%s.json', PHP_OS_FAMILY),
-                $uuidToClassMap,
-            ],
-            [
-                sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY),
-                $uuidToPathMap,
-            ],
+        $maps = [
+            'classToPathMap' => $classToPathMap,
+            'classToTypeMap' => $classToTypeMap,
+            'entityMetadataMap' => $entityMetadataMap,
+            'classToUuidMap' => $classToUuidMap,
+            'uuidToClassMap' => $uuidToClassMap,
+            'uuidToPathMap' => $uuidToPathMap,
         ];
 
-        foreach ($files as $file) {
-            [$fileName, $array] = $file;
+        foreach ($maps as $name => $map) {
+            $path = sprintf('%s%s%s-%s.json', $this->scDataDir, DIRECTORY_SEPARATOR, $name, PHP_OS_FAMILY);
 
-            $ref = fopen(sprintf('%s%s%s', $this->scDataDir, DIRECTORY_SEPARATOR, $fileName), 'wb');
-            fwrite($ref, json_encode($array, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+            if ($uuidToPathMap === []) {
+                if (file_exists($path) && ! @unlink($path)) {
+                    throw new \RuntimeException("Cannot remove stale cache map at $path");
+                }
+
+                continue;
+            }
+
+            $ref = fopen($path, 'wb');
+
+            fwrite($ref, json_encode($map, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
             fclose($ref);
         }
 
         BaseService::invalidateRecordMaps($this->scDataDir);
+
+        if ($uuidToPathMap === []) {
+            throw new \RuntimeException('No usable records found. Provide extracted Foundry records or a valid Data/Game2.xml.');
+        }
     }
 
     /**

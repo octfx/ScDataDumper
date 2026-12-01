@@ -16,6 +16,10 @@ final class GenerateCacheCommandTest extends ScDataTestCase
 {
     private const string PLANET_UUID = '30000000-0000-0000-0000-000000000001';
 
+    private const string GROUP_PATH = 'Data/libs/foundry/records/shared.xml';
+
+    private const string GROUP_OPEN = '<Records __path="libs/foundry/records/shared.xml">';
+
     public function test_generate_cache_uses_the_selected_input_for_cave_mappings(): void
     {
         $this->writePlanet('build-a', 'PlanetA');
@@ -128,9 +132,9 @@ final class GenerateCacheCommandTest extends ScDataTestCase
             </Tag.First>
             XML;
         $mission = '<MissionBrokerEntry.Second __ref="10000000-0000-0000-0000-000000000002" __path="libs/foundry/records/shared.xml" />';
-        $group = "<Records __path=\"libs/foundry/records/shared.xml\">\n$tag\n$mission\n</Records>";
+        $group = self::GROUP_OPEN."\n$tag\n$mission\n</Records>";
         $singleton = '<Tag.Single __ref="10000000-0000-0000-0000-000000000003" __path="libs/foundry/records/single.xml" />';
-        $groupPath = $this->writeFile('Data/libs/foundry/records/shared.xml', $group);
+        $groupPath = $this->writeFile(self::GROUP_PATH, $group);
         $singletonPath = $this->writeFile('Data/libs/foundry/records/single.xml', $singleton);
         $tester = new CommandTester(new GenerateCache);
 
@@ -138,7 +142,11 @@ final class GenerateCacheCommandTest extends ScDataTestCase
 
         $uuidPaths = $this->readJsonFile(sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY));
         $classPaths = $this->readJsonFile(sprintf('classToPathMap-%s.json', PHP_OS_FAMILY));
-        $splitDir = dirname($singletonPath, 5).'/Game2/libs/foundry/records';
+        $root = realpath($this->tempDir);
+
+        self::assertNotFalse($root);
+
+        $splitDir = str_replace('\\', '/', $root).'/Game2/libs/foundry/records';
         $tagPath = $splitDir.'/10000000-0000-0000-0000-000000000001.xml';
         $missionPath = $splitDir.'/10000000-0000-0000-0000-000000000002.xml';
 
@@ -159,12 +167,11 @@ final class GenerateCacheCommandTest extends ScDataTestCase
 
     public function test_overwrite_removes_obsolete_grouped_records_even_after_the_last_group_disappears(): void
     {
-        $source = 'Data/libs/foundry/records/shared.xml';
         $firstId = '10000000-0000-0000-0000-000000000001';
         $secondId = '10000000-0000-0000-0000-000000000002';
         $first = '<Tag.First __ref="'.$firstId.'" __path="libs/foundry/records/shared.xml" />';
         $second = '<Tag.Second __ref="'.$secondId.'" __path="libs/foundry/records/shared.xml" />';
-        $groupPath = $this->writeFile($source, '<Records __path="libs/foundry/records/shared.xml">'.$first.$second.'</Records>');
+        $groupPath = $this->writeFile(self::GROUP_PATH, self::GROUP_OPEN.$first.$second.'</Records>');
         $singlePath = $this->writeFile('Data/libs/foundry/records/single.xml', '<Tag.Single __ref="'.self::PLANET_UUID.'" />');
         $uuidMapFile = sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY);
         $classMapFile = sprintf('classToPathMap-%s.json', PHP_OS_FAMILY);
@@ -173,7 +180,7 @@ final class GenerateCacheCommandTest extends ScDataTestCase
 
         $original = $this->readJsonFile($uuidMapFile);
 
-        $this->writeFile($source, '<Records __path="libs/foundry/records/shared.xml">'.$first.'</Records>');
+        $this->writeFile(self::GROUP_PATH, self::GROUP_OPEN.$first.'</Records>');
         $this->generateCache($this->tempDir);
         self::assertSame($original, $this->readJsonFile($uuidMapFile));
 
@@ -192,14 +199,58 @@ final class GenerateCacheCommandTest extends ScDataTestCase
         self::assertSame(['Tag' => ['Single' => $singlePath]], $this->readJsonFile($classMapFile));
     }
 
+    public function test_empty_grouped_rebuild_removes_stale_maps_and_can_retry(): void
+    {
+        $record = '<Tag.First __ref="'.self::PLANET_UUID.'" __path="libs/foundry/records/shared.xml" />';
+        $groupPath = $this->writeFile(self::GROUP_PATH, self::GROUP_OPEN.$record.'</Records>');
+        $mapFile = sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY);
+
+        $this->generateCache($this->tempDir);
+
+        $path = $this->readJsonFile($mapFile)[self::PLANET_UUID];
+
+        self::assertTrue(unlink($groupPath));
+
+        $tester = new CommandTester(new GenerateCache);
+
+        self::assertSame(Command::FAILURE, $tester->execute(['path' => $this->tempDir, '--overwrite' => true]), $tester->getDisplay());
+        self::assertStringContainsString('No usable records found', $tester->getDisplay());
+        self::assertFileDoesNotExist($path);
+        self::assertSame([], glob($this->tempDir.'/*Map-*.json'));
+
+        $singleton = $this->writeFile('Data/libs/foundry/records/first.xml', $record);
+
+        $this->generateCache($this->tempDir);
+        self::assertSame([self::PLANET_UUID => $singleton], $this->readJsonFile($mapFile));
+    }
+
+    public function test_indexes_standalone_records_beside_xml_without_a_root(): void
+    {
+        $record = $this->writeFile('Data/libs/foundry/records/single.xml', '<Tag.Single __ref="'.self::PLANET_UUID.'" />');
+
+        $this->writeFile('Data/libs/foundry/records/empty.xml', '');
+
+        $previous = libxml_use_internal_errors(true);
+
+        try {
+            $this->generateCache($this->tempDir);
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
+
+        self::assertSame([self::PLANET_UUID => $record], $this->readJsonFile(sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY)));
+        self::assertDirectoryDoesNotExist($this->tempDir.'/Game2');
+    }
+
     public function test_rejects_mixed_imports_without_changing_the_inputs(): void
     {
         foreach (['Data/Game2.xml', 'Game2/legacy.xml'] as $index => $legacyPath) {
             $build = "mixed-$index";
             $legacy = '<DataForge><Tag.Legacy __ref="'.self::PLANET_UUID.'" __path="libs/legacy.xml" /></DataForge>';
-            $group = '<Records __path="libs/foundry/records/shared.xml"><Tag.New __ref="10000000-0000-0000-0000-000000000001" __path="libs/foundry/records/shared.xml" /></Records>';
+            $group = self::GROUP_OPEN.'<Tag.New __ref="10000000-0000-0000-0000-000000000001" __path="libs/foundry/records/shared.xml" /></Records>';
             $legacyFile = $this->writeFile("$build/$legacyPath", $legacy);
-            $groupFile = $this->writeFile("$build/Data/libs/foundry/records/shared.xml", $group);
+            $groupFile = $this->writeFile($build.'/'.self::GROUP_PATH, $group);
             $tester = new CommandTester(new GenerateCache);
 
             self::assertSame(Command::FAILURE, $tester->execute(['path' => $this->tempDir."/$build"]), $tester->getDisplay());
@@ -210,22 +261,37 @@ final class GenerateCacheCommandTest extends ScDataTestCase
         }
     }
 
-    #[DataProvider('invalidRecordChildren')]
-    public function test_rejects_invalid_groups_without_publishing_a_partial_cache(string $invalidChild): void
+    public function test_grouped_rebuild_rejects_unowned_files_in_generated_tree(): void
     {
-        $source = 'Data/libs/foundry/records/shared.xml';
+        $record = '<Tag.First __ref="'.self::PLANET_UUID.'" __path="libs/foundry/records/shared.xml" />';
+
+        $this->writeFile(self::GROUP_PATH, self::GROUP_OPEN.$record.'</Records>');
+        $this->generateCache($this->tempDir);
+
+        $path = $this->writeFile('Game2/libs/foundry/records/10000000-0000-0000-0000-000000000001.xml', '<MyNotes />');
+        $tester = new CommandTester(new GenerateCache);
+
+        self::assertSame(Command::FAILURE, $tester->execute(['path' => $this->tempDir, '--overwrite' => true]), $tester->getDisplay());
+        self::assertStringContainsString('Use a fresh import', $tester->getDisplay());
+        self::assertSame('<MyNotes />'.PHP_EOL, file_get_contents($path));
+    }
+
+    #[DataProvider('invalidRecordGroups')]
+    public function test_rejects_invalid_groups_without_publishing_a_partial_cache(string $invalidChild, string $wrapperAttribute = ''): void
+    {
         $firstId = '10000000-0000-0000-0000-000000000001';
-        $group = '<Records __path="libs/foundry/records/shared.xml"><Tag.First __ref="'.$firstId.'" __path="libs/foundry/records/shared.xml" />';
-        $groupPath = $this->writeFile($source, $group.$invalidChild.'</Records>');
+        $first = '<Tag.First __ref="'.$firstId.'" __path="libs/foundry/records/shared.xml" />';
+        $group = str_replace('<Records', '<Records'.$wrapperAttribute, self::GROUP_OPEN).$first.$invalidChild.'</Records>';
+        $groupPath = $this->writeFile(self::GROUP_PATH, $group);
         $tester = new CommandTester(new GenerateCache);
 
         self::assertSame(Command::FAILURE, $tester->execute(['path' => $this->tempDir]), $tester->getDisplay());
         self::assertStringContainsString('shared.xml', $tester->getDisplay());
         self::assertSame([], glob($this->tempDir.'/*Map-*.json'));
         self::assertDirectoryDoesNotExist($this->tempDir.'/Game2');
-        self::assertSame($group.$invalidChild.'</Records>'.PHP_EOL, file_get_contents($groupPath));
+        self::assertSame($group.PHP_EOL, file_get_contents($groupPath));
 
-        $this->writeFile($source, $group.'</Records>');
+        $this->writeFile(self::GROUP_PATH, self::GROUP_OPEN.$first.'</Records>');
         $this->generateCache($this->tempDir);
 
         $uuidPaths = $this->readJsonFile(sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY));
@@ -234,8 +300,9 @@ final class GenerateCacheCommandTest extends ScDataTestCase
         self::assertFileExists($uuidPaths[$firstId]);
     }
 
-    public static function invalidRecordChildren(): iterable
+    public static function invalidRecordGroups(): iterable
     {
+        yield 'wrapper has a record UUID' => ['', ' __ref="10000000-0000-0000-0000-000000000002"'];
         yield 'malformed XML' => ['<Tag.Bad>'];
         yield 'missing UUID' => ['<Tag.Bad __path="libs/foundry/records/shared.xml" />'];
         yield 'missing path' => ['<Tag.Bad __ref="10000000-0000-0000-0000-000000000002" />'];
@@ -245,18 +312,17 @@ final class GenerateCacheCommandTest extends ScDataTestCase
 
     public function test_failed_group_rebuild_keeps_the_previous_records_and_maps(): void
     {
-        $source = 'Data/libs/foundry/records/shared.xml';
         $record = '<Tag.Found __ref="'.self::PLANET_UUID.'" __path="libs/foundry/records/shared.xml" value="previous" />';
-        $oldGroup = '<Records __path="libs/foundry/records/shared.xml">'.$record.'</Records>';
+        $oldGroup = self::GROUP_OPEN.$record.'</Records>';
         $mapFile = sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY);
 
-        $this->writeFile($source, $oldGroup);
+        $this->writeFile(self::GROUP_PATH, $oldGroup);
         $this->generateCache($this->tempDir);
 
         $map = $this->readJsonFile($mapFile);
         $invalidGroup = str_replace(['previous', '</Records>'], ['changed', '<Tag.Bad /></Records>'], $oldGroup);
 
-        $this->writeFile($source, $invalidGroup);
+        $this->writeFile(self::GROUP_PATH, $invalidGroup);
 
         $tester = new CommandTester(new GenerateCache);
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Services\DataDumper;
 
+use DOMDocument;
 use FilesystemIterator;
+use Generator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
@@ -65,15 +67,14 @@ final readonly class Game2ExtractorService
         }
     }
 
-    private function findGroups(): array
+    private function findGroups(): Generator
     {
         $sourceDir = $this->scDataDir.'/Data/libs/foundry/records';
 
         if (! is_dir($sourceDir)) {
-            return [];
+            return;
         }
 
-        $groups = [];
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($sourceDir, FilesystemIterator::SKIP_DOTS));
 
         foreach ($files as $file) {
@@ -83,25 +84,47 @@ final readonly class Game2ExtractorService
 
             $source = $file->getPathname();
             $reader = $this->openXml($source);
+            $hasDoctype = false;
 
             try {
                 while ($reader->read() && $reader->nodeType !== XMLReader::ELEMENT) {
+                    $hasDoctype = $hasDoctype || $reader->nodeType === XMLReader::DOC_TYPE;
                 }
 
                 if ($reader->nodeType !== XMLReader::ELEMENT) {
-                    throw new RuntimeException("Cannot read an XML root in $source");
+                    $this->rejectUnreadableGroupRoot($source);
+
+                    continue;
                 }
 
                 if ($reader->name === 'Records') {
-                    $groups[] = $source;
+                    if ($hasDoctype || $reader->getAttribute('__ref') !== null) {
+                        throw new RuntimeException("Invalid Records wrapper in $source");
+                    }
+
+                    yield $source => $reader;
                 }
             } finally {
                 $reader->close();
                 libxml_clear_errors();
             }
         }
+    }
 
-        return $groups;
+    private function rejectUnreadableGroupRoot(string $source): void
+    {
+        $prefix = @file_get_contents($source, length: 4096);
+
+        if ($prefix === false) {
+            throw new RuntimeException("Failed to read $source");
+        }
+
+        $document = new DOMDocument;
+        $document->recover = true;
+
+        if ($prefix !== '' && $document->loadXML($prefix, LIBXML_NONET | LIBXML_COMPACT) && $document->documentElement?->tagName === 'Records') {
+            throw new RuntimeException("Malformed record group $source");
+        }
     }
 
     private function extractGroups(string $workDir): bool
@@ -111,12 +134,13 @@ final readonly class Game2ExtractorService
         $marker = $outputDir.'/'.self::GROUPED_MARKER;
         $owned = ! is_link($outputDir) && is_file($marker) && ! is_link($marker);
 
-        if ($groups === [] && ! $owned) {
+        if (! $owned && ! $groups->valid()) {
             return false;
         }
 
         if (
             file_exists($this->gameDataPath)
+            || is_link($this->gameDataPath)
             || is_link($outputDir)
             || (! $owned && file_exists($outputDir) && (! is_dir($outputDir) || new FilesystemIterator($outputDir)->valid()))
         ) {
@@ -136,12 +160,22 @@ final readonly class Game2ExtractorService
                 throw new RuntimeException("Cannot prepare grouped output at $workDir");
             }
 
-            foreach ($groups as $source) {
-                $this->splitGroup($source, $recordsDir);
+            foreach ($groups as $source => $reader) {
+                $this->splitGroup($source, $reader, $recordsDir);
             }
 
-            if ($owned && ! @rename($outputDir, $backupDir)) {
-                throw new RuntimeException("Cannot move previous grouped records from $outputDir");
+            $entries = implode("\n", iterator_to_array($this->outputEntries($recordsDir), false));
+
+            if (@file_put_contents($recordsDir.'/'.self::GROUPED_MARKER, $entries) !== strlen($entries)) {
+                throw new RuntimeException("Cannot write grouped output manifest at $recordsDir");
+            }
+
+            if ($owned) {
+                $this->checkOwnership($outputDir, $marker);
+
+                if (! @rename($outputDir, $backupDir)) {
+                    throw new RuntimeException("Cannot move previous grouped records from $outputDir");
+                }
             }
 
             if ((! $owned && is_dir($outputDir) && ! @rmdir($outputDir)) || ! @rename($recordsDir, $outputDir)) {
@@ -160,52 +194,67 @@ final readonly class Game2ExtractorService
         return true;
     }
 
-    private function splitGroup(string $source, string $workDir): void
+    private function splitGroup(string $source, XMLReader $reader, string $recordsDir): void
     {
-        $reader = $this->openXml($source);
-
-        try {
-            while ($reader->read()) {
-                if ($reader->nodeType === XMLReader::DOC_TYPE) {
-                    throw new RuntimeException("Unexpected DOCTYPE in record group $source");
-                }
-
-                if ($reader->nodeType !== XMLReader::ELEMENT || $reader->depth !== 1) {
-                    continue;
-                }
-
-                $uuid = $reader->getAttribute('__ref') ?? '';
-                $path = str_replace('\\', '/', $reader->getAttribute('__path') ?? '');
-                $xml = $reader->readOuterXml();
-
-                if (
-                    ! preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i', $uuid)
-                    || array_any(explode('/', $path), static fn (string $part): bool => $part === ''
-                        || rtrim($part, '. ') !== $part
-                        || preg_match('/[\x00-\x1f<>:"|?*]/', $part) === 1)
-                    || $xml === ''
-                ) {
-                    throw new RuntimeException("Invalid record XML, __ref or __path for $reader->name in $source");
-                }
-
-                $dir = dirname("$workDir/$path");
-                $target = "$dir/$uuid.xml";
-
-                if (
-                    (! is_dir($dir) && ! @mkdir($dir, 0777, true))
-                    || file_exists($target)
-                    || @file_put_contents($target, $xml) !== strlen($xml)
-                ) {
-                    throw new RuntimeException("Cannot write $target for record group $source");
-                }
+        while ($reader->read()) {
+            if ($reader->nodeType !== XMLReader::ELEMENT || $reader->depth !== 1) {
+                continue;
             }
 
-            if (array_any(libxml_get_errors(), static fn (\LibXMLError $error): bool => $error->level >= LIBXML_ERR_ERROR)) {
-                throw new RuntimeException("Malformed record group $source");
+            $uuid = $reader->getAttribute('__ref') ?? '';
+            $path = str_replace('\\', '/', $reader->getAttribute('__path') ?? '');
+            $xml = $reader->readOuterXml();
+
+            if (
+                ! preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i', $uuid)
+                || array_any(explode('/', $path), static fn (string $part): bool => $part === ''
+                    || rtrim($part, '. ') !== $part
+                    || preg_match('/[\x00-\x1f<>:"|?*]/', $part) === 1)
+                || $xml === ''
+            ) {
+                throw new RuntimeException("Invalid record XML, __ref or __path for $reader->name in $source");
             }
-        } finally {
-            $reader->close();
-            libxml_clear_errors();
+
+            $dir = dirname("$recordsDir/$path");
+            $target = "$dir/$uuid.xml";
+
+            if (
+                (! is_dir($dir) && ! @mkdir($dir, 0777, true))
+                || file_exists($target)
+                || @file_put_contents($target, $xml) !== strlen($xml)
+            ) {
+                throw new RuntimeException("Cannot write $target for record group $source");
+            }
+        }
+
+        if (array_any(libxml_get_errors(), static fn (\LibXMLError $error): bool => $error->level >= LIBXML_ERR_ERROR)) {
+            throw new RuntimeException("Malformed record group $source");
+        }
+    }
+
+    private function checkOwnership(string $dir, string $marker): void
+    {
+        $entries = @file($marker, FILE_IGNORE_NEW_LINES);
+
+        if ($entries === false) {
+            throw new RuntimeException("Cannot read grouped output manifest at $marker");
+        }
+
+        $owned = array_fill_keys($entries, true);
+
+        foreach ($this->outputEntries($dir) as $entry) {
+            if (! isset($owned[$entry])) {
+                throw new RuntimeException("Use a fresh import. Found an unowned entry in $dir: $entry");
+            }
+        }
+    }
+
+    private function outputEntries(string $dir): iterable
+    {
+        foreach ($this->outputTree($dir) as $file) {
+            $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen($dir) + 1));
+
+            yield $file->getType().' '.$relative;
         }
     }
 
@@ -214,20 +263,23 @@ final readonly class Game2ExtractorService
         $reader = XMLReader::open($source, null, LIBXML_NONET | LIBXML_COMPACT);
 
         if ($reader === false) {
-            throw new RuntimeException("Cannot open XML file $source");
+            throw new RuntimeException("Failed to open $source");
         }
 
         return $reader;
     }
 
-    private function removeDirectory(string $path): void
+    private function outputTree(string $path): RecursiveIteratorIterator
     {
-        $files = new RecursiveIteratorIterator(
+        return new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
             RecursiveIteratorIterator::CHILD_FIRST
         );
+    }
 
-        foreach ($files as $file) {
+    private function removeDirectory(string $path): void
+    {
+        foreach ($this->outputTree($path) as $file) {
             $removed = $file->isDir() && (! $file->isLink() || PHP_OS_FAMILY === 'Windows')
                 ? @rmdir($file->getPathname())
                 : @unlink($file->getPathname());
@@ -244,11 +296,7 @@ final readonly class Game2ExtractorService
 
     private function extractLegacy(): void
     {
-        $reader = XMLReader::open($this->gameDataPath, null, LIBXML_NONET | LIBXML_COMPACT);
-        if (! $reader) {
-            throw new RuntimeException(sprintf('Failed to open %s', $this->gameDataPath));
-        }
-
+        $reader = $this->openXml($this->gameDataPath);
         $stats = [];
         $failedWrite = false;
 

@@ -46,7 +46,9 @@ The Linux commands below assume both binaries are on `PATH`.
 
 The `*.xml` filter also extracts `Data/Game2.dcb`. `unforge` writes the record XML under `Data/libs/foundry/records/`.
 Cache generation splits grouped XML into the top-level `Game2/` without changing the source XML.
-Reserve `Game2/` for generated files in upstream imports. Use a separate import directory for the legacy workflow.
+Reserve `Game2/` for generated files in upstream imports.
+A rebuild refuses to replace a tree that contains unowned files.
+Use a separate import directory for the legacy workflow.
 
 ## Non-Docker installation
 
