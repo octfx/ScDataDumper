@@ -11,29 +11,44 @@ use PHPUnit\Framework\Attributes\TestWith;
 
 final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
 {
-    #[TestWith([true, 3], 'Asgard mount with installed controller')]
-    #[TestWith([false, 1], 'Steel mount with empty controller socket')]
-    public function test_articulated_standing_mount_keeps_turret_without_an_operator_role(bool $installController, int $mountSize): void
+    private const ASGARD_LEFT = '1fc0f4a0-efb6-4562-90d4-df9661c74fea';
+
+    #[TestWith([self::ASGARD_LEFT, true, 3], 'Asgard mount with installed controller')]
+    #[TestWith(['ec1414ad-644c-43f8-9680-65944f2de131', false, 1], 'Steel mount with empty controller socket')]
+    #[TestWith(['6DCD3145-0FE4-4082-BF11-970D78D793B5', null, 3], 'Asgard mount without a controller socket')]
+    public function test_audited_articulated_standing_mount_keeps_turret_without_a_role(string $mountUuid, ?bool $installController, int $mountSize): void
     {
-        $ship = $this->loadShip($installController, $mountSize, 'turret_yaw');
+        $ship = $this->loadShip($mountUuid, $installController, $mountSize);
         $position = $this->assertInstalledTurret($ship, $installController);
         $entry = $ship['Loadout'][0];
 
+        self::assertSame($mountUuid, $entry['UUID']);
         self::assertArrayNotHasKey('TurretRole', $position);
         self::assertArrayNotHasKey('TurretRole', $entry);
-        self::assertArrayNotHasKey('OperatingStations', $position);
     }
 
-    public function test_mount_with_a_shared_joint_keeps_the_legacy_role(): void
+    #[TestWith(['turret_pitch', true], 'shared joint')]
+    #[TestWith(['turret_yaw', false], 'disabled standing channel')]
+    public function test_audited_mount_without_required_evidence_keeps_the_legacy_role(string $yawJoint, bool $standingEnabled): void
     {
-        $ship = $this->loadShip(true, 3, 'turret_pitch');
+        $ship = $this->loadShip(self::ASGARD_LEFT, true, 3, $yawJoint, $standingEnabled);
         $position = $this->assertInstalledTurret($ship, true);
 
-        self::assertSame('Autonomous', $position['TurretRole']);
-        self::assertSame('Autonomous', $ship['Loadout'][0]['TurretRole']);
+        self::assertSame('Autonomous', $position['TurretRole'] ?? null);
+        self::assertSame('Autonomous', $ship['Loadout'][0]['TurretRole'] ?? null);
     }
 
-    private function assertInstalledTurret(array $ship, bool $installController): array
+    public function test_generic_articulated_standing_mount_keeps_the_legacy_role(): void
+    {
+        $mountClass = 'WeaponMount_Gun_S1_default_gatling_ballistic';
+        $ship = $this->loadShip('defd7718-92b8-4679-a770-328ef2e4cf16', true, mountClass: $mountClass);
+        $position = $this->assertInstalledTurret($ship, true, $mountClass);
+
+        self::assertSame('Autonomous', $position['TurretRole'] ?? null);
+        self::assertSame('Autonomous', $ship['Loadout'][0]['TurretRole'] ?? null);
+    }
+
+    private function assertInstalledTurret(array $ship, ?bool $installController, string $mountClass = 'TEST_WEAPON_MOUNT'): array
     {
         self::assertCount(1, $ship['MountingPositions']);
 
@@ -46,22 +61,27 @@ final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
         self::assertSame('Turret', $position['MountType']);
         self::assertSame('Turret', $entry['MountType']);
         self::assertSame(['WeaponMount.WeaponControl', 'WeaponGun.Gun'], array_column($position['Payload'], 'Type'));
-        self::assertSame(['TEST_WEAPON_MOUNT', 'TEST_MOUNTED_GUN'], array_column($position['Payload'], 'ClassName'));
+        self::assertSame([$mountClass, 'TEST_MOUNTED_GUN'], array_column($position['Payload'], 'ClassName'));
         self::assertSame([$entry['PortId'], $children['weapon']['PortId']], array_column($position['Payload'], 'PortId'));
+        self::assertSame($installController !== null, isset($children['weapon_controller']));
         self::assertSame($installController ? 'TEST_WEAPON_CONTROLLER' : null, $children['weapon_controller']['ClassName'] ?? null);
+        self::assertArrayNotHasKey('OperatingStations', $position);
 
         return $position;
     }
 
-    private function loadShip(bool $installController, int $mountSize, string $yawJoint): array
+    private function loadShip(string $mountUuid, ?bool $installController, int $mountSize = 1, string $yawJoint = 'turret_yaw', bool $standingEnabled = true, string $mountClass = 'TEST_WEAPON_MOUNT'): array
     {
-        $mountUuid = '11111111-1111-4111-8111-111111111111';
         $controllerEntry = $installController
             ? '<SItemPortLoadoutEntryParams itemPortName="weapon_controller" entityClassName="TEST_WEAPON_CONTROLLER"/>'
             : '';
+        $controllerPort = $installController !== null
+            ? '<SItemPortDef Name="weapon_controller"><Types><SItemPortDefTypes Type="WeaponController"/></Types></SItemPortDef>'
+            : '';
+        $channelEnabled = $standingEnabled ? '1' : '0';
 
         $mountPath = $this->writeFile('records/entity/test_weapon_mount.xml', <<<XML
-            <EntityClassDefinition.TEST_WEAPON_MOUNT __ref="{$mountUuid}">
+            <EntityClassDefinition.{$mountClass} __ref="{$mountUuid}">
                 <Components>
                     <SAttachableComponentParams><AttachDef Type="WeaponMount" SubType="WeaponControl" Size="{$mountSize}"/></SAttachableComponentParams>
                     <SCEntityWeaponMountParams>
@@ -70,7 +90,7 @@ final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
                     </SCEntityWeaponMountParams>
                     <SActorUsableParams>
                         <useSlots><UsableUseSlot name="operate" available="1">
-                            <useChannelInstances><UsableUseChannelInstance isEnabled="1">
+                            <useChannelInstances><UsableUseChannelInstance isEnabled="{$channelEnabled}">
                                 <alignmentSlots><PointAlignmentSlot name="main" available="1" canPlayerUse="1" stance="Stand"/></alignmentSlots>
                             </UsableUseChannelInstance></useChannelInstances>
                         </UsableUseSlot></useSlots>
@@ -78,7 +98,7 @@ final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
                     <SItemPortContainerComponentParams>
                         <Ports>
                             <SItemPortDef Name="weapon" MinSize="1" MaxSize="1"><Types><SItemPortDefTypes Type="WeaponGun"/></Types></SItemPortDef>
-                            <SItemPortDef Name="weapon_controller"><Types><SItemPortDefTypes Type="WeaponController"/></Types></SItemPortDef>
+                            {$controllerPort}
                         </Ports>
                     </SItemPortContainerComponentParams>
                     <SEntityComponentDefaultLoadoutParams>
@@ -88,7 +108,7 @@ final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
                         </entries></SItemPortLoadoutManualParams></loadout>
                     </SEntityComponentDefaultLoadoutParams>
                 </Components>
-            </EntityClassDefinition.TEST_WEAPON_MOUNT>
+            </EntityClassDefinition.{$mountClass}>
             XML);
 
         $gunPath = $this->writeFile('records/entity/test_mounted_gun.xml', <<<'XML'
@@ -118,7 +138,7 @@ final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
 
         $this->writeCacheFiles(
             classToPathMap: ['EntityClassDefinition' => [
-                'TEST_WEAPON_MOUNT' => $mountPath,
+                $mountClass => $mountPath,
                 'TEST_MOUNTED_GUN' => $gunPath,
                 'TEST_WEAPON_CONTROLLER' => $controllerPath,
             ]],
@@ -127,14 +147,14 @@ final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
 
         $this->initializeMinimalItemServices();
 
-        $entityPath = $this->writeFile('records/entity/test_ship.xml', <<<'XML'
+        $entityPath = $this->writeFile('records/entity/test_ship.xml', <<<XML
             <VehicleDefinition.TEST_SHIP __ref="test-ship">
                 <Components>
                     <SAttachableComponentParams><AttachDef Type="Vehicle"><Localization Name="Test Ship" Description="Test turret."/></AttachDef></SAttachableComponentParams>
                     <VehicleComponentParams vehicleDefinition="test_ship.xml"/>
                     <SEntityComponentDefaultLoadoutParams>
                         <loadout><SItemPortLoadoutManualParams><entries>
-                            <SItemPortLoadoutEntryParams itemPortName="hardpoint_mount" entityClassName="TEST_WEAPON_MOUNT"/>
+                            <SItemPortLoadoutEntryParams itemPortName="hardpoint_mount" entityClassName="{$mountClass}"/>
                         </entries></SItemPortLoadoutManualParams></loadout>
                     </SEntityComponentDefaultLoadoutParams>
                 </Components>
