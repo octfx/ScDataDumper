@@ -262,13 +262,6 @@ final class LoadBlueprintsCommandTest extends ScDataTestCase
             XML
         );
 
-        $this->writeFile(
-            'Data/Libs/Foundry/Records/crafting/globalparams/craftingglobalparams.xml',
-            <<<'XML'
-            <CraftingGlobalParams.CraftingGlobalParams __type="CraftingGlobalParams" __ref="f99cff9b-c0b5-4d03-83f7-c7209d92b51d" __path="libs/foundry/records/crafting/globalparams/craftingglobalparams.xml" />
-            XML
-        );
-
         $this->writeCacheFiles(
             classToPathMap: [
                 'EntityClassDefinition' => [

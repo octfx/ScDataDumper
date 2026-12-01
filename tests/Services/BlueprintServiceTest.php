@@ -130,7 +130,7 @@ final class BlueprintServiceTest extends ScDataTestCase
             XML
         );
 
-        $this->writeFile(
+        $globalParamsPath = $this->writeFile(
             'Data/Libs/Foundry/Records/crafting/globalparams/craftingglobalparams.xml',
             <<<'XML'
             <CraftingGlobalParams.CraftingGlobalParams refiningQualityUnitMultiplier="2" defaultCompositionQuality="500" __type="CraftingGlobalParams" __ref="f99cff9b-c0b5-4d03-83f7-c7209d92b51d" __path="libs/foundry/records/crafting/globalparams/craftingglobalparams.xml">
@@ -145,8 +145,8 @@ final class BlueprintServiceTest extends ScDataTestCase
             XML
         );
 
-        $this->writeFile(
-            'Data/Libs/Foundry/Records/crafting/blueprintrewards/blueprintmissionpools/bp_missionreward_headhunters_mercenaryfps_eliminateall_regionab.xml',
+        $rewardPoolPath = $this->writeFile(
+            'Game2/libs/foundry/records/crafting/blueprintrewards/blueprintmissionpools/'.self::REWARD_POOL_UUID.'.xml',
             <<<'XML'
             <BlueprintPoolRecord.BP_MISSIONREWARD_HeadHunters_MercenaryFPS_EliminateALL_RegionAB __type="BlueprintPoolRecord" __ref="e9947de1-6160-4d62-a319-2f4693140c88" __path="libs/foundry/records/crafting/blueprintrewards/blueprintmissionpools/bp_missionreward_headhunters_mercenaryfps_eliminateall_regionab.xml">
               <blueprintRewards>
@@ -166,6 +166,8 @@ final class BlueprintServiceTest extends ScDataTestCase
                     'IGNORED_BLUEPRINT' => $ignoredBlueprintPath,
                     self::DISMANTLE_BLUEPRINT_CLASS => $dismantleBlueprintPath,
                 ],
+                'BlueprintPoolRecord' => [self::REWARD_POOL_KEY => $rewardPoolPath],
+                'CraftingGlobalParams' => ['CraftingGlobalParams' => $globalParamsPath],
             ],
             uuidToClassMap: [
                 self::OUTPUT_ITEM_UUID => self::OUTPUT_ITEM_CLASS,

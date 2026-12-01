@@ -199,8 +199,8 @@ final class BlueprintTest extends ScDataTestCase
             TEXT
         );
 
-        $this->writeFile(
-            'Data/Libs/Foundry/Records/crafting/globalparams/craftingglobalparams.xml',
+        $globalParamsPath = $this->writeFile(
+            'Game2/libs/foundry/records/crafting/globalparams/f99cff9b-c0b5-4d03-83f7-c7209d92b51d.xml',
             <<<'XML'
             <CraftingGlobalParams.CraftingGlobalParams __type="CraftingGlobalParams" __ref="f99cff9b-c0b5-4d03-83f7-c7209d92b51d" __path="libs/foundry/records/crafting/globalparams/craftingglobalparams.xml">
               <dismantleBlacklistResources>
@@ -220,7 +220,7 @@ final class BlueprintTest extends ScDataTestCase
             XML
         );
 
-        $this->writeFile(
+        $rewardPoolPath = $this->writeFile(
             'Data/Libs/Foundry/Records/crafting/blueprintrewards/blueprintmissionpools/bp_missionreward_headhunters_mercenaryfps_eliminateall_regionab.xml',
             <<<'XML'
             <BlueprintPoolRecord.BP_MISSIONREWARD_HeadHunters_MercenaryFPS_EliminateALL_RegionAB __type="BlueprintPoolRecord" __ref="e9947de1-6160-4d62-a319-2f4693140c88" __path="libs/foundry/records/crafting/blueprintrewards/blueprintmissionpools/bp_missionreward_headhunters_mercenaryfps_eliminateall_regionab.xml">
@@ -865,6 +865,8 @@ final class BlueprintTest extends ScDataTestCase
                     'BP_CRAFT_test_integer_additive' => $this->blueprintPaths['integer_additive'],
                     'GlobalGenericDismantle' => $dismantleBlueprintPath,
                 ],
+                'BlueprintPoolRecord' => [self::REWARD_POOL_KEY => $rewardPoolPath],
+                'CraftingGlobalParams' => ['CraftingGlobalParams' => $globalParamsPath],
             ],
             uuidToClassMap: [
                 self::AMMO_OUTPUT_UUID => 'lbco_sniper_energy_01_mag',

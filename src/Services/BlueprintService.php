@@ -7,9 +7,6 @@ namespace Octfx\ScDataDumper\Services;
 use Octfx\ScDataDumper\DocumentTypes\BlueprintPoolRecord;
 use Octfx\ScDataDumper\DocumentTypes\Crafting\CraftingBlueprintRecord;
 use Octfx\ScDataDumper\DocumentTypes\Crafting\CraftingGlobalParams;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
 
 /**
  * @extends DocumentPathService<CraftingBlueprintRecord>
@@ -52,8 +49,7 @@ final class BlueprintService extends DocumentPathService
         parent::initialize();
 
         $this->loadDismantleBlueprint();
-        $this->loadDefaultBlueprintWhitelist();
-        $this->loadDismantleBlacklists();
+        $this->loadCraftingSettings();
         $this->loadRewardPools();
     }
 
@@ -147,15 +143,19 @@ final class BlueprintService extends DocumentPathService
         $this->dismantleTimeSeconds = (int) (($days * 86400) + ($hours * 3600) + ($minutes * 60) + $seconds);
     }
 
-    private function loadDefaultBlueprintWhitelist(): void
+    private function loadCraftingSettings(): void
     {
         $this->defaultBlueprintWhitelist = [];
+        $this->dismantleBlacklistResources = [];
+        $this->dismantleBlacklistEntityClasses = [];
 
-        $document = $this->loadCraftingGlobalParams();
+        $path = self::$classToPathMap['CraftingGlobalParams']['CraftingGlobalParams'] ?? null;
 
-        if ($document === null) {
+        if ($path === null || ! file_exists($path)) {
             return;
         }
+
+        $document = $this->loadDocument($path, CraftingGlobalParams::class);
 
         foreach ($document->getDefaultBlueprintReferences() as $uuid) {
             $normalizedUuid = $this->normalizeUuid($uuid);
@@ -163,18 +163,6 @@ final class BlueprintService extends DocumentPathService
             if ($normalizedUuid !== null) {
                 $this->defaultBlueprintWhitelist[$normalizedUuid] = true;
             }
-        }
-    }
-
-    private function loadDismantleBlacklists(): void
-    {
-        $this->dismantleBlacklistResources = [];
-        $this->dismantleBlacklistEntityClasses = [];
-
-        $document = $this->loadCraftingGlobalParams();
-
-        if ($document === null) {
-            return;
         }
 
         foreach ($document->getDismantleBlacklistResourceUuids() as $uuid) {
@@ -200,39 +188,7 @@ final class BlueprintService extends DocumentPathService
     {
         $this->rewardPoolsByBlueprint = [];
 
-        $basePath = sprintf(
-            '%s%sData%sLibs%sFoundry%sRecords%scrafting%sblueprintrewards',
-            $this->scDataDir,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-        );
-
-        if (! is_dir($basePath)) {
-            return;
-        }
-
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($basePath, RecursiveDirectoryIterator::SKIP_DOTS));
-
-        /** @var SplFileInfo $file */
-        foreach ($iterator as $file) {
-            if (! $file->isFile() || strtolower($file->getExtension()) !== 'xml') {
-                continue;
-            }
-
-            $path = $file->getRealPath();
-
-            if (! is_string($path)) {
-                continue;
-            }
-
-            $pool = new BlueprintPoolRecord;
-            $pool->load($path);
-            $pool->checkValidity();
-
+        foreach ($this->iterateDocumentType('BlueprintPoolRecord', BlueprintPoolRecord::class) as $pool) {
             $poolData = [
                 'uuid' => $pool->getUuid(),
                 'key' => $pool->getClassName(),
@@ -267,30 +223,5 @@ final class BlueprintService extends DocumentPathService
         $normalizedPath = strtolower(str_replace('\\', '/', $path));
 
         return str_contains($normalizedPath, '/crafting/blueprints/crafting/');
-    }
-
-    private function loadCraftingGlobalParams(): ?CraftingGlobalParams
-    {
-        $path = sprintf(
-            '%s%sData%sLibs%sFoundry%sRecords%scrafting%sglobalparams%scraftingglobalparams.xml',
-            $this->scDataDir,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-            DIRECTORY_SEPARATOR,
-        );
-
-        if (! file_exists($path)) {
-            return null;
-        }
-
-        $document = new CraftingGlobalParams;
-        $document->load($path);
-        $document->checkValidity();
-
-        return $document;
     }
 }
