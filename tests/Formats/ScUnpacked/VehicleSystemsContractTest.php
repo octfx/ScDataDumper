@@ -32,19 +32,14 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         }
     }
 
-    public function test_loadout_entry_has_parent_port_id(): void
+    public function test_nested_bed_references_its_parent_port(): void
     {
         $result = $this->produceMinimalShipOutput();
+        $seat = $this->findLoadoutPort($result['Loadout'], 'seat_mount');
+        $bed = $this->findLoadoutPort($seat['Loadout'], 'BedPort');
 
-        $this->assertArrayHasKey('Loadout', $result);
-
-        foreach ($this->flattenLoadout($result['Loadout']) as $port) {
-            if (($port['ParentPortId'] ?? null) !== null) {
-                self::assertArrayHasKey('ParentPortId', $port,
-                    sprintf('Nested loadout entry "%s" must have a ParentPortId field', $port['HardpointName'] ?? '(unnamed)')
-                );
-            }
-        }
+        self::assertIsString($seat['PortId']);
+        self::assertSame($seat['PortId'], $bed['ParentPortId'] ?? null);
     }
 
     public function test_loadout_entry_has_root_port_id(): void
@@ -193,24 +188,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         );
     }
 
-    public function test_each_system_has_summary_key(): void
-    {
-        $result = $this->produceMinimalShipOutput();
-
-        self::assertArrayHasKey('Systems', $result);
-
-        foreach (VehicleSystemKeys::ALL_KEYS as $systemKey) {
-            self::assertArrayHasKey($systemKey, $result['Systems']);
-
-            $hasSummary = array_key_exists('Summary', $result['Systems'][$systemKey]);
-            $summaryIsNull = $result['Systems'][$systemKey]['Summary'] ?? null === null;
-            self::assertTrue(
-                $hasSummary || $summaryIsNull,
-                sprintf('System "%s" must have a Summary key (or it was stripped because null)', $systemKey)
-            );
-        }
-    }
-
     public function test_each_system_has_ports_key(): void
     {
         $result = $this->produceMinimalShipOutput();
@@ -238,34 +215,54 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         }
     }
 
-    public function test_empty_system_has_null_summary_and_empty_ports(): void
+    public function test_empty_systems_have_empty_ports_and_no_nonzero_summary(): void
     {
         $result = $this->produceMinimalShipOutput();
+        $zeroStateFields = [
+            'Thrusters' => [
+                'FuelCapacity' => 0.0,
+                'FuelIntakeRate' => 0.0,
+                'FuelUsage' => ['Main' => 0.0, 'Retro' => 0.0, 'Vtol' => 0.0, 'Maneuvering' => 0.0],
+                'ThrustCapacity' => ['Main' => 0, 'Retro' => 0, 'Vtol' => 0, 'Maneuvering' => 0],
+            ],
+            'Coolers' => [
+                'GenerationSegments' => 0.0,
+                'UsedSegmentsShields' => 0.0,
+                'UsedSegmentsShieldsGrouped' => ['PowerPlant' => 0.0],
+                'UsedSegmentsShieldsPct' => 0.0,
+                'UsedSegmentsQuantum' => 0.0,
+                'UsedSegmentsQuantumGrouped' => ['PowerPlant' => 0.0],
+                'UsedSegmentsQuantumPct' => 0.0,
+            ],
+            'PowerPlants' => [
+                'UsedSegmentsShields' => 0.0,
+                'UsedSegmentsQuantum' => 0.0,
+                'UsedSegmentsGrouped' => [],
+                'MaxSegments' => [],
+            ],
+        ];
 
-        self::assertArrayHasKey('Systems', $result);
-
-        $emptySystems = [];
         foreach (VehicleSystemKeys::ALL_KEYS as $systemKey) {
-            $ports = $result['Systems'][$systemKey]['Ports'] ?? null;
-            if (is_array($ports) && $ports === []) {
-                $emptySystems[] = $systemKey;
+            $system = $result['Systems'][$systemKey];
+
+            self::assertSame([], $system['Ports'], "Systems.{$systemKey}.Ports");
+
+            $summary = $system['Summary'] ?? null;
+
+            if ($summary === null) {
+                continue;
             }
-        }
 
-        self::assertNotEmpty($emptySystems,
-            'A minimal ship must have at least one empty system (no installed items of that type)'
-        );
-
-        foreach ($emptySystems as $systemKey) {
-            self::assertSame([], $result['Systems'][$systemKey]['Ports'],
-                sprintf('Empty system "%s" must have Ports === []', $systemKey)
+            self::assertIsArray($summary, "Systems.{$systemKey}.Summary");
+            self::assertArrayHasKey($systemKey, $zeroStateFields, "Unexpected summary for {$systemKey}");
+            self::assertEqualsCanonicalizing(
+                array_keys($zeroStateFields[$systemKey]),
+                array_keys($summary),
+                "Systems.{$systemKey}.Summary fields"
             );
 
-            $summaryValue = $result['Systems'][$systemKey]['Summary'] ?? null;
-            if ($summaryValue !== null) {
-                self::assertIsArray($summaryValue,
-                    sprintf('Empty system "%s" Summary must be null or array, got %s', $systemKey, gettype($summaryValue))
-                );
+            foreach ($zeroStateFields[$systemKey] as $field => $expected) {
+                self::assertSame($expected, $summary[$field] ?? null, "Systems.{$systemKey}.Summary.{$field}");
             }
         }
     }
@@ -336,85 +333,124 @@ final class VehicleSystemsContractTest extends ScDataTestCase
 
     public function test_quantum_drives_jump_drives_and_quantum_fuel_tanks_are_separate(): void
     {
-        self::markTestSkipped(
-            'Requires Ship output with quantum drive + jump drive + quantum fuel tank. '
-            .'Will be enabled when SystemsBuilder is implemented and real ship fixtures are available.'
-        );
+        $result = $this->produceShipOutputWithQuantumDrive();
+        $drive = $this->findLoadoutPort($result['Loadout'], 'hardpoint_quantum_drive');
+        $jumpDrive = $this->findLoadoutPort($drive['Loadout'], 'hardpoint_Jump_Drive');
+        $frontTank = $this->findLoadoutPort($result['Loadout'], 'hardpoint_quantum_fuel_tank_front');
+        $rearTank = $this->findLoadoutPort($result['Loadout'], 'hardpoint_quantum_fuel_tank_rear');
 
+        $this->assertSystemReferences($result['Systems'], 'QuantumDrives', $drive);
+        $this->assertSystemReferences($result['Systems'], 'JumpDrives', $jumpDrive);
+        $this->assertSystemReferences($result['Systems'], 'QuantumFuelTanks', $frontTank, $rearTank);
     }
 
     public function test_weapons_weapon_mounts_missile_racks_and_missiles_are_separate(): void
     {
-        self::markTestSkipped(
-            'Requires Ship output with weapons, mounts, missile racks, and missiles. '
-            .'Will be enabled when SystemsBuilder is implemented and real ship fixtures are available.'
-        );
+        $result = $this->produceShipOutput($this->makeAuroraWeaponLoadout());
+        $mount = $this->findLoadoutPort($result['Loadout'], 'hardpoint_weapon_0');
+        $weapon = $this->findLoadoutPort($mount['Loadout'], 'hardpoint_class_2');
+        $rack = $this->findLoadoutPort($result['Loadout'], 'hardpoint_missile_rack_0');
+        $missile = $this->findLoadoutPort($rack['Loadout'], 'hardpoint_missile_0');
 
+        $this->assertSystemReferences($result['Systems'], 'WeaponMounts', $mount);
+        $this->assertSystemReferences($result['Systems'], 'Weapons', $weapon);
+        $this->assertSystemReferences($result['Systems'], 'MissileRacks', $rack);
+        $this->assertSystemReferences($result['Systems'], 'Missiles', $missile);
     }
 
-    public function test_turret_roots_dont_swallow_nested_weapons_and_mounts(): void
+    public function test_turret_roots_do_not_swallow_nested_weapons_and_mounts(): void
     {
-        self::markTestSkipped(
-            'Requires Ship output with manned turrets containing gimbals and weapons (e.g. Carrack). '
-            .'Will be enabled when SystemsBuilder is implemented and real ship fixtures are available.'
-        );
+        $result = $this->produceShipOutput($this->makeCarrackTurretLoadout());
+        $frontTurret = $this->findLoadoutPort($result['Loadout'], 'hardpoint_turret_front');
+        $rearTurret = $this->findLoadoutPort($result['Loadout'], 'hardpoint_turret_back_rear');
+        $frontMount = $this->findLoadoutPort($frontTurret['Loadout'], 'turret_left');
+        $rearMount = $this->findLoadoutPort($rearTurret['Loadout'], 'turret_left');
+        $frontWeapon = $this->findLoadoutPort($frontMount['Loadout'], 'hardpoint_class_2');
+        $rearWeapon = $this->findLoadoutPort($rearMount['Loadout'], 'hardpoint_class_2');
 
+        $this->assertSystemReferences($result['Systems'], 'MannedTurrets', $frontTurret, $rearTurret);
+        $this->assertSystemReferences($result['Systems'], 'WeaponMounts', $frontMount, $rearMount);
+        $this->assertSystemReferences($result['Systems'], 'Weapons', $frontWeapon, $rearWeapon);
     }
 
     public function test_duplicate_nested_hardpoint_names_resolve_correctly(): void
     {
-        self::markTestSkipped(
-            'Requires Ship output with duplicate nested hardpoint names (e.g. Carrack turrets). '
-            .'Will be enabled when SystemsBuilder is implemented and real ship fixtures are available.'
-        );
+        $result = $this->produceShipOutput($this->makeCarrackTurretLoadout());
+        $weapons = array_column($result['Systems']['Weapons']['Ports'], null, 'ClassName');
+        $weaponPortIds = [];
 
+        foreach (['front' => 'hardpoint_turret_front', 'rear' => 'hardpoint_turret_back_rear'] as $side => $turretName) {
+            $turret = $this->findLoadoutPort($result['Loadout'], $turretName);
+            $mount = $this->findLoadoutPort($turret['Loadout'], 'turret_left');
+            $weapon = $this->findLoadoutPort($mount['Loadout'], 'hardpoint_class_2');
+            $className = "WPN_Carrack_{$side}";
+
+            self::assertArrayHasKey($className, $weapons);
+            self::assertSame('hardpoint_class_2', $weapons[$className]['HardpointName']);
+            self::assertSame($weapon['PortId'], $weapons[$className]['PortId']);
+            self::assertSame($mount['PortId'], $weapons[$className]['ParentPortId'] ?? null);
+            self::assertSame($turret['PortId'], $weapons[$className]['RootPortId']);
+
+            $weaponPortIds[] = $weapons[$className]['PortId'];
+        }
+
+        self::assertNotSame($weaponPortIds[0], $weaponPortIds[1]);
     }
 
-    public function test_quantum_drives_summary_exists_when_quantum_drive_present(): void
+    public function test_quantum_drives_summary_has_speed_and_spool_time(): void
     {
-        self::markTestSkipped(
-            'Requires Ship output with an installed quantum drive. '
-            .'Will be enabled when SystemsBuilder summary population is implemented.'
-        );
+        $result = $this->produceShipOutputWithQuantumDrive();
+        $summary = $result['Systems']['QuantumDrives']['Summary'] ?? [];
 
+        self::assertSame(319_000_000.0, $summary['Speed'] ?? null);
+        self::assertSame(7.0, $summary['SpoolTime'] ?? null);
     }
 
-    public function test_quantum_fuel_tanks_summary_has_capacity(): void
+    public function test_quantum_fuel_tanks_summary_sums_capacity(): void
     {
-        self::markTestSkipped(
-            'Requires Ship output with installed quantum fuel tanks. '
-            .'Will be enabled when SystemsBuilder summary population is implemented.'
-        );
+        $result = $this->produceShipOutputWithQuantumDrive();
 
+        self::assertCount(2, $result['Systems']['QuantumFuelTanks']['Ports']);
+        self::assertSame(4_000.0, $result['Systems']['QuantumFuelTanks']['Summary']['Capacity'] ?? null);
     }
 
     public function test_existing_top_level_summary_keys_remain(): void
     {
-        self::markTestSkipped(
-            'Requires a ship with sufficient hardware to trigger all calculator outputs. '
-            .'Will be enabled when real ship fixture integration tests are available.'
-        );
+        $result = $this->produceShipOutput([
+            ...$this->makeQuantumLoadout(),
+            $this->makeLoadoutEntry('hardpoint_flight_controller', 'FlightController.UNDEFINED', 'FC_TEST', [
+                'Ifcs' => ['ScmSpeed' => 210.0],
+            ]),
+            $this->makeLoadoutEntry('hardpoint_hydrogen_fuel_tank', 'FuelTank.UNDEFINED', 'HFT_TEST', [
+                'FuelTank' => ['Capacity' => 5.0],
+            ]),
+            $this->makeLoadoutEntry('hardpoint_cooler', 'Cooler.UNDEFINED', 'COOLER_TEST', [
+                'ResourceNetwork' => ['Generation' => ['Coolant' => 9.0]],
+            ]),
+            $this->makeLoadoutEntry('hardpoint_power_plant', 'PowerPlant.UNDEFINED', 'POWER_TEST', [
+                'ResourceNetwork' => ['Generation' => ['Power' => 12.0]],
+            ]),
+        ]);
 
+        self::assertArrayHasKey('Systems', $result);
+        self::assertSame(319_000_000.0, $result['QuantumTravel']['Speed'] ?? null, 'QuantumTravel.Speed');
+        self::assertSame(5_000.0, $result['Propulsion']['FuelCapacity'] ?? null, 'Propulsion.FuelCapacity');
+        self::assertSame(210.0, $result['FlightCharacteristics']['Speeds']['Scm'] ?? null, 'FlightCharacteristics.Speeds.Scm');
+        self::assertSame(9.0, $result['Cooling']['GenerationSegments'] ?? null, 'Cooling.GenerationSegments');
+        self::assertSame(12, $result['Power']['GenerationSegments'] ?? null, 'Power.GenerationSegments');
     }
 
     private function produceMinimalShipOutput(): array
     {
-        $this->setupMinimalShipServices();
-
-        $entity = new VehicleDefinition;
-        $entity->load($this->writeVehicleEntityFile());
-
-        $vehicle = new Vehicle;
-        $vehicle->load($this->writeStandardVehicleImplementationFile());
-
-        $loadout = $this->makeMinimalLoadout();
-
-        $ship = new Ship(new VehicleWrapper($vehicle, $entity, $loadout));
-
-        return $ship->toArray();
+        return $this->produceShipOutput($this->makeMinimalLoadout(), $this->writeStandardVehicleImplementationFile());
     }
 
     private function produceShipOutputWithQuantumDrive(): array
+    {
+        return $this->produceShipOutput($this->makeQuantumLoadout());
+    }
+
+    private function produceShipOutput(array $loadout, ?string $vehiclePath = null): array
     {
         $this->setupMinimalShipServices();
 
@@ -422,13 +458,32 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         $entity->load($this->writeVehicleEntityFile());
 
         $vehicle = new Vehicle;
-        $vehicle->load($this->writeStandardVehicleImplementationFile());
 
-        $loadout = $this->makeLoadoutWithQuantumDrive();
+        $vehicle->load($vehiclePath ?? $this->writeLoadoutVehicleFile($loadout));
 
-        $ship = new Ship(new VehicleWrapper($vehicle, $entity, $loadout));
+        return new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
+    }
 
-        return $ship->toArray();
+    private function writeLoadoutVehicleFile(array $loadout): string
+    {
+        $parts = [];
+
+        foreach ($loadout as $entry) {
+            [$type, $subtype] = explode('.', $entry['Item']['stdItem']['Type']);
+            $portName = $entry['portName'];
+            $parts[] = <<<XML
+                <Part name="{$portName}" mass="100">
+                    <ItemPort minSize="1" maxSize="2">
+                        <Types><Type type="{$type}" subtypes="{$subtype}" /></Types>
+                    </ItemPort>
+                </Part>
+                XML;
+        }
+
+        return $this->writeFile(
+            'records/vehicles/test_ship_impl.xml',
+            '<Vehicle.TEST_SHIP_IMPL><Parts>'.implode("\n", $parts).'</Parts></Vehicle.TEST_SHIP_IMPL>'
+        );
     }
 
     private function setupMinimalShipServices(): void
@@ -543,57 +598,96 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         ]];
     }
 
-    private function makeLoadoutWithQuantumDrive(): array
+    private function makeQuantumLoadout(): array
     {
-        return [[
-            'portName' => 'hardpoint_quantum_drive',
-            'className' => 'QD_TEST',
-            'entries' => [[
-                'portName' => 'hardpoint_Jump_Drive',
-                'className' => 'JD_TEST',
-                'entries' => [],
-                'Item' => [
-                    'type' => 'JumpDrive',
-                    'stdItem' => [
-                        'ClassName' => 'JD_TEST',
-                        'UUID' => 'jd-uuid',
-                        'Name' => 'Test Jump Drive',
-                        'Manufacturer' => ['Name' => 'Test'],
-                        'Type' => 'JumpDrive.UNDEFINED',
-                        'Grade' => 'A',
-                        'Mass' => 5.0,
-                        'Ports' => [],
-                    ],
+        return [
+            $this->makeLoadoutEntry('hardpoint_quantum_drive', 'QuantumDrive.UNDEFINED', 'QD_TEST', [
+                'QuantumDrive' => [
+                    'StandardJump' => ['DriveSpeed' => 319_000_000.0, 'SpoolUpTime' => 7.0],
+                    'QuantumFuelRequirement' => 0.001,
                 ],
-            ]],
+            ], [
+                $this->makeLoadoutEntry('hardpoint_Jump_Drive', 'JumpDrive.UNDEFINED', 'JD_TEST'),
+            ]),
+            $this->makeLoadoutEntry('hardpoint_quantum_fuel_tank_front', 'QuantumFuelTank.UNDEFINED', 'QFT_FRONT', [
+                'ResourceContainer' => ['Capacity' => ['SCU' => 1.25]],
+            ]),
+            $this->makeLoadoutEntry('hardpoint_quantum_fuel_tank_rear', 'QuantumFuelTank.UNDEFINED', 'QFT_REAR', [
+                'ResourceContainer' => ['Capacity' => ['SCU' => 2.75]],
+            ]),
+        ];
+    }
+
+    private function makeAuroraWeaponLoadout(): array
+    {
+        return [
+            $this->makeLoadoutEntry('hardpoint_weapon_0', 'Turret.GunTurret', 'VariPuck_Aurora', children: [
+                $this->makeLoadoutEntry('hardpoint_class_2', 'WeaponGun.Ballistic', 'WPN_Aurora_0'),
+            ]),
+            $this->makeLoadoutEntry('hardpoint_missile_rack_0', 'MissileLauncher.MissileRack', 'MSLR_Aurora_0', children: [
+                $this->makeLoadoutEntry('hardpoint_missile_0', 'Missile.UNDEFINED', 'MSL_Aurora_0_0'),
+            ]),
+        ];
+    }
+
+    private function makeCarrackTurretLoadout(): array
+    {
+        return [
+            $this->makeLoadoutEntry('hardpoint_turret_front', 'TurretBase.MannedTurret', 'TURR_Carrack_front', children: [
+                $this->makeLoadoutEntry('turret_left', 'Turret.GunTurret', 'VariPuck_Carrack_front', children: [
+                    $this->makeLoadoutEntry('hardpoint_class_2', 'WeaponGun.Ballistic', 'WPN_Carrack_front'),
+                ]),
+            ]),
+            $this->makeLoadoutEntry('hardpoint_turret_back_rear', 'TurretBase.MannedTurret', 'TURR_Carrack_rear', children: [
+                $this->makeLoadoutEntry('turret_left', 'Turret.GunTurret', 'VariPuck_Carrack_rear', children: [
+                    $this->makeLoadoutEntry('hardpoint_class_2', 'WeaponGun.Energy', 'WPN_Carrack_rear'),
+                ]),
+            ]),
+        ];
+    }
+
+    private function makeLoadoutEntry(string $portName, string $type, string $className, array $fields = [], array $children = []): array
+    {
+        return [
+            'portName' => $portName,
+            'className' => $className,
+            'entries' => $children,
             'Item' => [
-                'type' => 'QuantumDrive',
+                'type' => explode('.', $type)[0],
                 'stdItem' => [
-                    'ClassName' => 'QD_TEST',
-                    'UUID' => 'qd-uuid',
-                    'Name' => 'Test Quantum Drive',
-                    'Manufacturer' => ['Name' => 'Test'],
-                    'Type' => 'QuantumDrive.UNDEFINED',
-                    'Grade' => 'A',
-                    'Mass' => 50.0,
-                    'QuantumDrive' => [
-                        'Speed' => 319000000,
-                        'SpoolTime' => 7,
-                        'FuelConsumptionSCUPerGM' => 0.001,
-                    ],
-                    'Ports' => [[
-                        'PortName' => 'hardpoint_Jump_Drive',
-                        'DisplayName' => 'Jump Drive Port',
-                        'Types' => ['JumpDrive'],
-                        'Flags' => [],
-                        'RequiredTags' => [],
-                        'MinSize' => 1,
-                        'MaxSize' => 1,
+                    'ClassName' => $className,
+                    'Type' => $type,
+                    'Ports' => array_map(static fn (array $child): array => [
+                        'PortName' => $child['portName'],
+                        'Types' => [$child['Item']['stdItem']['Type']],
                         'Uneditable' => false,
-                    ]],
+                    ], $children),
+                    ...$fields,
                 ],
             ],
-        ]];
+        ];
+    }
+
+    private function findLoadoutPort(array $loadout, string $hardpointName): array
+    {
+        $port = array_find($loadout, static fn (array $entry): bool => $entry['HardpointName'] === $hardpointName);
+
+        self::assertNotNull($port, "Loadout must contain {$hardpointName}");
+
+        return $port;
+    }
+
+    private function assertSystemReferences(array $systems, string $systemKey, array ...$loadoutPorts): void
+    {
+        $references = $systems[$systemKey]['Ports'];
+        $expected = array_column($loadoutPorts, 'HardpointName', 'PortId');
+        $actual = array_column($references, 'HardpointName', 'PortId');
+
+        ksort($expected);
+        ksort($actual);
+
+        self::assertCount(count($loadoutPorts), $references, "Systems.{$systemKey}.Ports");
+        self::assertSame($expected, $actual, "Systems.{$systemKey}.Ports must reference the matching Loadout entries");
     }
 
     /**
