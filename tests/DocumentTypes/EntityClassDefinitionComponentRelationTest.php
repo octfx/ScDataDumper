@@ -69,7 +69,15 @@ final class EntityClassDefinitionComponentRelationTest extends ScDataTestCase
                     <SignatureDetection sensitivity="9" piercing="10" />
                   </signatureDetection>
                   <sensitivityModifiers>
-                    <SCItemRadarSensitivityModifier sensitivityAddition="0" />
+                    <SCItemRadarSensitivityModifier sensitivityAddition="0">
+                      <modifierType>
+                        <SCItemRadarSensitivityModifierTypeContactGroups>
+                          <contactGroups>
+                            <Reference value="0ea6278c-4230-4325-95d8-13b68af5415e" />
+                          </contactGroups>
+                        </SCItemRadarSensitivityModifierTypeContactGroups>
+                      </modifierType>
+                    </SCItemRadarSensitivityModifier>
                   </sensitivityModifiers>
                 </SCItemRadarComponentParams>
                 <SEntityComponentMiningLaserParams globalParams="10000000-0000-0000-0000-000000000006" throttleMinimum="0.5" usesPowerThrottle="1" />
