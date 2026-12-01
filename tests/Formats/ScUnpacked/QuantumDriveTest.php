@@ -29,20 +29,35 @@ final class QuantumDriveTest extends TestCase
         self::assertEqualsWithDelta(25000000.0, $result['FuelConsumptionSCUPerGM'], 0.01);
     }
 
-    public function test_fuel_rate_null_when_no_data(): void
+    public function test_fuel_outputs_are_null_when_inputs_are_omitted(): void
     {
         $qd = $this->makeDrive(driveSpeed: 200000000);
         $result = $qd->toArray();
 
+        self::assertNull($result['FuelRate']);
         self::assertNull($result['FuelConsumptionSCUPerGM']);
+        self::assertNull($result['FuelEfficiencyGMPerSCU']);
+        self::assertNull($result['FuelRequirement10GM']);
     }
 
-    public function test_fuel_rate_null_when_zero_raw_requirement(): void
+    public function test_zero_raw_requirement_sets_zero_fuel_rate_but_no_consumption(): void
     {
         $qd = $this->makeDrive(quantumFuelRequirement: 0, driveSpeed: 200000000);
         $result = $qd->toArray();
 
+        self::assertSame(0.0, $result['FuelRate']);
         self::assertNull($result['FuelConsumptionSCUPerGM']);
+        self::assertNull($result['FuelEfficiencyGMPerSCU']);
+        self::assertNull($result['FuelRequirement10GM']);
+    }
+
+    public function test_zero_travelling_rate_falls_back_to_raw_requirement(): void
+    {
+        $result = $this->makeDrive(driveSpeed: 200000000, quantumFuelRequirement: 0.05, microResourceUnits: 0)->toArray();
+
+        self::assertSame(0.05, $result['FuelConsumptionSCUPerGM']);
+        self::assertSame(20.0, $result['FuelEfficiencyGMPerSCU']);
+        self::assertSame(0.5, $result['FuelRequirement10GM']);
     }
 
     public function test_cruise_consumption_requires_speed_when_rate_is_present(): void
@@ -166,12 +181,13 @@ final class QuantumDriveTest extends TestCase
         self::assertNull($result['TravelTime10GMSeconds']);
     }
 
-    public function test_format_duration_under_one_minute(): void
+    public function test_travel_time_under_one_minute_uses_zero_minutes(): void
     {
-        $qd = $this->makeDrive(driveSpeed: 10000, stageOneAccel: 1000, stageTwoAccel: 2000);
+        $qd = $this->makeDrive(driveSpeed: 250_000_000, stageOneAccel: 100_000_000, stageTwoAccel: 100_000_000);
         $result = $qd->toArray();
 
-        self::assertMatchesRegularExpression('/^\d+:\d{2}(?::\d{2})?$/', $result['TravelTime10GM']);
+        self::assertSame('0:42', $result['TravelTime10GM']);
+        self::assertSame(43.0, $result['TravelTime10GMSeconds']);
     }
 
     public function test_format_duration_over_one_hour(): void
@@ -267,7 +283,7 @@ final class QuantumDriveTest extends TestCase
         self::assertEqualsWithDelta(25.0, $result['FuelRate'], 0.01);
     }
 
-    public function test_format_fuel_rate_null_input(): void
+    public function test_zero_raw_requirement_sets_zero_fuel_rate_with_travelling_rate(): void
     {
         $qd = $this->makeDrive(driveSpeed: 200000000, microResourceUnits: 50000, quantumFuelRequirement: 0);
         $result = $qd->toArray();
@@ -328,14 +344,14 @@ final class QuantumDriveTest extends TestCase
         }
 
         $fuelAttr = $quantumFuelRequirement !== null
-            ? "quantumFuelRequirement=\"{$quantumFuelRequirement}\""
-            : 'quantumFuelRequirement="0"';
+            ? " quantumFuelRequirement=\"{$quantumFuelRequirement}\""
+            : '';
 
         $xml = <<<XML
             <?xml version="1.0" encoding="UTF-8"?>
             <EntityClassDefinition.QD_Test __type="EntityClassDefinition">
                 <Components>
-                    <SCItemQuantumDriveParams {$fuelAttr}>
+                    <SCItemQuantumDriveParams{$fuelAttr}>
                         {$paramsXml}
                     </SCItemQuantumDriveParams>
                     {$microXml}
