@@ -84,6 +84,14 @@ final class MountingPositionBuilder
         }
 
         $mount = $this->mountType($type);
+        $assembly = $mount === 'Turret' && isset($entry['UUID'])
+            ? ServiceFactory::getItemService()->getByReference($entry['UUID'])
+            : null;
+
+        if (($entry['Loadout'] ?? []) === [] && $assembly?->hasRemoteViewWithoutEquipment()) {
+            $mount = null;
+        }
+
         // Hull extensions host their own ports rather than carrying those assemblies as payload.
         $extendsHull = in_array($type, ['attachedpart.undefined', 'container.cargo', 'module.undefined'], true);
 
@@ -113,8 +121,6 @@ final class MountingPositionBuilder
         };
 
         if ($mount === 'Turret') {
-            $assembly = isset($entry['UUID']) ? ServiceFactory::getItemService()->getByReference($entry['UUID']) : null;
-
             if ($assembly?->hasDoorParameters()) {
                 $mount = null;
                 $role = null;
