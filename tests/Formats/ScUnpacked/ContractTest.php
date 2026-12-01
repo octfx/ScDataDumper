@@ -724,6 +724,54 @@ final class ContractTest extends ScDataTestCase
         self::assertCount(1, $prerequisites, 'Identical handler+entry gates must collapse to one');
     }
 
+    public function test_completed_contract_tags_deduplicate_reordered_gates_and_preserve_counts_and_order(): void
+    {
+        $this->writeCacheFiles();
+        $this->bootServices();
+
+        $requiredA = 'eeee0000-0000-0000-0000-000000000010';
+        $requiredB = 'eeee0000-0000-0000-0000-000000000020';
+        $excludedA = 'eeee0000-0000-0000-0000-000000000030';
+        $excludedB = 'eeee0000-0000-0000-0000-000000000040';
+        $gateXml = <<<'XML'
+            <ContractPrerequisite_CompletedContractTags requiredCountValue="%d" excludedCountValue="%d">
+                <requiredCompletedContractTags><tags><Reference value="%s" /><Reference value="%s" /></tags></requiredCompletedContractTags>
+                <excludedCompletedContractTags><tags><Reference value="%s" /><Reference value="%s" /></tags></excludedCompletedContractTags>
+            </ContractPrerequisite_CompletedContractTags>
+            XML;
+
+        $defaultGate = sprintf($gateXml, 1, 1, $requiredB, $requiredA, $excludedB, $excludedA);
+        $reorderedGate = sprintf($gateXml, 1, 1, $requiredA, $requiredB, $excludedA, $excludedB);
+        $differentRequiredCount = sprintf($gateXml, 2, 1, $requiredA, $requiredB, $excludedA, $excludedB);
+        $differentExcludedCount = sprintf($gateXml, 1, 2, $requiredA, $requiredB, $excludedA, $excludedB);
+        $record = new ContractGeneratorRecord;
+
+        $record->loadXML(<<<XML
+            <ContractGenerator.Test>
+                <generators>
+                    <ContractGeneratorHandler_List debugName="H">
+                        <defaultAvailability><prerequisites>{$defaultGate}</prerequisites></defaultAvailability>
+                        <contracts>
+                            <Contract id="e1" debugName="E">
+                                <additionalPrerequisites>{$reorderedGate}{$differentRequiredCount}{$differentExcludedCount}</additionalPrerequisites>
+                            </Contract>
+                        </contracts>
+                    </ContractGeneratorHandler_List>
+                </generators>
+            </ContractGenerator.Test>
+            XML);
+
+        $handler = $record->getHandlers()[0];
+        $contract = new Contract($handler->getContracts()[0], $handler, $record);
+        $prerequisites = $contract->toArray()['Prerequisites'];
+
+        self::assertCount(3, $prerequisites);
+        self::assertSame([1, 2, 1], array_column($prerequisites, 'RequiredCount'));
+        self::assertSame([1, 1, 2], array_column($prerequisites, 'ExcludedCount'));
+        self::assertSame([$requiredB, $requiredA], array_column($prerequisites[0]['RequiredTags'], 'UUID'));
+        self::assertSame([$excludedB, $excludedA], array_column($prerequisites[0]['ExcludedTags'], 'UUID'));
+    }
+
     public function test_notify_on_available_entry_override_wins_over_handler_default(): void
     {
         $this->writeCacheFiles();

@@ -498,9 +498,15 @@ final class Contract extends BaseFormat
      */
     private function completedContractTagSignature(array $prereq): string
     {
-        $norm = static fn (array $tags): string => implode('|', array_map('strtolower', $tags));
+        $normalizeTags = static function (array $tags): string {
+            $tags = array_map('strtolower', $tags);
 
-        return $prereq['requiredCountValue'].':'.$prereq['excludedCountValue'].':'.$norm($prereq['requiredTags']).':'.$norm($prereq['excludedTags']);
+            sort($tags, SORT_STRING);
+
+            return implode('|', $tags);
+        };
+
+        return $prereq['requiredCountValue'].':'.$prereq['excludedCountValue'].':'.$normalizeTags($prereq['requiredTags']).':'.$normalizeTags($prereq['excludedTags']);
     }
 
     private function buildCrimeAndReputationPrerequisites(FoundryLookupService $lookup): array
