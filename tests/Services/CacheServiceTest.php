@@ -7,6 +7,7 @@ namespace Octfx\ScDataDumper\Tests\Services;
 use JsonException;
 use Octfx\ScDataDumper\Services\BaseService;
 use Octfx\ScDataDumper\Services\CacheService;
+use Octfx\ScDataDumper\Services\InventoryContainerService;
 use Octfx\ScDataDumper\Services\ItemService;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 use RecursiveDirectoryIterator;
@@ -109,6 +110,55 @@ final class CacheServiceTest extends ScDataTestCase
 
         $entityPaths = $this->getPrivateProperty($service, 'entityPaths');
         $this->assertSame($entityPath, $entityPaths[$className] ?? null);
+    }
+
+    public function test_item_service_round_trips_a_numeric_class_name(): void
+    {
+        $uuid = 'uuid-numeric-item';
+
+        $this->writeFile(
+            'records/entity/numeric-item.xml',
+            '<EntityClassDefinition.0 __type="EntityClassDefinition" __ref="uuid-numeric-item"/>'
+        );
+
+        $this->generateCacheFiles();
+
+        $service = new ItemService($this->tempDir);
+
+        $service->initialize();
+
+        $this->assertSame($uuid, $service->getByClassName('0')?->getUuid());
+        $this->assertSame($uuid, $service->getUuidByClassName('0'));
+        $this->assertSame('0', $service->getByReference($uuid)?->getClassName());
+
+        $items = iterator_to_array($service->getByClassNamePrefix('0'));
+
+        $this->assertCount(1, $items);
+        $this->assertSame($uuid, $items[0]->getUuid());
+    }
+
+    public function test_inventory_prefix_lookup_uses_the_numeric_class_name(): void
+    {
+        $uuid = 'uuid-numeric-container';
+
+        $this->writeFile(
+            'records/inventory/numeric-container.xml',
+            '<InventoryContainer.42 __type="InventoryContainer" __ref="uuid-numeric-container"/>'
+        );
+
+        $this->generateCacheFiles();
+
+        $service = new InventoryContainerService($this->tempDir);
+
+        $service->initialize();
+
+        $containers = $service->findByClassPrefix('4');
+
+        $this->assertCount(1, $containers);
+        $this->assertSame($uuid, $containers[0]->getUuid());
+        $this->assertSame([], $service->findByClassPrefix('0'));
+        $this->assertSame($uuid, $service->getByClassName('42')?->getUuid());
+        $this->assertNull($service->getByClassName('0'));
     }
 
     /**

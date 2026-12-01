@@ -25,7 +25,7 @@ final class InventoryContainerService extends BaseService
         $inventoryContainers = $items['InventoryContainer'] ?? [];
         $cargoGrids = $items['CargoGrid'] ?? [];
 
-        $this->inventoryContainerPaths = array_merge(
+        $this->inventoryContainerPaths = array_replace(
             $inventoryContainers,
             $cargoGrids,
             array_intersect_key($inventoryContainers, $classes),
