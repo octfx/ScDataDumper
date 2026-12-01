@@ -52,9 +52,10 @@ final class ShipCameraMountingPositionTest extends ScDataTestCase
         }
     }
 
-    public function test_polaris_hangar_camera_stays_in_loadout_only(): void
+    #[TestWith(['30e5fb7f-35c1-47af-92b9-0ebca8200464'], 'canonical UUID')]
+    #[TestWith(['30E5FB7F-35C1-47AF-92B9-0EBCA8200464'], 'uppercase UUID')]
+    public function test_polaris_hangar_camera_stays_in_loadout_only(string $camera): void
     {
-        $camera = '30e5fb7f-35c1-47af-92b9-0ebca8200464';
         $port = 'hardpoint_copilot_turret_hangar';
         $ship = $this->exportShip(
             [$port => $camera],

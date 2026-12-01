@@ -19,7 +19,7 @@ final class MountingPositionBuilder
         'emp' => 'Device', 'salvagefieldemitter' => 'Tool',
     ];
 
-    private const CAMERA_ONLY_ASSEMBLY_UUIDS = [
+    private const KNOWN_CAMERA_ONLY_ASSEMBLY_UUIDS = [
         '0de812e9-3003-4d7d-858c-51d16cfdb0de',
         '30e5fb7f-35c1-47af-92b9-0ebca8200464',
         'a587ba9e-7cc9-49c8-bf63-d6bae4a8a9b8',
@@ -94,7 +94,10 @@ final class MountingPositionBuilder
         }
 
         $mount = $this->mountType($type);
-        $isCameraOnlyAssembly = $mount === 'Turret' && in_array($entry['UUID'] ?? null, self::CAMERA_ONLY_ASSEMBLY_UUIDS, true);
+
+        if ($mount === 'Turret' && in_array(strtolower($entry['UUID'] ?? ''), self::KNOWN_CAMERA_ONLY_ASSEMBLY_UUIDS, true)) {
+            $mount = null;
+        }
 
         // Hull extensions host their own ports rather than carrying those assemblies as payload.
         $extendsHull = in_array($type, ['attachedpart.undefined', 'container.cargo', 'module.undefined'], true);
@@ -105,8 +108,7 @@ final class MountingPositionBuilder
             }
         }
 
-        if (($mount === null || $isCameraOnlyAssembly)
-            && ! array_any($port['Types'] ?? [], fn ($type) => $this->mountType($type) !== null)) {
+        if ($mount === null && ! array_any($port['Types'] ?? [], fn ($type) => $this->mountType($type) !== null)) {
             return;
         }
 
@@ -128,7 +130,7 @@ final class MountingPositionBuilder
         if ($mount === 'Turret') {
             $assembly = isset($entry['UUID']) ? ServiceFactory::getItemService()->getByReference($entry['UUID']) : null;
 
-            if ($isCameraOnlyAssembly || $assembly?->hasDoorParameters()) {
+            if ($assembly?->hasDoorParameters()) {
                 $mount = null;
                 $role = null;
             } elseif ($type === 'turret.ballturret' && $assembly !== null && ! $assembly->hasTurretParameters()) {
