@@ -57,6 +57,7 @@ final class MissionBroker extends BaseFormat
             ...$missionText,
             'location_pools' => $locationPools,
             ...$this->buildMbeRewardFields($this->entry),
+            'partial_reward_payout' => $this->entry->getPartialRewardPayout(),
             'hauling_orders' => $haulingOrders,
             'min_standing' => $standingReqs['min'],
             'max_standing' => $standingReqs['max'],
