@@ -425,6 +425,49 @@ final class LoadoutBuilderTest extends ScDataTestCase
         ], $result[0]['entries'][1]);
     }
 
+    public function test_build_keeps_fallback_documents_separate_by_hydration_mode(): void
+    {
+        $containerUuid = '11111111-1111-4111-8111-111111111111';
+        $containerPath = $this->writeFile('records/inventory/hydration_container.xml', <<<XML
+            <InventoryContainer.HYDRATION_CONTAINER __ref="{$containerUuid}"/>
+            XML);
+        $seatPath = $this->writeFile('records/entity/hydration_seat.xml', <<<XML
+            <EntityClassDefinition.HYDRATION_SEAT __ref="hydration-seat">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Seat" SubType="Pilot"/></SAttachableComponentParams>
+                    <SCItemInventoryContainerComponentParams containerParams="{$containerUuid}"/>
+                </Components>
+            </EntityClassDefinition.HYDRATION_SEAT>
+            XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['EntityClassDefinition' => ['HYDRATION_SEAT' => $seatPath]],
+            uuidToPathMap: [$containerUuid => $containerPath],
+        );
+
+        $this->initializeMinimalItemServices();
+
+        $loadout = $this->loadXmlDocument(<<<'XML'
+            <SItemPortLoadoutManualParams>
+                <entries><SItemPortLoadoutEntryParams itemPortName="seat_mount" entityClassReference="00000000-0000-0000-0000-000000000000" entityClassName="HYDRATION_SEAT"/></entries>
+            </SItemPortLoadoutManualParams>
+            XML);
+        $items = ServiceFactory::getItemService();
+        $builder = new LoadoutBuilder($items, new ItemClassifierService);
+
+        $items->setReferenceHydrationEnabled(true);
+
+        $eager = $builder->build($loadout)[0]['ItemRaw']['Components']['SCItemInventoryContainerComponentParams'];
+
+        self::assertSame($containerUuid, $eager['inventoryContainer']['__ref']);
+
+        $items->setReferenceHydrationEnabled(false);
+
+        $lazy = $builder->build($loadout)[0]['ItemRaw']['Components']['SCItemInventoryContainerComponentParams'];
+
+        self::assertArrayNotHasKey('inventoryContainer', $lazy);
+    }
+
     private function loadXmlDocument(string $xml): TestRootDocument
     {
         $path = $this->writeFile('fixtures/loadout.xml', $xml);

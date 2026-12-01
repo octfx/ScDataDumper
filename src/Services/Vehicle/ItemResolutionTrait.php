@@ -23,9 +23,9 @@ trait ItemResolutionTrait
      */
     private function resolveItem(?string $classReference, ?string $className): ?EntityClassDefinition
     {
-        $cacheKey = $classReference ?? $className;
+        $cacheKey = serialize([$this->itemService->isReferenceHydrationEnabled(), $classReference, $className]);
 
-        if ($cacheKey !== null && $cacheKey !== self::NULL_UUID && isset($this->itemCache[$cacheKey])) {
+        if (isset($this->itemCache[$cacheKey])) {
             return $this->itemCache[$cacheKey];
         }
 
@@ -51,7 +51,7 @@ trait ItemResolutionTrait
             return null;
         }
 
-        if ($entity !== null && $cacheKey !== null) {
+        if ($entity !== null) {
             $this->itemCache[$cacheKey] = $entity;
         }
 

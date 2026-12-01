@@ -608,6 +608,112 @@ final class ShipIntegrationTest extends ScDataTestCase
         self::assertArrayNotHasKey('ClassName', $ports['LoopPort']['Loadout'][0]);
     }
 
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_to_array_resolves_each_nested_item_from_its_own_reference_and_name(bool $reverse): void
+    {
+        $leftUuid = '11111111-1111-4111-8111-111111111111';
+        $rightUuid = '22222222-2222-4222-8222-222222222222';
+        $missingUuid = '33333333-3333-4333-8333-333333333333';
+        $propUuid = '44444444-4444-4444-8444-444444444444';
+        $itemPaths = [];
+
+        foreach (['LEFT_SEAT' => $leftUuid, 'RIGHT_SEAT' => $rightUuid] as $className => $uuid) {
+            $itemPaths[$className] = $this->writeFile("records/entity/{$className}.xml", <<<XML
+                <EntityClassDefinition.{$className} __ref="{$uuid}">
+                    <Components><SAttachableComponentParams><AttachDef Type="Seat" SubType="Pilot"/></SAttachableComponentParams></Components>
+                </EntityClassDefinition.{$className}>
+                XML);
+        }
+
+        $prop = $this->writeFile('records/entity/screen_prop.xml', <<<XML
+            <EntityClassDefinition.SCREEN_PROP __ref="{$propUuid}"><Components/></EntityClassDefinition.SCREEN_PROP>
+            XML);
+        $loadout = [
+            'LeftPort' => [$missingUuid, 'LEFT_SEAT'],
+            'RightPort' => [$missingUuid, 'RIGHT_SEAT'],
+            'ReferencePort' => [$leftUuid, 'RIGHT_SEAT'],
+            'LegacyPort' => ['RIGHT_SEAT', ''],
+            'MissingNamePort' => ['RIGHT_SEAT', 'MISSING_SEAT'],
+            'NullReferencePort' => ['00000000-0000-0000-0000-000000000000', 'LEFT_SEAT'],
+            'PropPort' => [$propUuid, 'LEFT_SEAT'],
+        ];
+
+        if ($reverse) {
+            $loadout = array_reverse($loadout, true);
+        }
+
+        $entries = '';
+        $ports = '';
+
+        foreach ($loadout as $portName => [$reference, $className]) {
+            $ports .= "<SItemPortDef Name=\"{$portName}\"/>";
+            $entries .= "<SItemPortLoadoutEntryParams itemPortName=\"{$portName}\" entityClassReference=\"{$reference}\" entityClassName=\"{$className}\"/>";
+        }
+
+        $itemPaths['PARENT_SEAT'] = $this->writeFile('records/entity/parent_seat.xml', <<<XML
+            <EntityClassDefinition.PARENT_SEAT __ref="parent-seat">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Seat" SubType="Pilot"/></SAttachableComponentParams>
+                    <SItemPortContainerComponentParams><Ports>{$ports}</Ports></SItemPortContainerComponentParams>
+                </Components>
+            </EntityClassDefinition.PARENT_SEAT>
+            XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['EntityClassDefinition' => $itemPaths],
+            uuidToPathMap: [$leftUuid => $itemPaths['LEFT_SEAT'], $propUuid => $prop],
+        );
+
+        $this->initializeMinimalItemServices();
+
+        $entityPath = $this->writeFile('records/entity/test_fallback_ship.xml', <<<XML
+            <VehicleDefinition.TEST_FALLBACK_SHIP __ref="test-fallback-ship">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Vehicle"><Localization Name="Test Fallback Ship" Description="Test nested fallbacks."/></AttachDef></SAttachableComponentParams>
+                    <VehicleComponentParams vehicleDefinition="test_fallback_ship.xml"/>
+                    <SEntityComponentDefaultLoadoutParams>
+                        <loadout><SItemPortLoadoutManualParams><entries>
+                            <SItemPortLoadoutEntryParams itemPortName="seat_mount" entityClassName="PARENT_SEAT">
+                                <loadout><SItemPortLoadoutManualParams><entries>{$entries}</entries></SItemPortLoadoutManualParams></loadout>
+                            </SItemPortLoadoutEntryParams>
+                        </entries></SItemPortLoadoutManualParams></loadout>
+                    </SEntityComponentDefaultLoadoutParams>
+                </Components>
+            </VehicleDefinition.TEST_FALLBACK_SHIP>
+            XML);
+
+        $this->writeFile('Data/Scripts/Entities/Vehicles/Implementations/Xml/test_fallback_ship.xml', <<<'XML'
+            <Vehicle.TEST_FALLBACK_SHIP_IMPL>
+                <Parts><Part name="seat_mount"><ItemPort><Types><Type type="Seat" subtypes="Pilot"/></Types></ItemPort></Part></Parts>
+            </Vehicle.TEST_FALLBACK_SHIP_IMPL>
+            XML);
+
+        $vehicle = ServiceFactory::getVehicleService()->load($entityPath);
+
+        self::assertNotNull($vehicle);
+
+        $rootPorts = array_column(new Ship($vehicle)->toArray()['Loadout'], null, 'HardpointName');
+        $nestedPorts = array_column($rootPorts['seat_mount']['Loadout'], null, 'HardpointName');
+
+        $expected = [
+            'LeftPort' => ['LEFT_SEAT', $leftUuid],
+            'RightPort' => ['RIGHT_SEAT', $rightUuid],
+            'ReferencePort' => ['LEFT_SEAT', $leftUuid],
+            'LegacyPort' => ['RIGHT_SEAT', $rightUuid],
+            'NullReferencePort' => ['LEFT_SEAT', $leftUuid],
+        ];
+
+        self::assertSame(array_keys($loadout), array_keys($nestedPorts));
+
+        foreach ($expected as $portName => $item) {
+            self::assertSame($item, [$nestedPorts[$portName]['ClassName'], $nestedPorts[$portName]['UUID']], $portName);
+        }
+
+        self::assertArrayNotHasKey('ClassName', $nestedPorts['MissingNamePort']);
+        self::assertArrayNotHasKey('ClassName', $nestedPorts['PropPort']);
+    }
+
     public function test_to_array_strips_trailing_newline_from_localized_vehicle_name(): void
     {
         $manufacturerPath = $this->writeManufacturerFile();
