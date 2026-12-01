@@ -616,10 +616,10 @@ final class ShipIntegrationTest extends ScDataTestCase
         $rightUuid = '22222222-2222-4222-8222-222222222222';
         $missingUuid = '33333333-3333-4333-8333-333333333333';
         $propUuid = '44444444-4444-4444-8444-444444444444';
-        $items = [];
+        $itemPaths = [];
 
         foreach (['LEFT_SEAT' => $leftUuid, 'RIGHT_SEAT' => $rightUuid] as $className => $uuid) {
-            $items[$className] = $this->writeFile("records/entity/{$className}.xml", <<<XML
+            $itemPaths[$className] = $this->writeFile("records/entity/{$className}.xml", <<<XML
                 <EntityClassDefinition.{$className} __ref="{$uuid}">
                     <Components><SAttachableComponentParams><AttachDef Type="Seat" SubType="Pilot"/></SAttachableComponentParams></Components>
                 </EntityClassDefinition.{$className}>
@@ -651,7 +651,7 @@ final class ShipIntegrationTest extends ScDataTestCase
             $entries .= "<SItemPortLoadoutEntryParams itemPortName=\"{$portName}\" entityClassReference=\"{$reference}\" entityClassName=\"{$className}\"/>";
         }
 
-        $items['PARENT_SEAT'] = $this->writeFile('records/entity/parent_seat.xml', <<<XML
+        $itemPaths['PARENT_SEAT'] = $this->writeFile('records/entity/parent_seat.xml', <<<XML
             <EntityClassDefinition.PARENT_SEAT __ref="parent-seat">
                 <Components>
                     <SAttachableComponentParams><AttachDef Type="Seat" SubType="Pilot"/></SAttachableComponentParams>
@@ -661,8 +661,8 @@ final class ShipIntegrationTest extends ScDataTestCase
             XML);
 
         $this->writeCacheFiles(
-            classToPathMap: ['EntityClassDefinition' => $items],
-            uuidToPathMap: [$leftUuid => $items['LEFT_SEAT'], $propUuid => $prop],
+            classToPathMap: ['EntityClassDefinition' => $itemPaths],
+            uuidToPathMap: [$leftUuid => $itemPaths['LEFT_SEAT'], $propUuid => $prop],
         );
 
         $this->initializeMinimalItemServices();
@@ -694,7 +694,7 @@ final class ShipIntegrationTest extends ScDataTestCase
         self::assertNotNull($vehicle);
 
         $rootPorts = array_column(new Ship($vehicle)->toArray()['Loadout'], null, 'HardpointName');
-        $installed = array_column($rootPorts['seat_mount']['Loadout'], null, 'HardpointName');
+        $nestedPorts = array_column($rootPorts['seat_mount']['Loadout'], null, 'HardpointName');
 
         $expected = [
             'LeftPort' => ['LEFT_SEAT', $leftUuid],
@@ -704,14 +704,14 @@ final class ShipIntegrationTest extends ScDataTestCase
             'NullReferencePort' => ['LEFT_SEAT', $leftUuid],
         ];
 
-        self::assertSame(array_keys($loadout), array_keys($installed));
+        self::assertSame(array_keys($loadout), array_keys($nestedPorts));
 
         foreach ($expected as $portName => $item) {
-            self::assertSame($item, [$installed[$portName]['ClassName'], $installed[$portName]['UUID']], $portName);
+            self::assertSame($item, [$nestedPorts[$portName]['ClassName'], $nestedPorts[$portName]['UUID']], $portName);
         }
 
-        self::assertArrayNotHasKey('ClassName', $installed['MissingNamePort']);
-        self::assertArrayNotHasKey('ClassName', $installed['PropPort']);
+        self::assertArrayNotHasKey('ClassName', $nestedPorts['MissingNamePort']);
+        self::assertArrayNotHasKey('ClassName', $nestedPorts['PropPort']);
     }
 
     public function test_to_array_strips_trailing_newline_from_localized_vehicle_name(): void

@@ -23,7 +23,7 @@ trait ItemResolutionTrait
      */
     private function resolveItem(?string $classReference, ?string $className): ?EntityClassDefinition
     {
-        $cacheKey = serialize([$classReference, $className]);
+        $cacheKey = serialize([$this->itemService->isReferenceHydrationEnabled(), $classReference, $className]);
 
         if (isset($this->itemCache[$cacheKey])) {
             return $this->itemCache[$cacheKey];
