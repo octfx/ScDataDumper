@@ -107,10 +107,7 @@ final class InventoryContainerResolver
 
         $hasPrefix = array_any(self::PERSONAL_STORAGE_PREFIXES, fn ($prefix) => str_starts_with($className, $prefix));
 
-        if (! $hasPrefix && $entity->get(
-            'Components[SCItemInventoryContainerComponentParams]/SInteractionStateMachineParams/StateTypes/'
-            .'SInteractionStateType[@StateTypeName="PersonalStorageStates"]/StateModifiers/InventoryStateModifier'
-        ) === null) {
+        if (! $hasPrefix && ! $entity->hasPersonalStorageState()) {
             return [null, 0.0];
         }
 

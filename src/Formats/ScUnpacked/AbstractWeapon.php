@@ -65,7 +65,7 @@ abstract class AbstractWeapon extends BaseFormat
         foreach ($weapon->get('fireActions')?->children() as $action) {
             $isFirstModeGroup = $out['Modes'] === [];
 
-            foreach ($this->expandFireAction($action) as $fireAction) {
+            foreach ($this->expandFireAction($action) as [$fireAction, $isAuthoredDefault]) {
                 $mode = new WeaponMode($fireAction);
                 if (! $mode->canTransform()) {
                     continue;
@@ -159,7 +159,7 @@ abstract class AbstractWeapon extends BaseFormat
                     $mode['ChargeModifier'] = $chargeContext['Modifier'];
                 }
 
-                if ($isFirstModeGroup && $authoredDefaultModeIndex === null && $fireAction->getNode()->parentNode?->nodeName === 'defaultWeaponAction') {
+                if ($isFirstModeGroup && $authoredDefaultModeIndex === null && $isAuthoredDefault) {
                     $authoredDefaultModeIndex = count($out['Modes']);
                 }
 
@@ -171,28 +171,22 @@ abstract class AbstractWeapon extends BaseFormat
         return $this->removeNullValues($out);
     }
 
-    /**
-     * Dynamic-condition wrappers like Volt weapons hide the real fire actions inside conditionalWeaponActions ... weaponAction and defaultWeaponAction.
-     * This flattens them so each inner action becomes its own mode.
-     *
-     * @return list<Element>
-     */
     private function expandFireAction(Element $action): array
     {
         if ($action->nodeName !== 'SWeaponActionDynamicConditionParams') {
-            return [$action];
+            return [[$action, false]];
         }
 
         $actions = [];
 
         foreach ($action->get('conditionalWeaponActions')?->children() ?? [] as $conditional) {
             foreach ($conditional->get('weaponAction')?->children() ?? [] as $inner) {
-                $actions[] = $inner;
+                $actions[] = [$inner, false];
             }
         }
 
         foreach ($action->get('defaultWeaponAction')?->children() ?? [] as $inner) {
-            $actions[] = $inner;
+            $actions[] = [$inner, true];
         }
 
         return $actions;

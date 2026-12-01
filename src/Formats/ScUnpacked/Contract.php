@@ -8,6 +8,7 @@ use Octfx\ScDataDumper\DocumentTypes\Contract\ContractEntry;
 use Octfx\ScDataDumper\DocumentTypes\Contract\ContractGeneratorRecord;
 use Octfx\ScDataDumper\DocumentTypes\Contract\ContractHandler;
 use Octfx\ScDataDumper\DocumentTypes\Contract\ContractResultBlock;
+use Octfx\ScDataDumper\DocumentTypes\Contract\HaulingOrderReferences;
 use Octfx\ScDataDumper\DocumentTypes\Contract\MissionPropertyOverride;
 use Octfx\ScDataDumper\DocumentTypes\Contract\PropertyOverride\AINameValue;
 use Octfx\ScDataDumper\DocumentTypes\Contract\PropertyOverride\BooleanValue;
@@ -996,9 +997,9 @@ final class Contract extends BaseFormat
         }
         $propCount = count($ops);
 
-        $cargoHex = $this->extractObjectiveRefHex($route->get('haulingOrdersProperty@value'));
-        $pickupHex = $this->extractObjectiveRefHex($route->get('pickUpLocation@value'));
-        $dropoffHex = $this->extractObjectiveRefHex($route->get('dropOffLocation@value'));
+        $cargoHex = HaulingOrderReferences::parseObjectivePropertyReference($route->get('haulingOrdersProperty@value'));
+        $pickupHex = HaulingOrderReferences::parseObjectivePropertyReference($route->get('pickUpLocation@value'));
+        $dropoffHex = HaulingOrderReferences::parseObjectivePropertyReference($route->get('dropOffLocation@value'));
 
         if ($cargoHex === null) {
             return null;
@@ -1030,15 +1031,6 @@ final class Contract extends BaseFormat
         }
 
         return null;
-    }
-
-    private function extractObjectiveRefHex(?string $ref): ?int
-    {
-        if ($ref === null || ! preg_match('/ObjectiveProperty_Referenced\[([0-9A-Fa-f]+)\]/', $ref, $m)) {
-            return null;
-        }
-
-        return hexdec($m[1]);
     }
 
     private function objectiveRefValid(int $hex, int $base, int $count): bool
@@ -1265,7 +1257,7 @@ final class Contract extends BaseFormat
         ItemService $itemService,
         FoundryLookupService $lookup,
     ): array {
-        $varName = $this->resolveObjectiveMissionItemVariable($node, $overrides);
+        $varName = HaulingOrderReferences::resolveMissionItemVariable($node, $overrides);
 
         if ($varName === null) {
             return [];
@@ -1318,126 +1310,6 @@ final class Contract extends BaseFormat
         }
 
         return [];
-    }
-
-    private function resolveObjectiveMissionItemVariable(Element $order, array $overrides): ?string
-    {
-        $itemRef = $order->get('item@value');
-        $item = is_string($itemRef) ? $this->extractObjectiveRefHex($itemRef) : null;
-        $properties = $order->getAll('ancestor::ObjectiveToken/properties/ObjectiveProperty_Referenced');
-
-        if ($item === null || $properties === []) {
-            return null;
-        }
-
-        $references = [];
-
-        foreach ($order->getAll('ancestor::ObjectiveHandler_Hauling//*[@value]') as $field) {
-            $value = $field->get('@value');
-            $reference = is_string($value) ? $this->extractObjectiveRefHex($value) : null;
-
-            if ($reference === null) {
-                continue;
-            }
-
-            $isMissionItem = match ($field->nodeName) {
-                'item' => true,
-                'pickUpLocation', 'dropOffLocation', 'organization', 'haulingLimitProperty' => false,
-                default => null,
-            };
-            $references[] = [$reference, $isMissionItem];
-        }
-
-        if ($references === []) {
-            return null;
-        }
-
-        $propertyKinds = [];
-
-        foreach ($overrides as $override) {
-            $name = $override->getMissionVariableName();
-            $type = $override->getValueTypeName();
-
-            if ($name !== null && $type !== null) {
-                $propertyKinds[$name][(int) ($type === 'MissionPropertyValue_MissionItem')] = true;
-            }
-        }
-
-        $declaredTypes = $this->getReferencedMissionPropertyTypes($order);
-        $kindsByIndex = [];
-
-        foreach ($properties as $index => $property) {
-            $name = $property->get('@missionVariableName');
-            $kinds = is_string($name) ? ($propertyKinds[$name] ?? []) : [];
-            $value = $property->get('property@value');
-            $reference = is_string($value) ? $this->parseMissionPropertyReference($value) : null;
-
-            if ($reference !== null && isset($declaredTypes[$reference])) {
-                $kinds[(int) ($declaredTypes[$reference] === 'MissionPropertyValue_MissionItem')] = true;
-            }
-
-            $kindsByIndex[$index] = $kinds;
-        }
-
-        $indices = array_column($references, 0);
-        $latestBase = min($indices);
-        $earliestBase = max(0, max($indices) - count($properties) + 1);
-        $base = null;
-
-        for ($candidate = $earliestBase; $candidate <= $latestBase; $candidate++) {
-            foreach ($references as [$reference, $isMissionItem]) {
-                $kinds = $kindsByIndex[$reference - $candidate];
-
-                if ($isMissionItem !== null && $kinds !== [] && ! isset($kinds[(int) $isMissionItem])) {
-                    continue 2;
-                }
-            }
-
-            if ($base !== null) {
-                return null;
-            }
-
-            $base = $candidate;
-        }
-
-        if ($base === null) {
-            return null;
-        }
-
-        $name = $properties[$item - $base]->get('@missionVariableName');
-
-        return is_string($name) ? $name : null;
-    }
-
-    private function getReferencedMissionPropertyTypes(Element $order): array
-    {
-        $properties = $order->getAll('ancestor::ObjectiveToken/../../contractProperties/MissionProperty');
-        $references = [];
-
-        foreach ($order->getAll('ancestor::ObjectiveToken/../ObjectiveToken/properties/ObjectiveProperty_Referenced/property@value') as $value) {
-            $index = is_string($value) ? $this->parseMissionPropertyReference($value) : null;
-
-            if ($index !== null) {
-                $references[] = $index;
-            }
-        }
-
-        if ($references === [] || max($references) - min($references) + 1 !== count($properties)) {
-            return [];
-        }
-
-        $base = min($references);
-        $types = [];
-
-        foreach ($properties as $index => $property) {
-            $value = $property->get('value/*');
-
-            if ($value instanceof Element) {
-                $types[$index + $base] = $value->nodeName;
-            }
-        }
-
-        return $types;
     }
 
     /**
@@ -1509,7 +1381,7 @@ final class Contract extends BaseFormat
 
             if ($value instanceof HaulingOrdersValue) {
                 foreach ($value->getOrders() as $order) {
-                    $reference = $this->parseMissionPropertyReference($order['missionItem']);
+                    $reference = HaulingOrderReferences::parseMissionPropertyReference($order['missionItem']);
 
                     if ($reference !== null) {
                         $references[] = $reference;
@@ -1519,15 +1391,6 @@ final class Contract extends BaseFormat
         }
 
         return $references;
-    }
-
-    private function parseMissionPropertyReference(?string $reference): ?int
-    {
-        if ($reference === null || ! preg_match('/^MissionProperty\[([0-9A-Fa-f]+)\]$/', $reference, $matches)) {
-            return null;
-        }
-
-        return hexdec($matches[1]);
     }
 
     private function computeHandlerPropertyBaseOffset(array $handlerProperties): ?int
@@ -1577,7 +1440,7 @@ final class Contract extends BaseFormat
 
     private function resolveMissionItemRef(array $order, array $cargoSlots): array
     {
-        $reference = $this->parseMissionPropertyReference($order['mission_item_ref'] ?? null);
+        $reference = HaulingOrderReferences::parseMissionPropertyReference($order['mission_item_ref'] ?? null);
 
         if ($reference === null) {
             return [$order];

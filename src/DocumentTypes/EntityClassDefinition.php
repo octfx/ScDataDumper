@@ -384,6 +384,14 @@ class EntityClassDefinition extends RootDocument
         return $container instanceof InventoryContainer ? $container : null;
     }
 
+    public function hasPersonalStorageState(): bool
+    {
+        return $this->get(
+            'Components[SCItemInventoryContainerComponentParams]/SInteractionStateMachineParams/StateTypes/'
+            .'SInteractionStateType[@StateTypeName="PersonalStorageStates"]/StateModifiers/InventoryStateModifier'
+        ) !== null;
+    }
+
     public function getManufacturerReference(): ?string
     {
         return $this->get('Components/VehicleComponentParams@manufacturer')

@@ -483,6 +483,32 @@ final class ContractTest extends ScDataTestCase
         ], array_map(static fn (array $order): array => [$order['UUID'], $order['MinAmount']], $orders));
     }
 
+    public function test_missingperson_destroyitems_courier_uses_authored_order_tag_selectors(): void
+    {
+        $templateUuid = '5223bd58-67df-479f-b169-7b051a355d2a';
+        $templatePath = $this->writeFile(
+            'Data/Libs/Foundry/Records/contracts/contracttemplates/missingperson_destroyitems_courier.xml',
+            file_get_contents(__DIR__.'/../../Fixtures/xml/contracts/missingperson_destroyitems_courier.xml'),
+        );
+
+        $this->writeCacheFiles(uuidToPathMap: [$templateUuid => $templatePath]);
+        $this->bootServices();
+
+        $record = new ContractGeneratorRecord;
+
+        $record->loadXML('<ContractGenerator.Test><generators><ContractGeneratorHandler_List><contracts><Contract template="'.$templateUuid.'" /></contracts></ContractGeneratorHandler_List></generators></ContractGenerator.Test>');
+
+        $handler = $record->getHandlers()[0];
+        $contract = new Contract($handler->getContracts()[0], $handler, $record);
+        $orders = $contract->toArray()['HaulingOrders'] ?? [];
+
+        self::assertSame(array_fill(0, 5, 'MissionItem'), array_column($orders, 'Kind'));
+        self::assertSame(array_fill(0, 5, [
+            ['PositiveTags' => [['UUID' => '37ba7ad8-8553-45df-a84b-c49eb6ebb7a6']]],
+            ['PositiveTags' => [['UUID' => '5e11a544-7fea-4160-b2bf-98c6cf9ee9df']]],
+        ]), array_column($orders, 'TagSearchTerms'));
+    }
+
     public function test_courier_multitosingle_keeps_item_binding_when_objective_names_differ(): void
     {
         $templateUuid = '693113dc-4162-415d-95c3-0e5129d94534';
