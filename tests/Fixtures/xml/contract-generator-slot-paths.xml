@@ -1,0 +1,55 @@
+<ContractGenerator.SlotPaths __type="ContractGenerator" __ref="ee000000-0000-0000-0000-000000000081" __path="libs/foundry/records/contracts/contractgenerator/slot_paths.xml">
+    <generators>
+        <ContractGeneratorHandler_List __slot="1">
+            <contracts>
+                <Contract __slot="2" id="ee000000-0000-0000-0000-000000000082">
+                    <paramOverrides><propertyOverrides>
+                        <MissionProperty __slot="3" missionVariableName="SharedSpawn">
+                            <value><MissionPropertyValue_EntitySpawnDescriptions><spawnDescriptions>
+                                <SpawnDescription_EntityGroup Name="First"><entities><SpawnDescription_EntityOptions><options>
+                                    <SpawnDescription_Entity amount="3" />
+                                </options></SpawnDescription_EntityOptions></entities></SpawnDescription_EntityGroup>
+                            </spawnDescriptions></MissionPropertyValue_EntitySpawnDescriptions></value>
+                        </MissionProperty>
+                    </propertyOverrides></paramOverrides>
+                </Contract>
+                <Contract __slot="4" id="ee000000-0000-0000-0000-000000000083">
+                    <paramOverrides><propertyOverrides>
+                        <MissionProperty __slot="3" missionVariableName="SharedSpawn">
+                            <value><MissionPropertyValue_EntitySpawnDescriptions><spawnDescriptions>
+                                <SpawnDescription_EntityGroup Name="Second"><entities><SpawnDescription_EntityOptions><options>
+                                    <SpawnDescription_Entity amount="7" />
+                                </options></SpawnDescription_EntityOptions></entities></SpawnDescription_EntityGroup>
+                            </spawnDescriptions></MissionPropertyValue_EntitySpawnDescriptions></value>
+                        </MissionProperty>
+                        <WrongProperty __slot="8">
+                            <value><MissionPropertyValue_EntitySpawnDescriptions><spawnDescriptions>
+                                <SpawnDescription_EntityGroup Name="Wrong"><entities><SpawnDescription_EntityOptions><options>
+                                    <SpawnDescription_Entity amount="9" />
+                                </options></SpawnDescription_EntityOptions></entities></SpawnDescription_EntityGroup>
+                            </spawnDescriptions></MissionPropertyValue_EntitySpawnDescriptions></value>
+                        </WrongProperty>
+                    </propertyOverrides></paramOverrides>
+                </Contract>
+                <Contract __slot="5" id="ee000000-0000-0000-0000-000000000084" template="ee000000-0000-0000-0000-000000000085">
+                    <paramOverrides><propertyOverrides>
+                        <MissionProperty __slot="0" missionVariableName="CombinedSpawns">
+                            <value><MissionPropertyValue_CombinedDataSetEntries><dataSetEntryProperties>
+                                <MissionProperty value="ContractGenerator.SlotPaths.generators[1].contracts[4].paramOverrides.propertyOverrides[3]" friendlyValue="SharedSpawn" />
+                                <MissionProperty missionVariableName="LocalSpawn">
+                                    <value><MissionPropertyValue_EntitySpawnDescriptions><spawnDescriptions>
+                                        <SpawnDescription_EntityGroup Name="Inline"><entities><SpawnDescription_EntityOptions><options>
+                                            <SpawnDescription_Entity amount="5" />
+                                        </options></SpawnDescription_EntityOptions></entities></SpawnDescription_EntityGroup>
+                                    </spawnDescriptions></MissionPropertyValue_EntitySpawnDescriptions></value>
+                                </MissionProperty>
+                                <MissionProperty value="ContractGenerator.SlotPaths.generators[1].contracts[2].paramOverrides.propertyOverrides[3]" friendlyValue="SharedSpawn" />
+                                <MissionProperty value="ContractGenerator.SlotPaths.generators[1].contracts[4].paramOverrides.propertyOverrides[3]" friendlyValue="SharedSpawn" />
+                            </dataSetEntryProperties></MissionPropertyValue_CombinedDataSetEntries></value>
+                        </MissionProperty>
+                    </propertyOverrides></paramOverrides>
+                </Contract>
+            </contracts>
+        </ContractGeneratorHandler_List>
+    </generators>
+</ContractGenerator.SlotPaths>

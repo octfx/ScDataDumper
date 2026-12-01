@@ -132,6 +132,38 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame(['InstanceLifeTime' => 15, 'InstanceLifeTimeVariation' => 5], $contract['Lifetime']);
     }
 
+    #[TestWith([[], [['Second', 7], ['Inline', 5], ['First', 3], ['Second', 7]]], 'explicit source slots')]
+    #[TestWith([[' __slot="1"' => '', 'generators[1]' => 'generators[0]'], [['Inline', 5]]], 'unmarked handler')]
+    #[TestWith([[' __slot="3"' => '', 'propertyOverrides[3]' => 'propertyOverrides[0]'], [['Inline', 5]]], 'unmarked properties')]
+    #[TestWith([['__slot="4"' => '__slot="2"'], [['Inline', 5]]], 'missing and duplicate contract slots')]
+    #[TestWith([['propertyOverrides[3]' => 'propertyOverrides[8]'], [['Inline', 5]]], 'wrong property type')]
+    #[TestWith([['value="ContractGenerator.SlotPaths.' => 'value="ContractGenerator.Other.'], [['Inline', 5]]], 'foreign generator')]
+    #[TestWith([['ContractGenerator.SlotPaths.generators[1].contracts[4].paramOverrides.propertyOverrides[3]' => 'MissionProperty[001E]'], [['Inline', 5], ['First', 3]]], 'opaque pointer')]
+    public function test_exports_only_shared_spawn_properties_with_proven_slots(array $replacements, array $expected): void
+    {
+        $fixture = file_get_contents(__DIR__.'/../Fixtures/xml/contract-generator-slot-paths.xml');
+
+        self::assertIsString($fixture);
+
+        $this->writeFile('Data/libs/foundry/records/contracts/contractgenerator/slot_paths.xml', strtr($fixture, $replacements));
+        $this->writeFile('Data/libs/foundry/records/contracts/contracttemplates/slot_paths.xml', <<<'XML'
+        <ContractTemplate.SlotPaths __ref="ee000000-0000-0000-0000-000000000085">
+            <contractProperties><MissionProperty><value><MissionPropertyValue_CombinedDataSetEntries>
+                <dataSetEntryProperties>
+                    <MissionProperty value="ContractGenerator.SlotPaths.generators[1].contracts[4].paramOverrides.propertyOverrides[3]" friendlyValue="SharedSpawn" />
+                </dataSetEntryProperties>
+            </MissionPropertyValue_CombinedDataSetEntries></value></MissionProperty></contractProperties>
+        </ContractTemplate.SlotPaths>
+        XML);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+        $this->loadContracts();
+
+        $rows = $this->readJsonFile('contracts/ee000000-0000-0000-0000-000000000084.json')['EntitySpawns'];
+
+        self::assertSame($expected, array_map(static fn (array $row): array => [$row['GroupName'], $row['Amount']], $rows));
+    }
+
     public function test_northrock_exports_direct_certification_and_negative_tag_as_separate_gates(): void
     {
         $northRockUuid = '1096135f-98fd-4b6f-9258-6f2f5a37b76f';

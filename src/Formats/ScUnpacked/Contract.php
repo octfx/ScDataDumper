@@ -45,6 +45,8 @@ final class Contract extends BaseFormat
 
     private ?array $haulingCargoSlots = null;
 
+    private ?array $resolvedOverrides = null;
+
     /**
      * @param  array<string, list<array{uuid: string, title: ?string, debug_name: ?string}>>  $chainIndex
      */
@@ -62,25 +64,31 @@ final class Contract extends BaseFormat
      */
     private function getAllOverrides(): array
     {
-        $raw = array_merge(
-            $this->handler->getContractParamPropertyOverrides(),
-            $this->getTemplatePropertyOverrides(),
-            $this->entry->getPropertyOverrides(),
-        );
+        if ($this->resolvedOverrides !== null) {
+            return $this->resolvedOverrides;
+        }
 
+        $resolve = $this->record->resolveDataSetEntryProperty(...);
+        $sources = [
+            [$this->handler->getContractParamPropertyOverrides(), $resolve],
+            [$this->getTemplatePropertyOverrides(), null],
+            [$this->entry->getPropertyOverrides(), $resolve],
+        ];
         $flat = [];
 
-        foreach ($raw as $override) {
-            $value = $override->getValue();
+        foreach ($sources as [$overrides, $resolver]) {
+            foreach ($overrides as $override) {
+                $value = $override->getValue();
 
-            if ($value instanceof CombinedDataSetEntriesValue) {
-                array_push($flat, ...$value->getProperties());
-            } else {
-                $flat[] = $override;
+                if ($value instanceof CombinedDataSetEntriesValue) {
+                    array_push($flat, ...$value->getProperties($resolver));
+                } else {
+                    $flat[] = $override;
+                }
             }
         }
 
-        return $flat;
+        return $this->resolvedOverrides = $flat;
     }
 
     /**
@@ -138,6 +146,7 @@ final class Contract extends BaseFormat
 
     public function toArray(): ?array
     {
+        $this->resolvedOverrides = null;
         $results = $this->entry->getResults();
 
         $meta = $this->buildMeta();

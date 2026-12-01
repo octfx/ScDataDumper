@@ -50,6 +50,16 @@ Reserve `Game2/` for generated files in upstream imports.
 A rebuild refuses to replace a tree that contains unowned files.
 Use a separate import directory for the legacy workflow.
 
+### Shared contract properties
+
+`unforge.cli --paths Data/Game2.dcb` writes owner paths for weak pointers when it can find their targets.
+ScDataDumper follows paths to shared properties within the same contract generator when the XML identifies each source slot.
+Each requested element under `generators`, `contracts`, and `paramOverrides/propertyOverrides` needs a unique `__slot` attribute.
+This attribute is the zero-based slot in the source array, not the position in the XML.
+
+Stock v5.0.5 does not write `__slot`. The `--paths` option alone does not recover the missing spawn rows.
+Use the legacy import if you need those rows and your XML does not include source slots.
+
 ## Non-Docker installation
 
 ```shell
