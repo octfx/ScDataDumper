@@ -4,7 +4,6 @@ namespace Octfx\ScDataDumper\Formats\ScUnpacked;
 
 use Illuminate\Support\Arr;
 use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
-use Octfx\ScDataDumper\DocumentTypes\SCItemManufacturer;
 use Octfx\ScDataDumper\Formats\BaseFormat;
 use Octfx\ScDataDumper\Formats\LazyFormat;
 use Octfx\ScDataDumper\Formats\ScUnpacked\Concerns\ResolvesEventSource;
@@ -25,7 +24,6 @@ final class Item extends BaseFormat
     {
         $attach = $this->get();
 
-        /** @var SCItemManufacturer|null $manufacturer */
         $manufacturer = $this->item->getManufacturer();
 
         $defaultManufacturer = [
