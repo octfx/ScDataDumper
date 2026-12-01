@@ -49,6 +49,14 @@ class EntityClassDefinition extends RootDocument
         return $turret->get("movementList/{$joint}[$pitch and normalize-space(@jointName) and @jointName != ../{$joint}[$yaw and normalize-space(@jointName)]/@jointName]") !== null;
     }
 
+    public function hasStandingWeaponMountArticulation(): bool
+    {
+        $joint = 'SCMountRotationAxisParams[normalize-space(@jointName)]/@jointName';
+
+        return $this->get("Components/SCEntityWeaponMountParams[pitchAxis/{$joint} != yawAxis/{$joint}]") !== null
+            && $this->get("Components/SActorUsableParams/useSlots/UsableUseSlot[@available='1']/useChannelInstances/UsableUseChannelInstance[@isEnabled='1']/alignmentSlots/PointAlignmentSlot[@available='1' and @canPlayerUse='1' and @stance='Stand']") !== null;
+    }
+
     public function hasTurretParameters(): bool
     {
         return $this->get('Components/SCItemTurretParams') !== null;
