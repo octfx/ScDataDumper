@@ -62,16 +62,11 @@ final class TractorBeam extends BaseFormat
 
     public function canTransform(): bool
     {
-        if ($this->item === null) {
+        if (! parent::canTransform()) {
             return false;
         }
 
-        $type = $this->item->getAttachType();
-
-        if ($type === 'SalvageHead' && ! str_contains($this->item->getClassName(), '_TractorBeam_') && ! str_contains($this->item->getClassName(), '_TowingBeam_')) {
-            return false;
-        }
-
-        return parent::canTransform();
+        return $this->item->getAttachType() !== 'SalvageHead'
+            || ! $this->has('Components/SCItemWeaponComponentParams/fireActions/SWeaponActionFireSalvageRepairParams');
     }
 }
