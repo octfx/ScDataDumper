@@ -19,6 +19,16 @@ final class MountingPositionBuilder
         'emp' => 'Device', 'salvagefieldemitter' => 'Tool',
     ];
 
+    private const CAMERA_ONLY_ASSEMBLY_UUIDS = [
+        '0de812e9-3003-4d7d-858c-51d16cfdb0de',
+        '30e5fb7f-35c1-47af-92b9-0ebca8200464',
+        'a587ba9e-7cc9-49c8-bf63-d6bae4a8a9b8',
+        'b854cb5f-38f1-435c-9d7a-3335a75f861f',
+        'c765234f-2f12-4027-81cb-32601ac81b7d',
+        'dbd219ff-eca1-4e6b-8426-783f119e102a',
+        'e24dc01c-60df-4687-8010-c2fe558212ff',
+    ];
+
     public function __construct(
         private readonly WeaponDpsAggregator $weaponStats = new WeaponDpsAggregator(new StandardisedPartWalker),
     ) {}
@@ -84,6 +94,8 @@ final class MountingPositionBuilder
         }
 
         $mount = $this->mountType($type);
+        $isCameraOnlyAssembly = $mount === 'Turret' && in_array($entry['UUID'] ?? null, self::CAMERA_ONLY_ASSEMBLY_UUIDS, true);
+
         // Hull extensions host their own ports rather than carrying those assemblies as payload.
         $extendsHull = in_array($type, ['attachedpart.undefined', 'container.cargo', 'module.undefined'], true);
 
@@ -93,7 +105,8 @@ final class MountingPositionBuilder
             }
         }
 
-        if ($mount === null && ! array_any($port['Types'] ?? [], fn ($type) => $this->mountType($type) !== null)) {
+        if (($mount === null || $isCameraOnlyAssembly)
+            && ! array_any($port['Types'] ?? [], fn ($type) => $this->mountType($type) !== null)) {
             return;
         }
 
@@ -115,7 +128,7 @@ final class MountingPositionBuilder
         if ($mount === 'Turret') {
             $assembly = isset($entry['UUID']) ? ServiceFactory::getItemService()->getByReference($entry['UUID']) : null;
 
-            if ($assembly?->hasDoorParameters()) {
+            if ($isCameraOnlyAssembly || $assembly?->hasDoorParameters()) {
                 $mount = null;
                 $role = null;
             } elseif ($type === 'turret.ballturret' && $assembly !== null && ! $assembly->hasTurretParameters()) {

@@ -316,14 +316,14 @@ final class MountingPositionFleetTest extends TestCase
     {
         $candidate = $this->fleetDirectory('SC_MOUNTING_CANDIDATE');
         $witnesses = [
-            'misc_reliant_mako' => 'loadout.26',
-            'misc_reliant_sen' => 'loadout.26',
-            'rsi_polaris' => 'loadout.204',
-            'rsi_polaris_collector_military' => 'loadout.204',
-            'rsi_scorpius_antares' => 'loadout.36',
+            ['aegs_idris_m', 'loadout.164'],
+            ['aegs_idris_m', 'loadout.165'],
+            ['aegs_idris_p_fw_25', 'loadout.172'],
+            ['crus_starlifter_a2', 'loadout.134'],
+            ['crus_starlifter_a2_collector_military', 'loadout.134'],
         ];
 
-        foreach ($witnesses as $hull => $id) {
+        foreach ($witnesses as [$hull, $id]) {
             $actual = $this->readDump("$candidate/$hull.json");
             $positions = array_column($actual['MountingPositions'], null, 'PortId');
             $loadout = [];
@@ -426,6 +426,7 @@ final class MountingPositionFleetTest extends TestCase
 
         foreach (glob("$baseline/*.json") as $path) {
             $file = basename($path);
+            $hasIneligibleHangarCamera = in_array($file, ['rsi_polaris.json', 'rsi_polaris_collector_military.json'], true);
             $source = [];
             $dump = $this->readDump($path);
             $this->indexLoadoutForRead($dump['Loadout'] ?? [], $source);
@@ -470,7 +471,8 @@ final class MountingPositionFleetTest extends TestCase
                 }
 
                 $legacyIdentity = $this->turretIdentity($entry['HardpointName'] ?? null, $entry['ClassName'] ?? null);
-                $eligible = $isIndependent && $base !== 'quantuminterdictiongenerator'
+                $isIneligibleHangarCamera = $hasIneligibleHangarCamera && $id === 'loadout.204';
+                $eligible = $isIndependent && $base !== 'quantuminterdictiongenerator' && ! $isIneligibleHangarCamera
                     && (isset($entry['UUID']) || ($entry['Editable'] ?? false) || isset($legacy[$legacyIdentity]))
                     && (in_array($base, $mountTypes, true) || array_intersect($compatible, $mountTypes) !== []);
                 $rows = $positions[$id] ?? [];
@@ -579,11 +581,6 @@ final class MountingPositionFleetTest extends TestCase
             ['crus_starlifter_a2_collector_military', 'loadout.134', '0a7f69a5-be49-4afb-9fd5-9177b541550e'],
             ['drak_cutlass_red', 'loadout.46', 'a1b8ef62-25b0-4ece-a01d-9272219d4a2a'],
             ['drak_cutlass_red_bis2950', 'loadout.46', 'a1b8ef62-25b0-4ece-a01d-9272219d4a2a'],
-            ['misc_starlancer_tac', 'loadout.99', 'e24dc01c-60df-4687-8010-c2fe558212ff'],
-            ['misc_starlancer_tac_collector_military', 'loadout.99', 'e24dc01c-60df-4687-8010-c2fe558212ff'],
-            ['rsi_perseus', 'loadout.24', 'dbd219ff-eca1-4e6b-8426-783f119e102a'],
-            ['rsi_polaris', 'loadout.20', 'c765234f-2f12-4027-81cb-32601ac81b7d'],
-            ['rsi_polaris_collector_military', 'loadout.20', 'c765234f-2f12-4027-81cb-32601ac81b7d'],
         ];
 
         foreach ($witnesses as [$hull, $id, $uuid]) {

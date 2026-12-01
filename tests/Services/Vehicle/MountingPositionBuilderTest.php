@@ -72,7 +72,7 @@ final class MountingPositionBuilderTest extends ScDataTestCase
 
     public function test_empty_remote_housing_is_classified_without_inventing_a_route(): void
     {
-        $uuid = '30e5fb7f-35c1-47af-92b9-0ebca8200464';
+        $uuid = '11111111-1111-4111-8111-111111111111';
         $path = $this->writeFile('Game2/libs/foundry/records/housing.xml', <<<XML
             <EntityClassDefinition.Housing __type="EntityClassDefinition" __ref="$uuid">
                 <Components>
