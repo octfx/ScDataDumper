@@ -19,14 +19,6 @@ final class MountingPositionBuilder
         'emp' => 'Device', 'salvagefieldemitter' => 'Tool',
     ];
 
-    private const DOOR_TURRET_UUIDS = [
-        '1fc0f4a0-efb6-4562-90d4-df9661c74fea',
-        '6dcd3145-0fe4-4082-bf11-970d78d793b5',
-        'ec1414ad-644c-43f8-9680-65944f2de131',
-        '1ac2d0ab-61bf-4068-98f8-f19f3325dc71',
-        'e95f9256-e32c-4e7c-ae1c-4db28ca47ad9',
-    ];
-
     public function __construct(
         private readonly WeaponDpsAggregator $weaponStats = new WeaponDpsAggregator(new StandardisedPartWalker),
     ) {}
@@ -168,14 +160,9 @@ final class MountingPositionBuilder
             $role = null;
         }
 
-        if ($type === 'weaponmount.weaponcontrol' && isset($entry['UUID'])
-            && in_array(strtolower($entry['UUID']), self::DOOR_TURRET_UUIDS, true)
-            && ServiceFactory::getItemService()->getByReference($entry['UUID'])?->hasWeaponMountArticulationAndStandingPlayerUse()) {
-            $mount = 'Turret';
-
-            if ($role === 'Autonomous') {
-                $role = null;
-            }
+        if ($type === 'weaponmount.weaponcontrol' && $role === null) {
+            $assembly = isset($entry['UUID']) ? ServiceFactory::getItemService()->getByReference($entry['UUID']) : null;
+            $mount = $assembly?->hasWeaponMountArticulationAndStandingPlayerUse() ? 'Turret' : null;
         }
 
         $id = $entry['PortId'];

@@ -11,15 +11,15 @@ use PHPUnit\Framework\Attributes\TestWith;
 
 final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
 {
-    private const ASGARD_LEFT = '1fc0f4a0-efb6-4562-90d4-df9661c74fea';
+    private const MOUNT_UUID = '11111111-1111-4111-8111-111111111111';
 
-    #[TestWith([self::ASGARD_LEFT, true, 3], 'Asgard mount with installed controller')]
-    #[TestWith(['ec1414ad-644c-43f8-9680-65944f2de131', false, 1], 'Steel mount with empty controller socket')]
-    #[TestWith(['6DCD3145-0FE4-4082-BF11-970D78D793B5', null, 3], 'Asgard mount without a controller socket')]
-    public function test_audited_articulated_standing_mount_keeps_turret_without_a_role(string $mountUuid, ?bool $installController, int $mountSize): void
+    #[TestWith([self::MOUNT_UUID, true, 3], 'installed controller')]
+    #[TestWith([self::MOUNT_UUID, false, 1], 'empty controller socket')]
+    #[TestWith(['ABCD1111-1111-4111-8111-111111111111', null, 3], 'no controller socket')]
+    public function test_articulated_standing_mount_keeps_turret_without_a_role(string $mountUuid, ?bool $installController, int $mountSize): void
     {
         $ship = $this->loadShip($mountUuid, $installController, $mountSize);
-        $position = $this->assertInstalledTurret($ship, $installController);
+        $position = $this->assertInstalledMount($ship, $installController);
         $entry = $ship['Loadout'][0];
 
         self::assertSame($mountUuid, $entry['UUID']);
@@ -29,26 +29,26 @@ final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
 
     #[TestWith(['turret_pitch', true], 'shared joint')]
     #[TestWith(['turret_yaw', false], 'disabled standing channel')]
-    public function test_audited_mount_without_required_evidence_keeps_the_legacy_role(string $yawJoint, bool $standingEnabled): void
+    public function test_controller_compatibility_alone_establishes_neither_mount_type_nor_role(string $yawJoint, bool $standingEnabled): void
     {
-        $ship = $this->loadShip(self::ASGARD_LEFT, true, 3, $yawJoint, $standingEnabled);
-        $position = $this->assertInstalledTurret($ship, true);
+        $ship = $this->loadShip(self::MOUNT_UUID, true, 3, $yawJoint, $standingEnabled);
+        $position = $this->assertInstalledMount($ship, true, mountType: null);
 
-        self::assertSame('Autonomous', $position['TurretRole'] ?? null);
-        self::assertSame('Autonomous', $ship['Loadout'][0]['TurretRole'] ?? null);
+        self::assertArrayNotHasKey('TurretRole', $position);
+        self::assertArrayNotHasKey('TurretRole', $ship['Loadout'][0]);
     }
 
-    public function test_generic_articulated_standing_mount_keeps_the_legacy_role(): void
+    public function test_generic_articulated_standing_mount_has_turret_type_but_no_role(): void
     {
         $mountClass = 'WeaponMount_Gun_S1_default_gatling_ballistic';
         $ship = $this->loadShip('defd7718-92b8-4679-a770-328ef2e4cf16', true, mountClass: $mountClass);
-        $position = $this->assertInstalledTurret($ship, true, $mountClass);
+        $position = $this->assertInstalledMount($ship, true, $mountClass);
 
-        self::assertSame('Autonomous', $position['TurretRole'] ?? null);
-        self::assertSame('Autonomous', $ship['Loadout'][0]['TurretRole'] ?? null);
+        self::assertArrayNotHasKey('TurretRole', $position);
+        self::assertArrayNotHasKey('TurretRole', $ship['Loadout'][0]);
     }
 
-    private function assertInstalledTurret(array $ship, ?bool $installController, string $mountClass = 'TEST_WEAPON_MOUNT'): array
+    private function assertInstalledMount(array $ship, ?bool $installController, string $mountClass = 'TEST_WEAPON_MOUNT', ?string $mountType = 'Turret'): array
     {
         self::assertCount(1, $ship['MountingPositions']);
 
@@ -58,8 +58,8 @@ final class ShipDoorTurretMountingPositionTest extends ScDataTestCase
 
         self::assertTrue($position['Occupied']);
         self::assertSame($entry['PortId'], $position['PortId']);
-        self::assertSame('Turret', $position['MountType']);
-        self::assertSame('Turret', $entry['MountType']);
+        self::assertSame($mountType, $position['MountType'] ?? null);
+        self::assertSame($mountType, $entry['MountType'] ?? null);
         self::assertSame(['WeaponMount.WeaponControl', 'WeaponGun.Gun'], array_column($position['Payload'], 'Type'));
         self::assertSame([$mountClass, 'TEST_MOUNTED_GUN'], array_column($position['Payload'], 'ClassName'));
         self::assertSame([$entry['PortId'], $children['weapon']['PortId']], array_column($position['Payload'], 'PortId'));

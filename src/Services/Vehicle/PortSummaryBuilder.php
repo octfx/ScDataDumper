@@ -4,6 +4,7 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Octfx\ScDataDumper\Services\PortClassifierService;
 
 /**
  * Build port summary with categorized ports
@@ -27,7 +28,10 @@ final class PortSummaryBuilder
             ],
             'weaponHardpoints' => [
                 'category' => 'Weapon hardpoints',
-                'excludeChildren' => ['Manned turrets', 'Remote turrets', 'Autonomous turrets', 'Mining turrets', 'Utility turrets'],
+                'excludeChildren' => [
+                    'Manned turrets', 'Remote turrets', 'Autonomous turrets', 'Mining turrets', 'Utility turrets',
+                    PortClassifierService::CONTROLLER_COMPATIBLE_WEAPONS,
+                ],
             ],
             'miningHardpoints' => [
                 'category' => 'Mining hardpoints',
