@@ -91,7 +91,8 @@ EOF
             || $report['summary']['removed_paths'] > 0
             || $report['summary']['cardinality_changes'] > 0
             || $report['summary']['new_attributes'] > 0
-            || $report['summary']['removed_attributes'] > 0;
+            || $report['summary']['removed_attributes'] > 0
+            || $report['summary']['new_attribute_values'] > 0;
 
         return $hasChanges ? Command::FAILURE : Command::SUCCESS;
     }
@@ -363,41 +364,43 @@ EOF
             }
 
             $content = file_get_contents($fileInfo->getRealPath());
-            $lines = explode("\n", $content);
             $relativePath = 'src/DocumentTypes/'.ltrim(substr($fileInfo->getRealPath(), strlen($baseDir)), '/');
 
-            foreach ($lines as $lineNum => $line) {
-                if (! preg_match_all(
-                    "/->(?:get|getString|getInt|getFloat|getBool|getNullableBool|getHydratedDocument)\(\s*'([^']+)'/",
-                    $line,
-                    $matches,
-                )) {
-                    continue;
+            preg_match_all(
+                "/->(?:getAll\(\s*|(?:get|getString|getInt|getFloat|getBool|getNullableBool|getHydratedDocument)\([^\S\n]*)'([^'\n]+)'/",
+                $content,
+                $matches,
+                PREG_SET_ORDER | PREG_OFFSET_CAPTURE,
+            );
+
+            $lineNum = 1;
+            $previousOffset = 0;
+
+            foreach ($matches as [[, $offset], [$path]]) {
+                $lineNum += substr_count($content, "\n", $previousOffset, $offset - $previousOffset);
+                $previousOffset = $offset;
+
+                if (str_starts_with($path, '@')) {
+                    $path = substr($path, 1);
                 }
 
-                foreach ($matches[1] as $path) {
-                    if (str_starts_with($path, '@')) {
-                        $path = substr($path, 1);
-                    }
+                $elementPath = $path;
+                $attribute = null;
 
-                    $elementPath = $path;
-                    $attribute = null;
-
-                    if (str_contains($path, '@')) {
-                        [$elementPath, $attribute] = explode('@', $path, 2);
-                    }
-
-                    $key = $attribute !== null ? $elementPath.'@'.$attribute : $elementPath;
-
-                    if (! isset($references[$docType][$key])) {
-                        $references[$docType][$key] = [];
-                    }
-
-                    $references[$docType][$key][] = [
-                        'file' => $relativePath,
-                        'line' => $lineNum + 1,
-                    ];
+                if (str_contains($path, '@')) {
+                    [$elementPath, $attribute] = explode('@', $path, 2);
                 }
+
+                $key = $attribute !== null ? $elementPath.'@'.$attribute : $elementPath;
+
+                if (! isset($references[$docType][$key])) {
+                    $references[$docType][$key] = [];
+                }
+
+                $references[$docType][$key][] = [
+                    'file' => $relativePath,
+                    'line' => $lineNum,
+                ];
             }
         }
 
