@@ -282,6 +282,104 @@ final class InventoryContainerResolverTest extends ScDataTestCase
         self::assertEqualsCanonicalizing(['socpak', 'socpak'], $result->containers->pluck('source')->all());
     }
 
+    public function test_socpak_detects_renamed_personal_storage_but_not_closed_loot_container(): void
+    {
+        $locker = $this->writeFile(
+            'Data/Libs/Foundry/Records/entities/scitem/ships/personalstorage/cutter_hab_stowage.xml',
+            <<<'XML'
+            <EntityClassDefinition.Cutter_Hab_Stowage __type="EntityClassDefinition" __ref="12f5b88a-d0ef-410b-86d7-59493aa0379f">
+              <Components>
+                <SCItemInventoryContainerComponentParams containerParams="f6a7ee14-89e2-4fd3-b11d-be8bf1dda5e6" />
+                <SInteractionStateMachineParams>
+                  <StateTypes>
+                    <SInteractionStateType StateTypeName="PersonalStorageStates">
+                      <StateModifiers>
+                        <InventoryStateModifier />
+                      </StateModifiers>
+                    </SInteractionStateType>
+                  </StateTypes>
+                </SInteractionStateMachineParams>
+              </Components>
+            </EntityClassDefinition.Cutter_Hab_Stowage>
+            XML
+        );
+        $loot = $this->writeFile(
+            'Data/Libs/Foundry/Records/entities/scitem/lootables/lootable_container_small.xml',
+            <<<'XML'
+            <EntityClassDefinition.Lootable_Container_Small __type="EntityClassDefinition" __ref="fa3c6503-f6ab-45bf-8c96-5d40faa256a3">
+              <Components>
+                <SCItemInventoryContainerComponentParams containerParams="5bf1ff91-ce15-4bab-bf29-36ad5af7f8d2" />
+                <SInteractionStateMachineParams>
+                  <StateTypes>
+                    <SInteractionStateType StateTypeName="ContainerState">
+                      <StateModifiers>
+                        <InventoryStateModifier />
+                      </StateModifiers>
+                    </SInteractionStateType>
+                  </StateTypes>
+                </SInteractionStateMachineParams>
+              </Components>
+            </EntityClassDefinition.Lootable_Container_Small>
+            XML
+        );
+        $lockerContainer = $this->writeFile(
+            'Data/Libs/Foundry/Records/inventorycontainers/groundvehicles/groundvehicle_small_bike_1seat.xml',
+            <<<'XML'
+            <InventoryContainer.GroundVehicle_Small_Bike_1Seat __type="InventoryContainer" __ref="f6a7ee14-89e2-4fd3-b11d-be8bf1dda5e6">
+              <inventoryType>
+                <InventoryClosedContainerType>
+                  <capacity><SStandardCargoUnit standardCargoUnits="0.39" /></capacity>
+                </InventoryClosedContainerType>
+              </inventoryType>
+            </InventoryContainer.GroundVehicle_Small_Bike_1Seat>
+            XML
+        );
+        $lootContainer = $this->writeFile(
+            'Data/Libs/Foundry/Records/inventorycontainers/lootcontainers/lootable_container_small_armour.xml',
+            <<<'XML'
+            <InventoryContainer.Lootable_Container_Small_Armour __type="InventoryContainer" __ref="5bf1ff91-ce15-4bab-bf29-36ad5af7f8d2">
+              <inventoryType>
+                <InventoryClosedContainerType>
+                  <capacity><SMicroCargoUnit microSCU="60000" /></capacity>
+                </InventoryClosedContainerType>
+              </inventoryType>
+            </InventoryContainer.Lootable_Container_Small_Armour>
+            XML
+        );
+
+        $this->writeCacheFiles(
+            classToPathMap: [
+                'EntityClassDefinition' => [
+                    'Cutter_Hab_Stowage' => $locker,
+                    'Lootable_Container_Small' => $loot,
+                ],
+            ],
+            uuidToPathMap: [
+                'f6a7ee14-89e2-4fd3-b11d-be8bf1dda5e6' => $lockerContainer,
+                '5bf1ff91-ce15-4bab-bf29-36ad5af7f8d2' => $lootContainer,
+            ],
+        );
+
+        $this->initializeMinimalItemServices();
+
+        $vehicle = new VehicleDefinition;
+
+        $vehicle->loadXML('<VehicleDefinition.DRAK_Cutter __type="VehicleDefinition" />');
+
+        $result = (new InventoryContainerResolver)->resolveInventoryContainers(
+            new VehicleWrapper(null, $vehicle, []),
+            socpakObjects: [
+                new SocpakObject('Lootable_Container_Small', 'Lootable_Container_Small', 'hab', null, '/tmp/cutter_base_int.socpak'),
+                new SocpakObject('Cutter_Hab_Stowage', 'Cutter_Hab_Stowage', 'hab', null, '/tmp/cutter_base_int.socpak'),
+            ],
+        );
+
+        self::assertSame(['Cutter_Hab_Stowage'], $result->containers->pluck('class')->all());
+        self::assertSame('socpak', $result->containers->first()['source']);
+        self::assertTrue($result->containers->first()['isClosedContainer']);
+        self::assertSame(0.39, $result->stowageCapacity);
+    }
+
     public function test_different_containers_both_appear(): void
     {
         $vehicleContainerPath = $this->writeFile(

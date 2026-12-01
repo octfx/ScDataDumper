@@ -65,10 +65,6 @@ final class InventoryContainerResolver
         }
 
         foreach ($socpakObjects as $psItem) {
-            if (! $this->isPersonalStorage($psItem->className)) {
-                continue;
-            }
-
             [$containerUuid, $scu] = $this->resolvePersonalStorageContainer($psItem->className);
 
             if ($scu <= 0) {
@@ -98,11 +94,6 @@ final class InventoryContainerResolver
         return $result;
     }
 
-    private function isPersonalStorage(string $className): bool
-    {
-        return array_any(self::PERSONAL_STORAGE_PREFIXES, fn ($prefix) => str_starts_with($className, $prefix));
-    }
-
     /**
      * @return array{0: string|null, 1: float}
      */
@@ -114,13 +105,22 @@ final class InventoryContainerResolver
             return [null, 0.0];
         }
 
-        $container = $entity->getInventoryContainer();
+        $hasPrefix = array_any(self::PERSONAL_STORAGE_PREFIXES, fn ($prefix) => str_starts_with($className, $prefix));
 
-        if ($container === null) {
+        if (! $hasPrefix && $entity->get(
+            'Components[SCItemInventoryContainerComponentParams]/SInteractionStateMachineParams/StateTypes/'
+            .'SInteractionStateType[@StateTypeName="PersonalStorageStates"]/StateModifiers/InventoryStateModifier'
+        ) === null) {
             return [null, 0.0];
         }
 
-        return [$container->getUuid(), $container->getSCU()];
+        $container = $entity->getInventoryContainer();
+
+        if ($container === null || (! $hasPrefix && ! $container->isClosedContainer())) {
+            return [null, 0.0];
+        }
+
+        return [$container->getUuid(), $container->getSCU() ?? 0.0];
     }
 
     private function addVehicleContainer(
