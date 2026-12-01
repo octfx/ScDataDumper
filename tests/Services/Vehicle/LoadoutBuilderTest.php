@@ -347,7 +347,7 @@ final class LoadoutBuilderTest extends ScDataTestCase
      *
      * @throws JsonException
      */
-    public function test_build_skips_entities_without_attach_def(): void
+    public function test_build_expands_explicit_children_of_unresolved_manual_roots_only(): void
     {
         $propPath = $this->writeFile(
             'records/entity/16x9_screen.xml',
@@ -388,18 +388,41 @@ final class LoadoutBuilderTest extends ScDataTestCase
         $result = $builder->build($this->loadXmlDocument(<<<'XML'
             <SItemPortLoadoutManualParams>
                 <entries>
-                    <SItemPortLoadoutEntryParams itemPortName="hardpoint_screen" entityClassName="16x9_Screen" />
-                    <SItemPortLoadoutEntryParams itemPortName="seat_mount" entityClassName="SEAT_DEFAULT" />
+                    <SItemPortLoadoutEntryParams itemPortName="hardpoint_screen" entityClassName="16x9_Screen">
+                        <loadout>
+                            <SItemPortLoadoutManualParams>
+                                <entries>
+                                    <SItemPortLoadoutEntryParams itemPortName="seat_mount" entityClassName="SEAT_DEFAULT" />
+                                    <SItemPortLoadoutEntryParams itemPortName="missing_mount" entityClassName="MISSING_ITEM">
+                                        <loadout>
+                                            <SItemPortLoadoutManualParams>
+                                                <entries>
+                                                    <SItemPortLoadoutEntryParams itemPortName="blocked_seat" entityClassName="SEAT_DEFAULT" />
+                                                </entries>
+                                            </SItemPortLoadoutManualParams>
+                                        </loadout>
+                                    </SItemPortLoadoutEntryParams>
+                                </entries>
+                            </SItemPortLoadoutManualParams>
+                        </loadout>
+                    </SItemPortLoadoutEntryParams>
                 </entries>
             </SItemPortLoadoutManualParams>
             XML));
 
-        self::assertCount(2, $result);
+        self::assertCount(1, $result);
         self::assertSame('hardpoint_screen', $result[0]['portName']);
         self::assertSame('16x9_Screen', $result[0]['className']);
         self::assertArrayNotHasKey('Item', $result[0]);
         self::assertArrayNotHasKey('ItemRaw', $result[0]);
-        self::assertSame('SEAT_DEFAULT', $result[1]['Item']['stdItem']['ClassName']);
+        self::assertSame(['seat_mount', 'missing_mount'], array_column($result[0]['entries'], 'portName'));
+        self::assertSame('SEAT_DEFAULT', $result[0]['entries'][0]['Item']['stdItem']['ClassName']);
+        self::assertSame([
+            'portName' => 'missing_mount',
+            'className' => 'MISSING_ITEM',
+            'classReference' => null,
+            'entries' => [],
+        ], $result[0]['entries'][1]);
     }
 
     private function loadXmlDocument(string $xml): TestRootDocument
