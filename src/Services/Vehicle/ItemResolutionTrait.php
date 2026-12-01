@@ -49,6 +49,43 @@ trait ItemResolutionTrait
         return $entity;
     }
 
+    private function conflictingSiblingLoadoutNames(array $portNames, array $loadoutEntries): array
+    {
+        if (count($portNames) < 2 || count($loadoutEntries) < 2) {
+            return [];
+        }
+
+        $counts = array_count_values(array_map(strtolower(...), array_filter($portNames, is_string(...))));
+
+        if (! array_any($counts, static fn (int $count): bool => $count > 1)) {
+            return [];
+        }
+
+        $assignments = [];
+        $conflicts = [];
+
+        foreach ($loadoutEntries as $entry) {
+            $portName = strtolower($entry['portName'] ?? '');
+
+            if (($counts[$portName] ?? 0) < 2 || isset($conflicts[$portName])) {
+                continue;
+            }
+
+            $classReference = $entry['classReference'] ?? null;
+            $className = $entry['className'] ?? null;
+            $entity = $this->resolveItem($classReference, $className);
+            $assignment = $entity?->getUuid() ?: ($entity?->getClassName() ?? [$classReference, $className]);
+
+            if (isset($assignments[$portName]) && $assignments[$portName] !== $assignment) {
+                $conflicts[$portName] = true;
+            }
+
+            $assignments[$portName] = $assignment;
+        }
+
+        return $conflicts;
+    }
+
     private function findLoadoutEntry(?string $portName, array $loadoutEntries): ?array
     {
         if ($portName === null) {

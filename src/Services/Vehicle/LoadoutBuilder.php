@@ -97,10 +97,8 @@ final class LoadoutBuilder
         $children = $isManualRoot ? $this->extractNestedEntries($source) : ($source['entries'] ?? []);
 
         if ($entity !== null) {
-            $children = $this->mergeLoadoutEntries($children, $itemLoadoutEntries);
-            $children = $this->mergeLoadoutEntries($children, $this->extractDefaultItemEntries($entity));
-
             $itemPorts = $entry['Item']['stdItem']['Ports'] ?? [];
+            $children = $this->mergeLoadoutEntries($children, $itemLoadoutEntries, $itemPorts, $this->extractDefaultItemEntries($entity));
             $entry['Item']['stdItem']['Ports'] = $this->installLoadoutIntoPorts($itemPorts, $children, $visited, $depth + 1);
         }
 
@@ -164,9 +162,8 @@ final class LoadoutBuilder
             if (! str_starts_with($installedItem['type'] ?? '', 'NOITEM_Vehicle')) {
                 $itemLoadoutEntries = $this->loadItemLoadout($entity);
                 $nestedEntries = $loadoutEntry['entries'] ?? [];
-                $mergedEntries = $this->mergeLoadoutEntries($nestedEntries, $itemLoadoutEntries);
-
                 $itemPorts = $installedItem['stdItem']['Ports'] ?? [];
+                $mergedEntries = $this->mergeLoadoutEntries($nestedEntries, $itemLoadoutEntries, $itemPorts);
                 $installedItem['stdItem']['Ports'] = $this->installLoadoutIntoPorts($itemPorts, $mergedEntries, $visited, $depth + 1);
             }
 
@@ -237,26 +234,42 @@ final class LoadoutBuilder
         );
     }
 
-    private function mergeLoadoutEntries(array $primary, array $secondary): array
+    private function mergeLoadoutEntries(array $primary, array $secondary, array $ports, array $portDefaults = []): array
     {
-        $merged = [];
-        $usedPorts = [];
-
-        foreach ($primary as $entry) {
-            $portName = strtolower($entry['portName'] ?? '');
-            $merged[] = $entry;
-            $usedPorts[$portName] = true;
-        }
+        $merged = $primary;
+        $candidates = $primary;
+        $primaryPorts = array_fill_keys(array_map(static fn (array $entry): string => strtolower($entry['portName'] ?? ''), $primary), true);
+        $usedPorts = $primaryPorts;
 
         foreach ($secondary as $entry) {
             $portName = strtolower($entry['portName'] ?? '');
+
+            if (isset($primaryPorts[$portName])) {
+                continue;
+            }
+
+            $candidates[] = $entry;
+
             if (! isset($usedPorts[$portName])) {
                 $merged[] = $entry;
                 $usedPorts[$portName] = true;
             }
         }
 
-        return $merged;
+        foreach ($portDefaults as $portName => $entry) {
+            if (! isset($usedPorts[$portName])) {
+                $merged[] = $entry;
+            }
+        }
+
+        $portNames = array_map(static fn (array $port): ?string => $port['PortName'] ?? $port['Name'] ?? null, $ports);
+        $conflicts = $this->conflictingSiblingLoadoutNames($portNames, $candidates);
+
+        if ($conflicts === []) {
+            return $merged;
+        }
+
+        return array_values(array_filter($merged, static fn (array $entry): bool => ! isset($conflicts[strtolower($entry['portName'] ?? '')])));
     }
 
     private function formatItem(EntityClassDefinition $entity): array
