@@ -1,0 +1,10 @@
+<InventoryContainer.GRIN_ROC_CargoGrid_DS __type="InventoryContainer" __ref="c766ff12-e7d0-4fbf-ab68-87c074b7601e" __path="libs/foundry/records/inventorycontainers/cargogrid/grin_roc_cargogrid_ds.xml" __team="Unknown">
+  <interiorDimensions x="2.5" y="1" z="1" />
+  <inventoryType>
+    <InventoryClosedContainerType>
+      <capacity>
+        <SCentiCargoUnit centiSCU="340" />
+      </capacity>
+    </InventoryClosedContainerType>
+  </inventoryType>
+</InventoryContainer.GRIN_ROC_CargoGrid_DS>

@@ -1,0 +1,13 @@
+<InventoryContainer.BaseBuilding_CargoGrid_FPSCraftingBench __type="InventoryContainer" __ref="5f0ca73b-7136-499a-a099-1d01e15424a1" __path="libs/foundry/records/inventorycontainers/cargogrid/basebuilding_cargogrid_fpscraftingbench.xml" __team="Unknown">
+  <interiorDimensions x="2.5" y="1.25" z="1.25" />
+  <inventoryType>
+    <InventoryOpenAlwaysContainerType isExternalContainer="0" maxPercentageErasedOnParentDestruction="90" randomDestructionDistributionExponent="0.25" appliedForceOnParentDestruction="1">
+      <gridCellSize>
+        <InventoryContainerGridCellSizeCentimeters centimeters="1" />
+      </gridCellSize>
+      <minPermittedItemSize x="0" y="0" z="0" />
+      <maxPermittedItemSize x="0" y="0" z="0" />
+      <gridPosOffset x="0" y="0" z="0" />
+    </InventoryOpenAlwaysContainerType>
+  </inventoryType>
+</InventoryContainer.BaseBuilding_CargoGrid_FPSCraftingBench>

@@ -1,0 +1,13 @@
+<InventoryContainer.ARGO_MPUV-1T_CargoGrid __type="InventoryContainer" __ref="ed921b8a-17fb-4508-b806-ca12eb01a3d3" __path="libs/foundry/records/inventorycontainers/ships/argo_mpuv-1t_cargogrid.xml" __team="Unknown">
+  <interiorDimensions x="2.5" y="5" z="2.5" />
+  <inventoryType>
+    <InventoryOpenContainerType isExternalContainer="1" maxPercentageErasedOnParentDestruction="90" randomDestructionDistributionExponent="0.25" appliedForceOnParentDestruction="1">
+      <gridCellSize>
+        <InventoryContainerGridCellSizeCentimeters centimeters="1" />
+      </gridCellSize>
+      <minPermittedItemSize x="2.5" y="5" z="2.5" />
+      <maxPermittedItemSize x="2.5" y="5" z="2.5" />
+      <gridPosOffset x="0" y="0" z="0" />
+    </InventoryOpenContainerType>
+  </inventoryType>
+</InventoryContainer.ARGO_MPUV-1T_CargoGrid>

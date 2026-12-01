@@ -116,9 +116,9 @@ final class InventoryContainer extends RootDocument
         /** @var Element|null $capacity */
         $capacity = $this->get('inventoryType/InventoryClosedContainerType/capacity');
 
-        return $capacity->get('SStandardCargoUnit@standardCargoUnits') ??
-            $capacity->get('SCentiCargoUnit@centiSCU') ??
-            $capacity->get('SMicroCargoUnit@microSCU');
+        return $capacity?->get('SStandardCargoUnit@standardCargoUnits') ??
+            $capacity?->get('SCentiCargoUnit@centiSCU') ??
+            $capacity?->get('SMicroCargoUnit@microSCU');
     }
 
     public function getScuConversionUnit(): ?int

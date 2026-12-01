@@ -1,0 +1,10 @@
+<InventoryContainer.backpack_combat_heavy __type="InventoryContainer" __ref="d5e3f913-7950-43ee-a845-793d360cf7bc" __path="libs/foundry/records/inventorycontainers/armor/backpack/backpack_combat_heavy.xml" __team="Unknown">
+  <interiorDimensions x="0.64" y="1" z="0.45" />
+  <inventoryType>
+    <InventoryClosedContainerType>
+      <capacity>
+        <SMicroCargoUnit microSCU="150000" />
+      </capacity>
+    </InventoryClosedContainerType>
+  </inventoryType>
+</InventoryContainer.backpack_combat_heavy>
