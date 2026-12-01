@@ -633,18 +633,19 @@ final class ItemClassifierServiceTest extends TestCase
         );
     }
 
-    public function test_clean_classification_strips_undefined_suffix(): void
-    {
-        $result = $this->service->classify($this->makeClassifiable('CargoGrid', 'UNDEFINED'));
-
-        self::assertSame('Ship.CargoGrid', $result);
-    }
-
-    public function test_clean_classification_keeps_non_undefined(): void
+    public function test_classify_strips_undefined_suffix(): void
     {
         self::assertSame(
-            'Ship.Weapon.Gun',
-            $this->service->classify($this->makeClassifiable('WeaponGun', 'Gun')),
+            'Ship.FuelTank',
+            $this->service->classify($this->makeClassifiable('FuelTank', 'UNDEFINED')),
+        );
+    }
+
+    public function test_classify_keeps_defined_suffix(): void
+    {
+        self::assertSame(
+            'Ship.FuelTank.Fuel',
+            $this->service->classify($this->makeClassifiable('FuelTank', 'Fuel')),
         );
     }
 
