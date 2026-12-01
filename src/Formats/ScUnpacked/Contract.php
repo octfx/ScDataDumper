@@ -1259,50 +1259,9 @@ final class Contract extends BaseFormat
         ItemService $itemService,
         FoundryLookupService $lookup,
     ): array {
-        $itemRef = $node->get('item@value');
+        $varName = $this->resolveObjectiveMissionItemVariable($node, $overrides);
 
-        if (! is_string($itemRef) || ! preg_match('/ObjectiveProperty_Referenced\[([0-9A-Fa-f]+)\]/', $itemRef, $m)) {
-            return [];
-        }
-
-        $ops = $node->getAll('ancestor::ObjectiveToken/properties/ObjectiveProperty_Referenced');
-
-        if ($ops === []) {
-            return [];
-        }
-
-        $nodeHexes = [];
-
-        foreach ($node->children() as $child) {
-            $val = $child->get('@value');
-
-            if (is_string($val) && preg_match('/ObjectiveProperty_Referenced\[([0-9A-Fa-f]+)\]/', $val, $rm)) {
-                $nodeHexes[] = hexdec($rm[1]);
-            }
-        }
-
-        if ($nodeHexes === []) {
-            return [];
-        }
-
-        $base = min($nodeHexes);
-        $propCount = count($ops);
-
-        foreach ($nodeHexes as $hex) {
-            if ($hex - $base < 0 || $hex - $base >= $propCount) {
-                return [];
-            }
-        }
-
-        $idx = hexdec($m[1]) - $base;
-
-        if ($idx < 0 || $idx >= $propCount) {
-            return [];
-        }
-
-        $varName = $ops[$idx]->get('@missionVariableName');
-
-        if (! is_string($varName)) {
+        if ($varName === null) {
             return [];
         }
 
@@ -1353,6 +1312,126 @@ final class Contract extends BaseFormat
         }
 
         return [];
+    }
+
+    private function resolveObjectiveMissionItemVariable(Element $order, array $overrides): ?string
+    {
+        $itemRef = $order->get('item@value');
+        $item = is_string($itemRef) ? $this->extractObjectiveRefHex($itemRef) : null;
+        $properties = $order->getAll('ancestor::ObjectiveToken/properties/ObjectiveProperty_Referenced');
+
+        if ($item === null || $properties === []) {
+            return null;
+        }
+
+        $references = [];
+
+        foreach ($order->getAll('ancestor::ObjectiveHandler_Hauling//*[@value]') as $field) {
+            $value = $field->get('@value');
+            $reference = is_string($value) ? $this->extractObjectiveRefHex($value) : null;
+
+            if ($reference === null) {
+                continue;
+            }
+
+            $isMissionItem = match ($field->nodeName) {
+                'item' => true,
+                'pickUpLocation', 'dropOffLocation', 'organization', 'haulingLimitProperty' => false,
+                default => null,
+            };
+            $references[] = [$reference, $isMissionItem];
+        }
+
+        if ($references === []) {
+            return null;
+        }
+
+        $propertyKinds = [];
+
+        foreach ($overrides as $override) {
+            $name = $override->getMissionVariableName();
+            $type = $override->getValueTypeName();
+
+            if ($name !== null && $type !== null) {
+                $propertyKinds[$name][(int) ($type === 'MissionPropertyValue_MissionItem')] = true;
+            }
+        }
+
+        $declaredTypes = $this->getReferencedMissionPropertyTypes($order);
+        $kindsByIndex = [];
+
+        foreach ($properties as $index => $property) {
+            $name = $property->get('@missionVariableName');
+            $kinds = is_string($name) ? ($propertyKinds[$name] ?? []) : [];
+            $value = $property->get('property@value');
+            $reference = is_string($value) ? $this->parseMissionPropertyReference($value) : null;
+
+            if ($reference !== null && isset($declaredTypes[$reference])) {
+                $kinds[(int) ($declaredTypes[$reference] === 'MissionPropertyValue_MissionItem')] = true;
+            }
+
+            $kindsByIndex[$index] = $kinds;
+        }
+
+        $indices = array_column($references, 0);
+        $latestBase = min($indices);
+        $earliestBase = max(0, max($indices) - count($properties) + 1);
+        $base = null;
+
+        for ($candidate = $earliestBase; $candidate <= $latestBase; $candidate++) {
+            foreach ($references as [$reference, $isMissionItem]) {
+                $kinds = $kindsByIndex[$reference - $candidate];
+
+                if ($isMissionItem !== null && $kinds !== [] && ! isset($kinds[(int) $isMissionItem])) {
+                    continue 2;
+                }
+            }
+
+            if ($base !== null) {
+                return null;
+            }
+
+            $base = $candidate;
+        }
+
+        if ($base === null) {
+            return null;
+        }
+
+        $name = $properties[$item - $base]->get('@missionVariableName');
+
+        return is_string($name) ? $name : null;
+    }
+
+    private function getReferencedMissionPropertyTypes(Element $order): array
+    {
+        $properties = $order->getAll('ancestor::ObjectiveToken/../../contractProperties/MissionProperty');
+        $references = [];
+
+        foreach ($order->getAll('ancestor::ObjectiveToken/../ObjectiveToken/properties/ObjectiveProperty_Referenced/property@value') as $value) {
+            $index = is_string($value) ? $this->parseMissionPropertyReference($value) : null;
+
+            if ($index !== null) {
+                $references[] = $index;
+            }
+        }
+
+        if ($references === [] || max($references) - min($references) + 1 !== count($properties)) {
+            return [];
+        }
+
+        $base = min($references);
+        $types = [];
+
+        foreach ($properties as $index => $property) {
+            $value = $property->get('value/*');
+
+            if ($value instanceof Element) {
+                $types[$index + $base] = $value->nodeName;
+            }
+        }
+
+        return $types;
     }
 
     /**

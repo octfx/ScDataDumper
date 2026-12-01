@@ -411,6 +411,153 @@ final class ContractTest extends ScDataTestCase
         self::assertSame(2, $orders[0]['min_amount']);
     }
 
+    public function test_eliminateall_missingperson_courier_aligns_items_after_unreferenced_properties(): void
+    {
+        $templatePath = $this->writeFile(
+            'Data/Libs/Foundry/Records/contracts/contracttemplates/eliminateall_missingperson_courier.xml',
+            <<<'XML'
+            <ContractTemplate.EliminateAll_MissingPerson_Courier __type="ContractTemplate" __ref="253506bf-1024-49e2-aa14-c8e8a7368de0">
+                <contractProperties>
+                    <MissionProperty missionVariableName="DropoffLocation_BP1"><value><MissionPropertyValue_Location /></value></MissionProperty>
+                    <MissionProperty missionVariableName="Item1"><value><MissionPropertyValue_MissionItem><matchConditions><DataSetMatchCondition_SpecificItemsDef><items><Reference value="aaaa0000-0000-0000-0000-000000000001" /></items></DataSetMatchCondition_SpecificItemsDef></matchConditions></MissionPropertyValue_MissionItem></value></MissionProperty>
+                    <MissionProperty missionVariableName="Item2"><value><MissionPropertyValue_MissionItem /></value></MissionProperty>
+                    <MissionProperty missionVariableName="Item3"><value><MissionPropertyValue_MissionItem /></value></MissionProperty>
+                    <MissionProperty missionVariableName="Item4"><value><MissionPropertyValue_MissionItem><matchConditions><DataSetMatchCondition_SpecificItemsDef><items><Reference value="aaaa0000-0000-0000-0000-000000000004" /></items></DataSetMatchCondition_SpecificItemsDef></matchConditions></MissionPropertyValue_MissionItem></value></MissionProperty>
+                    <MissionProperty missionVariableName="Item5"><value><MissionPropertyValue_MissionItem /></value></MissionProperty>
+                </contractProperties>
+                <objectiveTokens>
+                    <ObjectiveToken id="eliminate_all" debugName="EliminateAll">
+                        <properties><ObjectiveProperty_Referenced missionVariableName="CombatTarget"><property value="MissionProperty[56DE]" /></ObjectiveProperty_Referenced></properties>
+                        <objectiveHandler><ObjectiveHandler_Local><location value="ObjectiveProperty_Referenced[0B09]" /></ObjectiveHandler_Local></objectiveHandler>
+                    </ObjectiveToken>
+                    <ObjectiveToken id="courier" debugName="Courier">
+                        <properties>
+                            <ObjectiveProperty_Referenced extendedTextToken="CourierRouteToken"><property value="MissionProperty[56EF]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced extendedTextToken="CourierGradeToken"><property value="MissionProperty[56F0]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced extendedTextToken="MultiToSingleToken"><property value="MissionProperty[56F1]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced missionVariableName="PickupLocation_BP"><property value="MissionProperty[56F2]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced missionVariableName="DropoffLocation_BP1"><property value="MissionProperty[56F3]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced missionVariableName="Item1"><property value="MissionProperty[56F4]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced missionVariableName="Item2"><property value="MissionProperty[56F5]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced missionVariableName="Item3"><property value="MissionProperty[56F6]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced missionVariableName="Item4"><property value="MissionProperty[56F7]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced missionVariableName="Item5"><property value="MissionProperty[56F8]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Referenced missionVariableName="Organization"><property value="MissionProperty[56E3]" /></ObjectiveProperty_Referenced>
+                            <ObjectiveProperty_Output><property missionVariableName="CollectedCargo" /></ObjectiveProperty_Output>
+                            <ObjectiveProperty_Referenced missionVariableName="NumberOfHaulingOrders"><property value="MissionProperty[56F9]" /></ObjectiveProperty_Referenced>
+                        </properties>
+                        <objectiveHandler>
+                            <ObjectiveHandler_Hauling>
+                                <organization value="ObjectiveProperty_Referenced[0B24]" />
+                                <haulingOrders>
+                                    <HaulingOrder_MissionItem minAmount="1" maxAmount="0"><pickUpLocation value="ObjectiveProperty_Referenced[0B1D]" /><dropOffLocation value="ObjectiveProperty_Referenced[0B1E]" /><item value="ObjectiveProperty_Referenced[0B1F]" /></HaulingOrder_MissionItem>
+                                    <HaulingOrder_MissionItem minAmount="2" maxAmount="0"><pickUpLocation value="ObjectiveProperty_Referenced[0B1D]" /><dropOffLocation value="ObjectiveProperty_Referenced[0B1E]" /><item value="ObjectiveProperty_Referenced[0B20]" /></HaulingOrder_MissionItem>
+                                    <HaulingOrder_MissionItem minAmount="3" maxAmount="0"><pickUpLocation value="ObjectiveProperty_Referenced[0B1D]" /><dropOffLocation value="ObjectiveProperty_Referenced[0B1E]" /><item value="ObjectiveProperty_Referenced[0B21]" /></HaulingOrder_MissionItem>
+                                    <HaulingOrder_MissionItem minAmount="4" maxAmount="0"><pickUpLocation value="ObjectiveProperty_Referenced[0B1D]" /><dropOffLocation value="ObjectiveProperty_Referenced[0B1E]" /><item value="ObjectiveProperty_Referenced[0B22]" /></HaulingOrder_MissionItem>
+                                    <HaulingOrder_MissionItem minAmount="5" maxAmount="0"><pickUpLocation value="ObjectiveProperty_Referenced[0B1D]" /><dropOffLocation value="ObjectiveProperty_Referenced[0B1E]" /><item value="ObjectiveProperty_Referenced[0B23]" /></HaulingOrder_MissionItem>
+                                </haulingOrders>
+                            </ObjectiveHandler_Hauling>
+                        </objectiveHandler>
+                    </ObjectiveToken>
+                </objectiveTokens>
+            </ContractTemplate.EliminateAll_MissingPerson_Courier>
+            XML
+        );
+
+        $this->writeCacheFiles(uuidToPathMap: ['253506bf-1024-49e2-aa14-c8e8a7368de0' => $templatePath]);
+        $this->bootServices();
+
+        $record = new ContractGeneratorRecord;
+
+        $record->loadXML('<ContractGenerator.Test><generators><ContractGeneratorHandler_List debugName="Handler"><contractParams /><contracts><Contract id="e1" debugName="Entry" template="253506bf-1024-49e2-aa14-c8e8a7368de0"><paramOverrides /></Contract></contracts></ContractGeneratorHandler_List></generators></ContractGenerator.Test>');
+
+        $handler = $record->getHandlers()[0];
+        $contract = new Contract($handler->getContracts()[0], $handler, $record);
+
+        $orders = $contract->toArray()['HaulingOrders'];
+
+        self::assertSame([
+            ['aaaa0000-0000-0000-0000-000000000001', 1],
+            ['aaaa0000-0000-0000-0000-000000000004', 4],
+        ], array_map(static fn (array $order): array => [$order['UUID'], $order['MinAmount']], $orders));
+    }
+
+    public function test_courier_multitosingle_keeps_item_binding_when_objective_names_differ(): void
+    {
+        $templateUuid = '693113dc-4162-415d-95c3-0e5129d94534';
+        $templatePath = $this->writeFile(
+            'Data/Libs/Foundry/Records/contracts/contracttemplates/courier_multitosingle.xml',
+            <<<XML
+            <ContractTemplate.Courier_MultiToSingle __type="ContractTemplate" __ref="{$templateUuid}">
+                <contractProperties>
+                    <MissionProperty missionVariableName="PickupLocation_BP1"><value><MissionPropertyValue_Location /></value></MissionProperty>
+                    <MissionProperty missionVariableName="Item1"><value><MissionPropertyValue_MissionItem /></value></MissionProperty>
+                    <MissionProperty missionVariableName="Item2"><value><MissionPropertyValue_MissionItem><matchConditions><DataSetMatchCondition_SpecificItemsDef><items><Reference value="aaaa0000-0000-0000-0000-000000000002" /></items></DataSetMatchCondition_SpecificItemsDef></matchConditions></MissionPropertyValue_MissionItem></value></MissionProperty>
+                    <MissionProperty extendedTextToken="ObjectiveSetup" />
+                </contractProperties>
+                <objectiveTokens><ObjectiveToken><properties>
+                    <ObjectiveProperty_Referenced missionVariableName="PickupLocation_BP1"><property value="MissionProperty[1C1F]" /></ObjectiveProperty_Referenced>
+                    <ObjectiveProperty_Referenced missionVariableName="Item"><property value="MissionProperty[1C20]" /></ObjectiveProperty_Referenced>
+                    <ObjectiveProperty_Referenced missionVariableName="Item2"><property value="MissionProperty[1C21]" /></ObjectiveProperty_Referenced>
+                    <ObjectiveProperty_Referenced extendedTextToken="ObjectiveSetup"><property value="MissionProperty[1C22]" /></ObjectiveProperty_Referenced>
+                </properties><objectiveHandler><ObjectiveHandler_Hauling><haulingOrders>
+                    <HaulingOrder_MissionItem minAmount="2"><pickUpLocation value="ObjectiveProperty_Referenced[0422]" /><item value="ObjectiveProperty_Referenced[0424]" /></HaulingOrder_MissionItem>
+                </haulingOrders></ObjectiveHandler_Hauling></objectiveHandler></ObjectiveToken></objectiveTokens>
+            </ContractTemplate.Courier_MultiToSingle>
+            XML
+        );
+
+        $this->writeCacheFiles(uuidToPathMap: [$templateUuid => $templatePath]);
+        $this->bootServices();
+
+        $record = new ContractGeneratorRecord;
+
+        $record->loadXML('<ContractGenerator.Test><generators><ContractGeneratorHandler_List><contracts><Contract template="'.$templateUuid.'" /></contracts></ContractGeneratorHandler_List></generators></ContractGenerator.Test>');
+
+        $handler = $record->getHandlers()[0];
+        $contract = new Contract($handler->getContracts()[0], $handler, $record);
+
+        $orders = $contract->toArray()['HaulingOrders'];
+
+        self::assertSame(['aaaa0000-0000-0000-0000-000000000002'], array_column($orders, 'UUID'));
+        self::assertSame([2], array_column($orders, 'MinAmount'));
+    }
+
+    public function test_template_mission_item_order_omits_ambiguous_binding(): void
+    {
+        $templateUuid = 'cccc0000-0000-0000-0000-000000000608';
+        $templatePath = $this->writeFile(
+            'Data/Libs/Foundry/Records/contracts/contracttemplates/test_ambiguous_courier.xml',
+            <<<XML
+            <ContractTemplate.TestAmbiguous __type="ContractTemplate" __ref="{$templateUuid}">
+                <contractProperties>
+                    <MissionProperty missionVariableName="Item1"><value><MissionPropertyValue_MissionItem><matchConditions><DataSetMatchCondition_SpecificItemsDef><items><Reference value="aaaa0000-0000-0000-0000-000000000001" /></items></DataSetMatchCondition_SpecificItemsDef></matchConditions></MissionPropertyValue_MissionItem></value></MissionProperty>
+                    <MissionProperty missionVariableName="Item2"><value><MissionPropertyValue_MissionItem /></value></MissionProperty>
+                </contractProperties>
+                <objectiveTokens><ObjectiveToken><properties>
+                    <ObjectiveProperty_Referenced missionVariableName="Item1"><property value="MissionProperty[5000]" /></ObjectiveProperty_Referenced>
+                    <ObjectiveProperty_Referenced missionVariableName="Item2"><property value="MissionProperty[5001]" /></ObjectiveProperty_Referenced>
+                </properties><objectiveHandler><ObjectiveHandler_Hauling><haulingOrders>
+                    <HaulingOrder_MissionItem minAmount="2"><item value="ObjectiveProperty_Referenced[1001]" /></HaulingOrder_MissionItem>
+                    <HaulingOrder_Resource resource="bbbb0000-0000-0000-0000-000000000001" minSCU="3" />
+                </haulingOrders></ObjectiveHandler_Hauling></objectiveHandler></ObjectiveToken></objectiveTokens>
+            </ContractTemplate.TestAmbiguous>
+            XML
+        );
+
+        $this->writeCacheFiles(uuidToPathMap: [$templateUuid => $templatePath]);
+        $this->bootServices();
+
+        $record = new ContractGeneratorRecord;
+
+        $record->loadXML('<ContractGenerator.Test><generators><ContractGeneratorHandler_List><contracts><Contract template="'.$templateUuid.'" /></contracts></ContractGeneratorHandler_List></generators></ContractGenerator.Test>');
+
+        $handler = $record->getHandlers()[0];
+        $contract = new Contract($handler->getContracts()[0], $handler, $record);
+
+        self::assertSame(['Resource'], array_column($contract->toArray()['HaulingOrders'], 'Kind'));
+    }
+
     public function test_template_mission_item_order_emits_tag_terms_when_no_specific_items(): void
     {
 
