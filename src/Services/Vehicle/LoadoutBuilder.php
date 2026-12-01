@@ -54,7 +54,8 @@ final class LoadoutBuilder
                 continue;
             }
 
-            $entry = $this->buildEntry($cigEntry);
+            $entry = $this->expandEntry($cigEntry);
+
             if ($entry !== null) {
                 $entries[] = $entry;
             }
@@ -63,21 +64,14 @@ final class LoadoutBuilder
         return $entries;
     }
 
-    /**
-     * Build a single loadout entry with recursive item resolution.
-     *
-     * @param  LoadoutEntry  $cigEntry  The SItemPortLoadoutEntryParams element
-     * @param  array  $visited  Visited item keys to prevent circular references
-     * @param  int  $depth  Current recursion depth
-     * @return array|null The built loadout entry or null if invalid
-     */
-    private function buildEntry(LoadoutEntry $cigEntry, array $visited = [], int $depth = 0): ?array
+    private function expandEntry(LoadoutEntry|array $source, array $visited = [], int $depth = 0): ?array
     {
         if ($depth > self::MAX_RECURSION_DEPTH) {
             return null;
         }
 
-        $portName = $cigEntry->getPortName();
+        $isManualRoot = $source instanceof LoadoutEntry;
+        $portName = $isManualRoot ? $source->getPortName() : ($source['portName'] ?? null);
 
         if ($portName === null) {
             return null;
@@ -85,122 +79,45 @@ final class LoadoutBuilder
 
         $entry = [
             'portName' => $portName,
-            'className' => $cigEntry->getEntityClassName(),
-            'classReference' => $cigEntry->getEntityClassReference(),
+            'className' => $isManualRoot ? $source->getEntityClassName() : ($source['className'] ?? null),
+            'classReference' => $isManualRoot ? $source->getEntityClassReference() : ($source['classReference'] ?? null),
             'entries' => [],
         ];
 
         $entity = $this->resolveItem($entry['classReference'], $entry['className']);
 
-        if ($entity !== null) {
-            // Check for circular reference
-            $itemKey = $entity->getUuid() ?: $entity->getClassName();
-            if (isset($visited[$itemKey])) {
-                $entry['ItemRaw'] = $entity->toArray();
-                $entry['Item'] = $this->formatItem($entity);
+        if ($entity === null && ! $isManualRoot) {
+            return $entry;
+        }
 
+        if ($entity !== null) {
+            $itemKey = $entity->getUuid() ?: $entity->getClassName();
+            $entry['ItemRaw'] = $entity->toArray();
+            $entry['Item'] = $this->formatItem($entity);
+
+            if (isset($visited[$itemKey]) || str_starts_with($entry['Item']['type'] ?? '', 'NOITEM_Vehicle')) {
                 return $entry;
             }
 
             $visited[$itemKey] = true;
-
-            $entry['ItemRaw'] = $entity->toArray();
-            $entry['Item'] = $this->formatItem($entity);
-
-            // Don't populate sub-loadout for docked vehicle entities.
-            if (! str_starts_with($entry['Item']['type'] ?? '', 'NOITEM_Vehicle')) {
-                // Load item's own default loadout entries
-                $itemLoadoutEntries = $this->loadItemLoadout($entity);
-
-                // Merge nested entries from cigEntry with item's default loadout
-                $nestedEntries = $this->extractNestedEntries($cigEntry);
-                $mergedEntries = $this->mergeLoadoutEntries($nestedEntries, $itemLoadoutEntries);
-
-                // Also include port defaultItem definitions as lowest-priority fallback
-                $defaultItemEntries = $this->extractDefaultItemEntries($entity);
-                $mergedEntries = $this->mergeLoadoutEntries($mergedEntries, $defaultItemEntries);
-
-                // Get item's ports and install loadouts recursively
-                $itemPorts = $entry['Item']['stdItem']['Ports'] ?? [];
-                $entry['Item']['stdItem']['Ports'] = $this->installLoadoutIntoPorts($itemPorts, $mergedEntries, $visited, $depth + 1);
-
-                foreach ($mergedEntries as $nestedEntry) {
-                    $builtEntry = $this->buildEntryFromArray($nestedEntry, $visited, $depth + 1);
-                    if ($builtEntry !== null) {
-                        $entry['entries'][] = $builtEntry;
-                    }
-                }
-            }
-        } else {
-            // No item found, but still process nested entries from cigEntry
-            foreach ($this->extractNestedEntries($cigEntry) as $nestedEntry) {
-                $builtEntry = $this->buildEntryFromArray($nestedEntry, $visited, $depth + 1);
-                if ($builtEntry !== null) {
-                    $entry['entries'][] = $builtEntry;
-                }
-            }
         }
 
-        return $entry;
-    }
-
-    /**
-     * Build entry from array (for recursive calls with merged entries).
-     */
-    private function buildEntryFromArray(array $entryData, array $visited = [], int $depth = 0): ?array
-    {
-        if ($depth > self::MAX_RECURSION_DEPTH) {
-            return null;
-        }
-
-        $portName = $entryData['portName'] ?? null;
-
-        if ($portName === null) {
-            return null;
-        }
-
-        $entry = [
-            'portName' => $portName,
-            'className' => $entryData['className'] ?? null,
-            'classReference' => $entryData['classReference'] ?? null,
-            'entries' => [],
-        ];
-
-        $entity = $this->resolveItem($entry['classReference'], $entry['className']);
+        $itemLoadoutEntries = $entity !== null ? $this->loadItemLoadout($entity) : [];
+        $children = $isManualRoot ? $this->extractNestedEntries($source) : ($source['entries'] ?? []);
 
         if ($entity !== null) {
-            $itemKey = $entity->getUuid() ?: $entity->getClassName();
-            if (isset($visited[$itemKey])) {
-                $entry['ItemRaw'] = $entity->toArray();
-                $entry['Item'] = $this->formatItem($entity);
+            $children = $this->mergeLoadoutEntries($children, $itemLoadoutEntries);
+            $children = $this->mergeLoadoutEntries($children, $this->extractDefaultItemEntries($entity));
 
-                return $entry;
-            }
+            $itemPorts = $entry['Item']['stdItem']['Ports'] ?? [];
+            $entry['Item']['stdItem']['Ports'] = $this->installLoadoutIntoPorts($itemPorts, $children, $visited, $depth + 1);
+        }
 
-            $visited[$itemKey] = true;
+        foreach ($children as $child) {
+            $builtEntry = $this->expandEntry($child, $visited, $depth + 1);
 
-            $entry['ItemRaw'] = $entity->toArray();
-            $entry['Item'] = $this->formatItem($entity);
-
-            if (! str_starts_with($entry['Item']['type'] ?? '', 'NOITEM_Vehicle')) {
-                $itemLoadoutEntries = $this->loadItemLoadout($entity);
-
-                $nestedEntries = $entryData['entries'] ?? [];
-                $mergedEntries = $this->mergeLoadoutEntries($nestedEntries, $itemLoadoutEntries);
-
-                // Also include port defaultItem definitions as lowest-priority fallback
-                $defaultItemEntries = $this->extractDefaultItemEntries($entity);
-                $mergedEntries = $this->mergeLoadoutEntries($mergedEntries, $defaultItemEntries);
-
-                $itemPorts = $entry['Item']['stdItem']['Ports'] ?? [];
-                $entry['Item']['stdItem']['Ports'] = $this->installLoadoutIntoPorts($itemPorts, $mergedEntries, $visited, $depth + 1);
-
-                foreach ($mergedEntries as $nestedEntry) {
-                    $builtEntry = $this->buildEntryFromArray($nestedEntry, $visited, $depth + 1);
-                    if ($builtEntry !== null) {
-                        $entry['entries'][] = $builtEntry;
-                    }
-                }
+            if ($builtEntry !== null) {
+                $entry['entries'][] = $builtEntry;
             }
         }
 

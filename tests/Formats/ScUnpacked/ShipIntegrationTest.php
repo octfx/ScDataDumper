@@ -511,6 +511,98 @@ final class ShipIntegrationTest extends ScDataTestCase
         self::assertSame(14, $result['RelayNetwork']['TotalFuses']);
     }
 
+    public function test_to_array_expands_nested_port_defaults_and_overrides_until_a_cycle(): void
+    {
+        $fallbackUuid = '55555555-5555-4555-8555-555555555555';
+        $fallbackSeat = $this->writeFile('records/entity/fallback_seat.xml', <<<XML
+            <EntityClassDefinition.FALLBACK_SEAT __ref="{$fallbackUuid}">
+                <Components><SAttachableComponentParams><AttachDef Type="Seat" SubType="Pilot"/></SAttachableComponentParams></Components>
+            </EntityClassDefinition.FALLBACK_SEAT>
+            XML);
+        $carrierSeat = $this->writeFile('records/entity/carrier_seat.xml', <<<XML
+            <EntityClassDefinition.CARRIER_SEAT __ref="carrier-seat">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Seat" SubType="Pilot"/></SAttachableComponentParams>
+                    <SItemPortContainerComponentParams>
+                        <Ports>
+                            <SItemPortDef Name="DefaultPort"><defaultItem entityClass="{$fallbackUuid}"/></SItemPortDef>
+                            <SItemPortDef Name="LoopPort"><defaultItem entityClass="{$fallbackUuid}"/></SItemPortDef>
+                            <SItemPortDef Name="BlankPort"><defaultItem entityClass="{$fallbackUuid}"/></SItemPortDef>
+                        </Ports>
+                    </SItemPortContainerComponentParams>
+                    <SEntityComponentDefaultLoadoutParams>
+                        <loadout><SItemPortLoadoutManualParams><entries>
+                            <SItemPortLoadoutEntryParams itemPortName="LoopPort" entityClassName="FALLBACK_SEAT"/>
+                        </entries></SItemPortLoadoutManualParams></loadout>
+                    </SEntityComponentDefaultLoadoutParams>
+                </Components>
+            </EntityClassDefinition.CARRIER_SEAT>
+            XML);
+        $rootSeat = $this->writeFile('records/entity/root_seat.xml', <<<'XML'
+            <EntityClassDefinition.ROOT_SEAT __ref="root-seat">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Seat" SubType="Pilot"/></SAttachableComponentParams>
+                    <SItemPortContainerComponentParams>
+                        <Ports><SItemPortDef Name="CarrierPort"/></Ports>
+                    </SItemPortContainerComponentParams>
+                    <SEntityComponentDefaultLoadoutParams>
+                        <loadout><SItemPortLoadoutManualParams><entries>
+                            <SItemPortLoadoutEntryParams itemPortName="CarrierPort" entityClassName="CARRIER_SEAT">
+                                <loadout><SItemPortLoadoutManualParams><entries>
+                                    <SItemPortLoadoutEntryParams itemPortName="loopport" entityClassName="ROOT_SEAT"/>
+                                    <SItemPortLoadoutEntryParams itemPortName="BlankPort" entityClassName=""/>
+                                </entries></SItemPortLoadoutManualParams></loadout>
+                            </SItemPortLoadoutEntryParams>
+                        </entries></SItemPortLoadoutManualParams></loadout>
+                    </SEntityComponentDefaultLoadoutParams>
+                </Components>
+            </EntityClassDefinition.ROOT_SEAT>
+            XML);
+
+        $this->writeCacheFiles(
+            classToPathMap: ['EntityClassDefinition' => [
+                'ROOT_SEAT' => $rootSeat,
+                'CARRIER_SEAT' => $carrierSeat,
+                'FALLBACK_SEAT' => $fallbackSeat,
+            ]],
+            uuidToPathMap: [$fallbackUuid => $fallbackSeat],
+        );
+
+        $this->initializeMinimalItemServices();
+
+        $entity = new VehicleDefinition;
+
+        $entity->load($this->writeFile('records/entity/test_loadout_ship.xml', <<<'XML'
+            <VehicleDefinition.TEST_LOADOUT_SHIP __ref="test-loadout-ship">
+                <Components>
+                    <SAttachableComponentParams><AttachDef Type="Vehicle"><Localization Name="Test Loadout Ship" Description="Test nested loadout."/></AttachDef></SAttachableComponentParams>
+                    <SEntityComponentDefaultLoadoutParams>
+                        <loadout><SItemPortLoadoutManualParams><entries>
+                            <SItemPortLoadoutEntryParams itemPortName="seat_mount" entityClassName="ROOT_SEAT"/>
+                        </entries></SItemPortLoadoutManualParams></loadout>
+                    </SEntityComponentDefaultLoadoutParams>
+                </Components>
+            </VehicleDefinition.TEST_LOADOUT_SHIP>
+            XML));
+
+        $vehicle = new Vehicle;
+
+        $vehicle->load($this->writeStandardVehicleImplementationFile());
+
+        $loadout = new LoadoutBuilder(ServiceFactory::getItemService(), ServiceFactory::getItemClassifierService())
+            ->build($entity->get('Components/SEntityComponentDefaultLoadoutParams/loadout/SItemPortLoadoutManualParams'));
+        $result = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
+        $carrier = $result['Loadout'][0]['Loadout'][0];
+        $ports = array_column($carrier['Loadout'], null, 'HardpointName');
+
+        self::assertSame('CARRIER_SEAT', $carrier['ClassName']);
+        self::assertSame($fallbackUuid, $ports['DefaultPort']['UUID']);
+        self::assertArrayNotHasKey('ClassName', $ports['BlankPort']);
+        self::assertSame('ROOT_SEAT', $ports['LoopPort']['ClassName']);
+        self::assertSame(['CarrierPort'], array_column($ports['LoopPort']['Loadout'], 'HardpointName'));
+        self::assertArrayNotHasKey('ClassName', $ports['LoopPort']['Loadout'][0]);
+    }
+
     public function test_to_array_strips_trailing_newline_from_localized_vehicle_name(): void
     {
         $manufacturerPath = $this->writeManufacturerFile();
