@@ -191,6 +191,11 @@ class ContractEntry extends RootDocument
         return $results;
     }
 
+    public function hasLocationPropertyPrerequisite(): bool
+    {
+        return $this->get('additionalPrerequisites/ContractPrerequisite_LocationProperty') !== null;
+    }
+
     /**
      * Per-entry location gates (a SPECIFIC POI/system the player must be at, as opposed to a Locality region).
      *
