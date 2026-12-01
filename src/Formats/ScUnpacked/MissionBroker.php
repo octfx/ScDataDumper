@@ -183,9 +183,6 @@ final class MissionBroker extends BaseFormat
         foreach ($itemProperties as $property) {
             $specificItemUuids = $property['specificItems'] ?? [];
 
-            // MissionItem properties can also encode dropoff/pickup method selectors (RandomDropoff,
-            // DeadDrop, race classes): their references point at MissionItem records without an
-            // entityClass. Those markers describe no hauled cargo and must not inflate the counts.
             if ($specificItemUuids !== [] && $this->isSelectorMarkerProperty($specificItemUuids)) {
                 continue;
             }
@@ -193,8 +190,6 @@ final class MissionBroker extends BaseFormat
             $min = $property['minItemsToFind'] ?? 0;
             $max = $property['maxItemsToFind'] ?? 0;
 
-            // Mission variables are independent requirements (find N of A AND M of B),
-            // so the merged counts accumulate instead of the last property winning.
             if ($min > 0) {
                 $merged['min_items'] = ($merged['min_items'] ?? 0) + $min;
             }
@@ -250,7 +245,6 @@ final class MissionBroker extends BaseFormat
                 return false;
             }
 
-            // Records that fail to load are unresolved data, not intentional markers.
             if ($lookup->resolveMissionItemClassName($uuid) === null) {
                 return false;
             }

@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Services\Vehicle;
 
-/**
- * Flat index over an annotated loadout tree (from LoadoutPortIdentityAnnotator).
- *
- * Provides a flat ordered port list (top-level first, then depth-first),
- * O(1) lookup by PortId, and lightweight reference objects with normalized Type/SubType.
- */
 final class RecursiveLoadoutPortIndex implements \Countable
 {
     /**
@@ -127,7 +121,6 @@ final class RecursiveLoadoutPortIndex implements \Countable
         $type = $parts[0];
         $subType = $parts[1] ?? null;
 
-        // "UNDEFINED" is not a meaningful subtype
         if ($subType === 'UNDEFINED') {
             $subType = null;
         }

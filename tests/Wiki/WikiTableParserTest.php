@@ -11,8 +11,6 @@ final class WikiTableParserTest extends TestCase
 {
     public function test_parses_published_items_layout_with_note_and_scratch_row(): void
     {
-        // Mirrors the real Star_Citizen_Wiki:SCWAPI/items page: a {{Note|...}}
-        // block, a header, two data rows, and a trailing blank scratch row.
         $wikitext = <<<'WIKI'
 {{Note|This table is the authoritative source of truth.
 
@@ -54,7 +52,6 @@ WIKI;
             $rows[0],
         );
         self::assertSame('Concierge', $rows[1]['Event']);
-        // Scratch row passes through untouched; the command decides to skip it.
         self::assertSame('', $rows[2]['UUID']);
     }
 
@@ -93,7 +90,6 @@ WIKI;
 
     public function test_short_cells_are_padded_to_header_count(): void
     {
-        // Fewer cells than headers should not raise; missing cells become ''.
         $wikitext = "{| class=\"wikitable\"\n!UUID\n!Event\n!Manufacturer\n|-\n|abc\n|}";
 
         $rows = WikiTableParser::parseTable($wikitext);
@@ -103,7 +99,6 @@ WIKI;
 
     public function test_extra_cells_beyond_headers_are_dropped(): void
     {
-        // mapRow iterates headers, not cells, so surplus cells are ignored.
         $wikitext = "{| class=\"wikitable\"\n!UUID\n|-\n|abc||extra||ignored\n|}";
 
         $rows = WikiTableParser::parseTable($wikitext);

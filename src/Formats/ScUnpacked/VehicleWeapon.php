@@ -5,9 +5,6 @@ namespace Octfx\ScDataDumper\Formats\ScUnpacked;
 use Illuminate\Support\Arr;
 use Octfx\ScDataDumper\Helper\Element;
 
-/**
- * Vehicle-mounted weapons add sustained / overheat / capacitor stats on top of the base output.
- */
 final class VehicleWeapon extends AbstractWeapon
 {
     public function toArray(): ?array
@@ -25,7 +22,8 @@ final class VehicleWeapon extends AbstractWeapon
 
     private function buildVehicleStats(array $base): array
     {
-        $mode = $base['Modes'][0] ?? null; // assume primary fire mode for sustained calc
+        $mode = $base['Modes'][0] ?? null;
+
         if (! is_array($mode) || empty($mode['RoundsPerMinute'])) {
             return [];
         }
@@ -51,7 +49,6 @@ final class VehicleWeapon extends AbstractWeapon
         $shotsToOverheat = $shotsToOverheatExact !== null ? floor($shotsToOverheatExact) : null;
         $timeToOverheat = ($shotsToOverheat !== null && $shotsPerSec > 0) ? $shotsToOverheat / $shotsPerSec : null;
 
-        // sustained DPS = cycle_damage / cycle_total_time
         $sustainedDps = null;
 
         if ($shotsPerSec > 0 && $damagePerShot > 0) {

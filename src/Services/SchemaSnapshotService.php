@@ -11,13 +11,8 @@ use RuntimeException;
 use stdClass;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-/**
- * Walks XML files for each document type and builds a schema snapshot:
- * every unique element path, its attributes, child element names, and cardinality.
- */
 final class SchemaSnapshotService
 {
-    /** @var array<string, array<string, mixed>> className -> path */
     private array $classToPathMap;
 
     public function __construct(string $scDataDir)
@@ -98,7 +93,6 @@ final class SchemaSnapshotService
      */
     private function censusDocumentType(array $paths): array
     {
-        /** @var array<string, array{path: string, xml_tag: string, attributes: array<string, array{values: array<string, int>, frequency: int}>, child_elements: array<string, array{frequency: int, max_count: int, sample_paths: list<string>}>, sample_values: array<string, int>, max_depth: int}> $fingerprints */
         $fingerprints = [];
         $fileCount = 0;
 
@@ -115,9 +109,6 @@ final class SchemaSnapshotService
                 continue;
             }
 
-            // Skip the root element itself (it's the per-file class name like
-            // CraftingBlueprintRecord.BP_CRAFT_xyz) and start from its children.
-            // This normalizes paths across all files of the same document type.
             foreach ($dom->documentElement->childNodes as $child) {
                 if ($child instanceof DOMElement) {
                     $this->walkElement($child, '', $fingerprints, 0);
@@ -125,7 +116,6 @@ final class SchemaSnapshotService
             }
         }
 
-        // Post-process: add metadata
         foreach ($fingerprints as &$fingerprint) {
             $fingerprint['_files_sampled'] = $fileCount;
         }
@@ -133,18 +123,11 @@ final class SchemaSnapshotService
         return $fingerprints;
     }
 
-    /**
-     * Recursively walk a DOM element and record its schema fingerprint.
-     *
-     * @param  array<string, array{path: string, xml_tag: string, attributes: array<string, array{values: array<string, int>, frequency: int}>, child_elements: array<string, array{frequency: int, max_count: int, sample_paths: list<string>}>, sample_values: array<string, int>, max_depth: int}>  &$fingerprints
-     */
     private function walkElement(DOMElement $element, string $parentPath, array &$fingerprints, int $depth): void
     {
-        // Normalize the element tag: strip namespace-like prefixes, keep local name
         $tagName = $element->localName ?? $element->nodeName;
         $path = $parentPath !== '' ? $parentPath.'/'.$tagName : $tagName;
 
-        // Initialize fingerprint for this path if needed
         if (! isset($fingerprints[$path])) {
             $fingerprints[$path] = [
                 'xml_tag' => $tagName,
@@ -156,17 +139,14 @@ final class SchemaSnapshotService
 
         $fp = &$fingerprints[$path];
 
-        // Track max depth seen at this path
         if ($depth > ($fp['max_depth'] ?? 0)) {
             $fp['max_depth'] = $depth;
         }
 
-        // Record attributes
         if ($element->attributes !== null) {
             foreach ($element->attributes as $attr) {
                 $attrName = $attr->nodeName;
 
-                // internal metadata
                 if (in_array($attrName, ['__type', '__polymorphicType'], true)) {
                     continue;
                 }
@@ -184,7 +164,7 @@ final class SchemaSnapshotService
                 if ($value !== null && $value !== '') {
                     $truncated = mb_substr($value, 0, 120);
                     $samples = $fp['attributes'][$attrName]['sample_values'];
-                    // Keep up to 10 unique sample values
+
                     if (! in_array($truncated, $samples, true) && count($samples) < 10) {
                         $fp['attributes'][$attrName]['sample_values'][] = $truncated;
                     }
@@ -241,10 +221,6 @@ final class SchemaSnapshotService
         );
     }
 
-    /**
-     * Recursively convert empty associative-array fields to stdClass
-     * so they serialize as {} instead of [].
-     */
     private function normalizeForJson(mixed $data): mixed
     {
         if (! is_array($data)) {
@@ -258,7 +234,6 @@ final class SchemaSnapshotService
         $result = [];
         foreach ($data as $key => $value) {
             if (is_array($value) && empty($value)) {
-                // Empty array -> empty object
                 $result[$key] = new stdClass;
             } else {
                 $result[$key] = $this->normalizeForJson($value);

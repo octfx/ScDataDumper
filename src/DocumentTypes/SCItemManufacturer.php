@@ -9,9 +9,6 @@ final class SCItemManufacturer extends RootDocument
         return $this->get('@Code');
     }
 
-    /**
-     * Code from the element name suffix (`SCItemManufacturer.LBCO` -> `LBCO`)
-     */
     public function getElementCode(): ?string
     {
         $nodeName = $this->documentElement?->nodeName ?? '';

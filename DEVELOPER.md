@@ -200,7 +200,7 @@ Add or update the narrowest test that proves the behavior: document/format tests
 
 CI runs `composer lint` against the pull request base. Run `composer lint` locally to check changed PHP files against `origin/master`. Stage new files before running the check. Set `LINT_BASE` for a different base.
 
-The comment rule rejects added or edited comments, including PHPDoc. It leaves unchanged comments alone. Use names and native types instead.
+The PHP comment rule rejects added or edited comments, including PHPDoc. It permits deleting existing comments and leaves untouched lines alone. Keep type annotations until native types can replace them.
 
 The padding rule checks changed statement boundaries. Leave a blank line before returns and after multiline expressions. Leave a blank line on both sides of blocks and assignment groups. Consecutive assignments may stay together. Pint still handles general formatting.
 

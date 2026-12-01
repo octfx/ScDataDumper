@@ -331,10 +331,8 @@ final class LoadStarmapCommandTest extends ScDataTestCase
 
         $positions = $this->readJsonFile('starmap_positions.json');
 
-        // Planet from inline system XML + Station from external planet socpak
         self::assertCount(2, $positions['entities']);
 
-        // Build a name-keyed map for order-independent assertions
         $byName = [];
 
         foreach ($positions['entities'] as $entity) {
@@ -348,7 +346,6 @@ final class LoadStarmapCommandTest extends ScDataTestCase
             $byName['Test Planet']['z'],
         ]);
 
-        // Station: planet pos (1000,2000,3000) + station local pos (500,600,700)
         self::assertArrayHasKey('Test Station', $byName);
         self::assertSame([1500, 2600, 3700], [
             $byName['Test Station']['x'],

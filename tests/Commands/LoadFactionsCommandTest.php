@@ -233,11 +233,6 @@ final class LoadFactionsCommandTest extends ScDataTestCase
 
     public function test_allied_scope_is_used_when_no_faction_specific_ladder(): void
     {
-        // HeadHunters shape: primary is the shared generic Affinity bar, scopeContextList
-        // holds shared scopes (Racing/HiredMuscle/Assassination/FactionReputation), and
-        // none are faction-specific. The ladder must fall back to the allied scope (the
-        // generic Contractor bar HeadHunters actually rewards and progresses on), not
-        // the flavorless Affinity primary.
         $genericScopePath = $this->writeFile(
             'Game2/libs/foundry/records/reputation/scopes/affinity_scope.xml',
             <<<'XML'
@@ -246,7 +241,6 @@ final class LoadFactionsCommandTest extends ScDataTestCase
             </SReputationScopeParams.Affinity>
             XML
         );
-        // Second context shares the generic scope, so its context-count is 2 (not faction-specific).
         $otherContextPath = $this->writeFile(
             'Game2/libs/foundry/records/reputation/contexts/other_context.xml',
             <<<'XML'
@@ -344,8 +338,6 @@ final class LoadFactionsCommandTest extends ScDataTestCase
 
         $export = $this->readJsonFile('factions/testrep.json');
 
-        // No faction-specific ladder: must fall back to the allied Contractor scope,
-        // not the shared Affinity primary.
         self::assertSame('FactionReputation', $export['Reputation']['Context']['PrimaryScope']['ScopeName']);
         self::assertNotSame('Affinity', $export['Reputation']['Context']['PrimaryScope']['ScopeName']);
         self::assertSame('Jr. Contractor', $export['Reputation']['Context']['PrimaryScope']['Standings'][0]['DisplayName']);

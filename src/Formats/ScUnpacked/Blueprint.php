@@ -16,7 +16,6 @@ final class Blueprint extends BaseFormat
 {
     protected ?string $elementKey = 'blueprint/CraftingBlueprint';
 
-    /** The attach type of the blueprint's output entity, used to resolve name overrides on modifiers. */
     private ?string $outputItemType = null;
 
     public function toArray(): ?array

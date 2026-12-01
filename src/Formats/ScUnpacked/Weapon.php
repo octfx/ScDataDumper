@@ -4,9 +4,6 @@ namespace Octfx\ScDataDumper\Formats\ScUnpacked;
 
 use Octfx\ScDataDumper\Formats\BaseFormat;
 
-/**
- * Factory wrapper that dispatches to PersonalWeapon or VehicleWeapon based on type.
- */
 final class Weapon extends BaseFormat
 {
     private AbstractWeapon $delegate;

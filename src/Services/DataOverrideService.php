@@ -6,9 +6,6 @@ namespace Octfx\ScDataDumper\Services;
 
 use JsonException;
 
-/**
- * Loads the wiki override tables (import/wiki_items.json, wiki_vehicles.json) and answers fact lookups by UUID
- */
 final class DataOverrideService
 {
     /** @var array<string, array<string, mixed>> uuid -> item facts */
@@ -17,21 +14,17 @@ final class DataOverrideService
     /** @var array<string, array<string, mixed>> uuid -> vehicle facts */
     private static array $vehicles = [];
 
-    /** Set once files are read (or confirmed missing) */
     private static bool $loaded = false;
 
-    /** Override paths (tests inject their own data; config survives reset). */
     private static ?string $itemsPath = null;
 
     private static ?string $vehiclesPath = null;
 
-    /** Point the item facts lookup at a custom path. Null restores the default import/ location. */
     public static function useItemsPath(?string $path): void
     {
         self::$itemsPath = $path;
     }
 
-    /** Point the vehicle facts lookup at a custom path. Null restores the default import/ location. */
     public static function useVehiclesPath(?string $path): void
     {
         self::$vehiclesPath = $path;

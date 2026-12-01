@@ -80,7 +80,6 @@ final class ItemTest extends ScDataTestCase
         self::assertSame('Utility mount.', $result['stdItem']['DescriptionText']);
         self::assertSame('Fallback Industries', $result['stdItem']['Manufacturer']['Name']);
 
-        // InventoryOccupancy: Dimensions from bounds, CargoGrid from inventoryOccupancyDimensions
         $occ = $result['stdItem']['InventoryOccupancy'];
         self::assertEqualsWithDelta(1.0, $occ['Dimensions']['Width'], 0.001);
         self::assertEqualsWithDelta(1.0, $occ['Dimensions']['Length'], 0.001);
@@ -168,9 +167,6 @@ final class ItemTest extends ScDataTestCase
 
     public function test_to_array_curated_manufacturer_code_wins_over_conflicting_xml_name(): void
     {
-        // Game-data copy-paste bug: FSKI's XML Name token is @AEGS, so its display
-        // name resolves to "Aegis Dynamics". The curated code FSKI is identity
-        // and must win -- the item is FireStorm Kinetics, not Aegis Dynamics.
         $canonicalManufacturerPath = $this->writeFile(
             'records/scitemmanufacturer/scitemmanufacturer.aegs.xml',
             <<<'XML'
@@ -241,9 +237,6 @@ final class ItemTest extends ScDataTestCase
 
         $result = (new Item($item))->toArray();
 
-        // Item references FSKI (uuid 5f81335d...). FSKI is curated in data.json,
-        // so the code wins over the buggy XML name -> FireStorm Kinetics, not
-        // Aegis Dynamics. UUID is FSKI's own primary record.
         self::assertSame('FSKI', $result['manufacturer']);
         self::assertSame('FSKI', $result['stdItem']['Manufacturer']['Code']);
         self::assertSame('5f81335d-44e6-4104-841e-c5af9df06829', $result['stdItem']['Manufacturer']['UUID']);
@@ -252,10 +245,6 @@ final class ItemTest extends ScDataTestCase
 
     public function test_to_array_unifies_manufacturer_uuid_to_canonical_primary(): void
     {
-        // Primary AEGS record + a codeless alias (no Code attr) reusing the same
-        // name token. The item points at the alias; via the token path
-        // (canonicalIndex) the uuid collapses to the primary's. This is the
-        // "100 variations of RSI -> one uuid" guarantee at the item level.
         $canonicalManufacturerPath = $this->writeFile(
             'records/scitemmanufacturer/scitemmanufacturer.aegs.xml',
             <<<'XML'
@@ -324,9 +313,6 @@ final class ItemTest extends ScDataTestCase
 
         $result = (new Item($item))->toArray();
 
-        // Item references the codeless alias (uuid 22222222...). The alias has
-        // no Code attr, so the token path resolves it to AEGS, and the uuid
-        // collapses to the AEGS primary's.
         self::assertSame('AEGS', $result['stdItem']['Manufacturer']['Code']);
         self::assertSame('11111111-1111-1111-1111-111111111111', $result['stdItem']['Manufacturer']['UUID']);
         self::assertSame('Aegis Dynamics', $result['stdItem']['Manufacturer']['Name']);
@@ -388,22 +374,15 @@ final class ItemTest extends ScDataTestCase
 
         $occ = $result['stdItem']['InventoryOccupancy'];
 
-        // When bounds are zero, Dimensions is absent (no true physical size available)
         self::assertArrayNotHasKey('Dimensions', $occ);
 
-        // CargoGrid is also absent when dims are the 0.15³ placeholder
         self::assertArrayNotHasKey('CargoGrid', $occ);
 
-        // Volume is still present
         self::assertArrayHasKey('Volume', $occ);
     }
 
     public function test_to_array_wiki_manufacturer_code_wins_over_name_resolution(): void
     {
-        // Item UUID 047ae622.. is curated in wiki_items.json as manufacturer=GRIN.
-        // The XML manufacturer name "Anvil Aerospace" would resolve to ANVL via
-        // the name->code reverse map; the wiki code GRIN must win, and the name
-        // forward-resolves to "Greycat Industrial".
         $manufacturerPath = $this->writeFile(
             'records/scitemmanufacturer/anvl.xml',
             <<<'XML'
@@ -462,9 +441,6 @@ final class ItemTest extends ScDataTestCase
 
     public function test_to_array_applies_wiki_item_name_override_at_both_output_sites(): void
     {
-        // Item UUID 047ae622.. is curated with name="MXC Moonstone Livery".
-        // The XML item name "Test Paint" must be overridden at data.name and
-        // data.stdItem.Name.
         $manufacturerPath = $this->writeFile(
             'records/scitemmanufacturer/grin.xml',
             <<<'XML'

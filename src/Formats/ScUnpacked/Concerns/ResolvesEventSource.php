@@ -6,13 +6,8 @@ namespace Octfx\ScDataDumper\Formats\ScUnpacked\Concerns;
 
 use Octfx\ScDataDumper\Services\ServiceFactory;
 
-/**
- * Resolves an item's event/reward origin.
- * Wiki overrides (via DataOverrideService) are authoritative; heuristic rules fill un-curated items.
- */
 trait ResolvesEventSource
 {
-    /** Heuristic rules (needle => label) matched against lowercased class name + tags. */
     private const array EVENT_SOURCE_RULES = [
         '_luminalia' => 'Luminalia',
         '_iae' => 'IAE',
@@ -60,7 +55,6 @@ trait ResolvesEventSource
             }
         }
 
-        // Heuristics are a fallback for items the wiki doesn't cover.
         if ($result === []) {
             $haystack = strtolower($className).' '.strtolower(implode(' ', $tags));
 

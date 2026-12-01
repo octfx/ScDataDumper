@@ -19,7 +19,6 @@ final class FoodTest extends ScDataTestCase
     {
         parent::setUp();
 
-        // Mirrors crlf_consumable_ea_medicateall_01: two BloodDrugLevel contents
         $this->writeCacheFiles();
         $this->writeFoundryRecord(
             self::COAGULANT_UUID,
@@ -59,14 +58,12 @@ final class FoodTest extends ScDataTestCase
 
         self::assertNotNull($result);
         self::assertNotNull($result['Nutrition']['BloodDrugLevel']);
-        // 0.05 * 1 + 0.1 * 1 = 0.15 per µSCU, 0.15 * 30 = 4.5 total
         self::assertEquals(4.5, $result['Nutrition']['BloodDrugLevel']['Total']);
         self::assertEquals(0.15, $result['Nutrition']['BloodDrugLevel']['PerMicroSCU']);
     }
 
     public function test_nutrition_accumulates_ratio_weighted_contents(): void
     {
-        // Mirrors medicateall style ratios: 0.05@1, 0.1@1, 0.1@0.1 => 0.16 per µSCU
         $food = $this->makeFood(
             contents: sprintf(
                 '<ConsumableContent consumableSubtype="%1$s" ratio="1" /><ConsumableContent consumableSubtype="%2$s" ratio="1" /><ConsumableContent consumableSubtype="%2$s" ratio="0.1" />',

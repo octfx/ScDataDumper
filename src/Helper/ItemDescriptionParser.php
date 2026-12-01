@@ -4,9 +4,6 @@ namespace Octfx\ScDataDumper\Helper;
 
 class ItemDescriptionParser
 {
-    /**
-     * Manufacturer name normalizations: description text => canonical name
-     */
     private const MANUFACTURER_FIXES = [
         'Lighting Power Ltd.' => 'Lightning Power Ltd.',
         'MISC' => 'Musashi Industrial & Starflight Concern',
@@ -15,9 +12,6 @@ class ItemDescriptionParser
         'YORM' => 'Yorm',
     ];
 
-    /**
-     * Patterns that indicate placeholder descriptions
-     */
     private const PLACEHOLDER_PATTERNS = [
         '/^<= PLACEHOLDER =>$/i',
         '/\[PH\]/i',
@@ -25,14 +19,8 @@ class ItemDescriptionParser
         '/PLACEHOLDER/i',
     ];
 
-    /**
-     * Newline sequences to normalize to \n
-     */
     private const NEWLINE_FORMATS = ["\r\n", "\r", '\n', '\\n'];
 
-    /**
-     * Unicode character replacements
-     */
     private const UNICODE_REPLACEMENTS = [
         "\u{2018}" => "'",
         "\u{2019}" => "'",
@@ -45,9 +33,6 @@ class ItemDescriptionParser
         "\u{2014}" => '-',
     ];
 
-    /**
-     * Standard keywords extracted from SC item descriptions
-     */
     public const array STANDARD_KEYWORDS = [
         'Action Figure',
         'All Charge Rates',
@@ -199,7 +184,6 @@ class ItemDescriptionParser
             }
         }
 
-        // manufacturer name corrections
         $manufacturerFixes ??= self::MANUFACTURER_FIXES;
 
         foreach (['manufacturer', 'Manufacturer'] as $key) {
@@ -232,7 +216,6 @@ class ItemDescriptionParser
     {
         $description = self::normalizeText($description);
 
-        // If no keywords were matched, the entire description is prose
         if (empty($matchedKeywords)) {
             return $description;
         }
@@ -243,16 +226,9 @@ class ItemDescriptionParser
             $exploded = explode('\n\n', $exploded[0]);
         }
 
-        // Build a regex from the actual matched keywords to strip those data lines
         $escapedKeywords = array_map(static fn (string $kw) => preg_quote($kw, '/'), $matchedKeywords);
         $keywordPattern = '/^('.implode('|', $escapedKeywords).')\s*[：:]/m';
 
-        // General data-line pattern: catches unknown keywords like "G-Force Tolerance"
-        // Pattern: line starts with short label (letters, spaces, dots, hyphens)
-        // followed by colon and a non-empty value. Max label length ~35 chars.
-        // The lookahead keeps prose sentences whose prefix before the colon is fully
-        // uppercase (e.g. "MUST BUY BASE MULTI-TOOL TO USE: \"Pyro RYT Multi-Tool\"")
-        // intact: real data labels are Title Case ("G-Force Tolerance"), never all caps.
         $generalDataPattern = '/^(?![A-Z\s.\-]+[：:])[A-Z\d][A-Za-z\s.\-]{0,33}[：:]\s*\S/m';
 
         $cleaned = [];
@@ -260,7 +236,6 @@ class ItemDescriptionParser
         foreach ($exploded as $part) {
             $lines = explode("\n", $part);
             $prose = array_filter($lines, static function (string $line) use ($keywordPattern, $generalDataPattern) {
-                // Strip if it matches a known keyword OR looks like a general data line
                 return preg_match($keywordPattern, $line) !== 1
                     && preg_match($generalDataPattern, $line) !== 1;
             });
@@ -274,14 +249,6 @@ class ItemDescriptionParser
         return trim(implode("\n\n", $cleaned));
     }
 
-    /**
-     * Pre-filter keywords to only those likely present in description
-     * Reduces regex complexity for descriptions with few keywords
-     *
-     * @param  string  $description  Description text to search
-     * @param  array  $keywords  All available keywords
-     * @return array Filtered keywords that appear in description
-     */
     private static function filterRelevantKeywords(string $description, array $keywords): array
     {
         if (count($keywords) < 10) {
@@ -295,13 +262,6 @@ class ItemDescriptionParser
         return $relevant ?: $keywords;
     }
 
-    /**
-     * Sanitize extracted value
-     * Handles trailing punctuation, excess whitespace, invalid chars
-     *
-     * @param  string  $value  Raw value from regex extraction
-     * @return string Sanitized value
-     */
     private static function sanitizeValue(string $value): string
     {
         $value = trim($value);
@@ -315,32 +275,19 @@ class ItemDescriptionParser
         return trim($value);
     }
 
-    /**
-     * Check if description is a placeholder
-     *
-     * @param  string  $description  Description text to check
-     */
     private static function isPlaceholder(string $description): bool
     {
         return array_any(self::PLACEHOLDER_PATTERNS, fn ($pattern) => preg_match($pattern, $description));
     }
 
-    /**
-     * Normalize description text
-     * - Converts all newline formats to \n
-     * - Normalizes Unicode quotes, dashes, and spaces
-     * - Collapses excessive whitespace
-     */
     private static function normalizeText(string $description): string
     {
         foreach (self::NEWLINE_FORMATS as $format) {
             $description = str_replace($format, "\n", $description);
         }
 
-        // Normalize double-escaped newlines with spaces (\\n \\n -> \n\n)
         $description = preg_replace('/\\\n\s+\\\n/', "\n\n", $description);
 
-        // Normalize literal whitespace-only lines between newlines ("\n \n", "\n\xa0\n" -> "\n\n")
         $description = preg_replace('/\n[ \t\x{00A0}]+\n/u', "\n\n", $description);
 
         $description = str_replace(

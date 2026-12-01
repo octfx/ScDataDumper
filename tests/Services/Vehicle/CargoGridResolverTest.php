@@ -13,7 +13,6 @@ final class CargoGridResolverTest extends TestCase
     public function test_calculates_size_limits_from_pascal_case_strategy_grids(): void
     {
         $grids = new Collection([
-            // Shape produced by LoadoutCargoGridStrategy: PascalCase key, lowercase sub-keys
             [
                 'uuid' => '7a98a97f-0af7-4f1a-859b-4c5ef57b5acd',
                 'SCU' => 42.0,
@@ -31,7 +30,6 @@ final class CargoGridResolverTest extends TestCase
     public function test_calculates_size_limits_from_fully_pascal_case_fallback_grids(): void
     {
         $grids = new Collection([
-            // Shape produced by finalizeCargo via Formats\ScUnpacked\InventoryContainer
             [
                 'UUID' => '7a98a97f-0af7-4f1a-859b-4c5ef57b5acd',
                 'SCU' => 42.0,

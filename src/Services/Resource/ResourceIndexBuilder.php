@@ -64,10 +64,6 @@ final readonly class ResourceIndexBuilder
         return $this->removeNullValues($entry);
     }
 
-    /**
-     * @param  list<array<string, mixed>>|null  $presetParts
-     * @return list<array<string, mixed>>
-     */
     public function extractSubHarvestableParts(HarvestablePreset $preset): array
     {
         $parts = [];
@@ -362,9 +358,6 @@ final readonly class ResourceIndexBuilder
         ];
     }
 
-    /**
-     * @return list<int>|null Sorted list of reachable mapped values
-     */
     private function toQuantizationBands(
         ?CraftingQualityQuantizationRecord $quantization,
         ?int $effectiveMin,

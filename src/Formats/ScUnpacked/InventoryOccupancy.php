@@ -6,24 +6,6 @@ use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\Formats\BaseFormat;
 use Octfx\ScDataDumper\Helper\Element;
 
-/**
- * Inventory occupancy payload as stored by CIG.
- *
- * Key points from the raw data (see sc-data items/ships JSON):
- * - inventoryOccupancyDimensions are cargo-grid slot dimensions in meters (x=width, y=length/depth, z=height).
- * - inventoryOccupancyLocalBoundsMin/Max define the 3D model AABB corners in item-local space.
- *   When non-zero, these represent the true physical dimensions of the item. x/y often center around the pivot
- *   (negative to positive), while z usually starts at 0 so the box rests on the pivot plane.
- *   When both Min and Max are (0,0,0), no model bounds are available and Dimensions is null.
- * - inventoryOccupancyDimensionsUIOverride supplies alternative meter dimensions for UI display only.
- * - inventoryOccupancyVolume may come as SCU / centiSCU / microSCU; we normalize to SCU with source metadata.
- *
- * Output structure:
- * - Dimensions: true physical size from localBounds, or null when no bounds data is available.
- * - CargoGrid: cargo-grid slot dimensions (how much space the item occupies in inventory), or null when dims are the 0.15ˆ3 default placeholder.
- * - UIDimensions: CIG's UI display override dimensions.
- * - Volume: SCU-normalized volume.
- */
 final class InventoryOccupancy extends BaseFormat
 {
     protected ?string $elementKey = 'Components/SAttachableComponentParams/AttachDef';
@@ -37,10 +19,8 @@ final class InventoryOccupancy extends BaseFormat
         /** @var Element $attach */
         $attach = $this->get();
 
-        // Cargo-grid slot dimensions (inventory occupancy)
         $cargoGrid = $this->buildCargoGrid($attach);
 
-        // True physical dimensions from 3D model bounding box (null when no bounds data)
         $dimensions = $this->buildDimensionsFromBounds($attach);
 
         $ui = new Vec3(
@@ -60,12 +40,6 @@ final class InventoryOccupancy extends BaseFormat
         );
     }
 
-    /**
-     * Derive physical dimensions from the 3D model local bounding box.
-     *
-     * Returns {Width, Length, Height} in meters, or null when bounds are zeroed out
-     * (indicating no model bounds data is available).
-     */
     private function buildDimensionsFromBounds(Element $attach): ?array
     {
         $minX = $attach->get('inventoryOccupancyLocalBoundsMin@x');
@@ -75,7 +49,6 @@ final class InventoryOccupancy extends BaseFormat
         $maxY = $attach->get('inventoryOccupancyLocalBoundsMax@y');
         $maxZ = $attach->get('inventoryOccupancyLocalBoundsMax@z');
 
-        // All-zero bounds mean no model data available
         if (($minX == 0 && $minY == 0 && $minZ == 0 && $maxX == 0 && $maxY == 0 && $maxZ == 0)) {
             return null;
         }
@@ -87,19 +60,12 @@ final class InventoryOccupancy extends BaseFormat
         ];
     }
 
-    /**
-     * Build cargo-grid slot dimensions from inventoryOccupancyDimensions.
-     *
-     * Returns null when the dimensions are the default 0.15³ placeholder,
-     * which indicates CIG did not provide real cargo-grid measurements.
-     */
     private function buildCargoGrid(Element $attach): ?array
     {
         $x = round($attach->get('inventoryOccupancyDimensions@x', 0), 2);
         $y = round($attach->get('inventoryOccupancyDimensions@y', 0), 2);
         $z = round($attach->get('inventoryOccupancyDimensions@z', 0), 2);
 
-        // 0.15ˆ3 is CIG's default placeholder
         if (abs($x - 0.15) < 0.001 && abs($y - 0.15) < 0.001 && abs($z - 0.15) < 0.001) {
             return null;
         }

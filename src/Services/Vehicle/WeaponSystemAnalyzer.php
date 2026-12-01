@@ -6,12 +6,6 @@ use Illuminate\Support\Collection;
 use Octfx\ScDataDumper\Formats\ScUnpacked\ItemPort;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 
-/**
- * Analyze weapon systems and turret configurations
- *
- * Calculates weapon fittings, identifies turret types (gimbals, ball turrets, etc.),
- * and analyzes weapon mounting configurations.
- */
 final class WeaponSystemAnalyzer implements VehicleDataCalculator
 {
     private readonly ItemTypeResolver $itemTypeResolver;
@@ -21,12 +15,6 @@ final class WeaponSystemAnalyzer implements VehicleDataCalculator
         $this->itemTypeResolver = $itemTypeResolver ?? new ItemTypeResolver;
     }
 
-    /**
-     * Analyze turrets and return weapon fitting data
-     *
-     * @param  Collection  $turrets  Collection of turret ports
-     * @return array Array of weapon fitting data
-     */
     public function analyzeTurrets(Collection $turrets): array
     {
         return $turrets
@@ -36,12 +24,6 @@ final class WeaponSystemAnalyzer implements VehicleDataCalculator
             ->toArray();
     }
 
-    /**
-     * Calculate weapon fitting for a port
-     *
-     * @param  array  $port  Port data
-     * @return array Weapon fitting configuration
-     */
     public function calculateWeaponFitting(array $port, ?array $part = null): array
     {
         $summary = $this->buildTurretSummary($port, $part);
@@ -62,18 +44,12 @@ final class WeaponSystemAnalyzer implements VehicleDataCalculator
         ];
     }
 
-    /**
-     * Check if port is a weapon mounting (turret or gimbal)
-     */
     private function isWeaponMounting(array $port): bool
     {
         return (! empty($port['Uneditable']) || ! $this->acceptsWeapon($port))
             && ($this->isTurret($port) || $this->isGimbal($port));
     }
 
-    /**
-     * Check if port has a gimbal mount
-     */
     private function isGimbal(array $port): bool
     {
         $type = $this->resolveInstalledItemType($port);
@@ -81,9 +57,6 @@ final class WeaponSystemAnalyzer implements VehicleDataCalculator
         return is_string($type) && strcasecmp($type, 'Turret.GunTurret') === 0;
     }
 
-    /**
-     * Check if port has a turret mount
-     */
     private function isTurret(array $port): bool
     {
         $type = $this->resolveInstalledItemType($port);
@@ -95,9 +68,6 @@ final class WeaponSystemAnalyzer implements VehicleDataCalculator
             );
     }
 
-    /**
-     * Check if port accepts weapon types
-     */
     private function acceptsWeapon(array $port): bool
     {
         if (! isset($port['Types']) || ! is_array($port['Types'])) {

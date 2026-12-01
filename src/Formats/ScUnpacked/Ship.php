@@ -163,7 +163,6 @@ final class Ship extends BaseFormat
             'PortTags' => $this->vehicle?->getPortTags() ?? [],
         ];
 
-        // Actors / ATLS
         if ($physicsParams) {
             $physicsData = $physicsParams->attributesToArray();
 
@@ -191,7 +190,6 @@ final class Ship extends BaseFormat
             }
         }
 
-        // Build standardised parts with loadout
         $standardisedParts = $this->standardisedPartBuilder->buildPartList(
             $this->vehicle?->get('Parts')?->children() ?? [],
             $this->vehicleWrapper->loadout
@@ -216,7 +214,6 @@ final class Ship extends BaseFormat
 
         $portSummary = $this->portSummaryBuilder->build($standardisedParts);
 
-        // Build turret control map: which turrets are bridge-controllable
         $turretControlMap = (new TurretControlMapper)->getBridgeControllableTurrets(
             $this->vehicle,
             $this->vehicleWrapper->entity,
@@ -270,7 +267,6 @@ final class Ship extends BaseFormat
         $data['MassTotal'] = round($data['Mass'] + ($data['MassLoadout'] ?? 0));
         $data['Mass'] = round($data['Mass']);
 
-        // Crew roles derived from installed turrets
         $weaponCrew = ($portSummary['mannedTurrets']->count() ?? 0) + ($portSummary['remoteTurrets']->count() ?? 0);
         $operationsCrew = max(
             $portSummary['miningTurrets']->count() ?? 0,
@@ -287,7 +283,6 @@ final class Ship extends BaseFormat
 
         $summary = [];
 
-        // Shield Face Type + Shield Resistance/Absorption
         $shields = [];
 
         foreach ($walker->walkItems($standardisedParts) as $entry) {
@@ -295,7 +290,6 @@ final class Ship extends BaseFormat
                 $data['ShieldController'] = Arr::get($entry, 'Item.stdItem.ShieldController');
             }
 
-            // Collect shield generators for resistance/absorption rollup
             $item = $entry['Item'] ?? null;
             $itemType = $item['type'] ?? null;
 
@@ -308,7 +302,6 @@ final class Ship extends BaseFormat
             }
         }
 
-        // Shield Resistance/Absorption: average across active shields only
         $shieldResistance = null;
         $shieldAbsorption = null;
 
@@ -389,17 +382,14 @@ final class Ship extends BaseFormat
             $data['shields_total']['Absorption'] = $shieldAbsorption;
         }
 
-        // Keep Systems.Shields.Summary in parity with the enriched top-level ShieldsTotal payload.
         $calculatedData['shields_total'] = $data['shields_total'];
 
-        // deprecated, use shields_total.hp
         $data['shield_hp'] = round($calculatedData['shields_total']['hp'] ?? 0);
         $data['distortion'] = $calculatedData['distortion'] ?? [];
         $data['ammo'] = $calculatedData['ammo'] ?? [];
         $data['weapon_storage'] = $calculatedData['weapon_storage'] ?? [];
         $data['suit_storage'] = $calculatedData['suit_storage'] ?? [];
 
-        // Add calculator data to summary
         if (! empty($calculatedData['Health'])) {
             $summary['Health'] = round($calculatedData['Health']);
         }
@@ -485,7 +475,6 @@ final class Ship extends BaseFormat
             $data['loadout'] = $loadout;
         }
 
-        // Engineering boost (multi-crew weapon regen modifier)
         $engineeringBoostItem = $this->vehicleWrapper->entity->getEngineeringBoostItem();
 
         if ($engineeringBoostItem !== null) {
@@ -496,14 +485,12 @@ final class Ship extends BaseFormat
             }
         }
 
-        // Relay network topology
         $relayNetwork = new RelayNetwork($this->vehicleWrapper->entity, $this->vehicleWrapper->loadout, $loadout);
 
         if ($relayNetwork->canTransform()) {
             $data['RelayNetwork'] = $relayNetwork->toArray();
         }
 
-        // Ship-to-ship service provider (CryAstro-style repair/restock/refuel for hangar ships)
         $shipServices = new ShipServices($this->vehicleWrapper->entity);
 
         if ($shipServices->canTransform()) {
@@ -512,7 +499,6 @@ final class Ship extends BaseFormat
 
         $data = array_merge($data, $summary);
 
-        // Build semantic Systems index from annotated loadout
         $systems = (new SystemsBuilder)->build(
             annotatedLoadout: $loadout ?? [],
             calculatedData: $calculatedData,
@@ -531,7 +517,6 @@ final class Ship extends BaseFormat
         );
 
         if ($loadout !== []) {
-            // Keep the existing loadout key order after adding position classifications.
             $data['loadout'] = $loadout;
         }
 
@@ -602,11 +587,6 @@ final class Ship extends BaseFormat
         return $result;
     }
 
-    /**
-     * Determine if children are editable.
-     * If no children exist, match parent's editable status.
-     * If children exist, check if any are editable.
-     */
     private function determineEditableChildren(?array $nestedLoadout, bool $parentEditable): bool
     {
         if ($nestedLoadout === null || empty($nestedLoadout)) {
@@ -616,9 +596,6 @@ final class Ship extends BaseFormat
         return array_any($nestedLoadout, fn ($childEntry) => ($childEntry['Editable'] ?? false) === true);
     }
 
-    /**
-     * Recursively build nested loadout from ports.
-     */
     private function buildNestedLoadout(array $ports): array
     {
         $result = [];
@@ -656,7 +633,6 @@ final class Ship extends BaseFormat
             $entry['PortDisplayName'] = ServiceFactory::getLocalizationService()->translateValue($port['DisplayName']);
         }
 
-        // Legacy picks the raw part label before translation, even when it translates to null.
         if (isset($part['DisplayName'])) {
             $entry['PartDisplayName'] = ServiceFactory::getLocalizationService()->translateValue($part['DisplayName']);
         }
@@ -690,8 +666,6 @@ final class Ship extends BaseFormat
         $entry['MaxSize'] = (int) ($port['MaxSize'] ?? 0);
         $entry['MinSize'] = (int) ($port['MinSize'] ?? 0);
 
-        // Declared installed item size, separate from port capacity so oversized
-        // adapters (e.g. Mount_Gimbal_S3 on a size-2 port) stay reconstructable.
         if (is_array($installedItemPayload)) {
             $installedSize = $installedItem['Size'] ?? $installedItemPayload['Size'] ?? null;
 
@@ -703,9 +677,6 @@ final class Ship extends BaseFormat
         $requiredTags = $port['RequiredTags'] ?? [];
 
         if (empty($requiredTags) && is_array($installedItem)) {
-            // Fall back to the equipped item's RequiredTags when the port
-            // definition has no RequiredPortTags (e.g. virtual ports for
-            // paint or flight controller on ships like the Avenger Stalker).
             $requiredTags = $installedItem['RequiredTags'] ?? [];
         }
 
@@ -719,7 +690,6 @@ final class Ship extends BaseFormat
             }
         }
 
-        // Export PortTags: ship-level tags merged with per-port PortTags from SItemPortDef
         $portTags = $port['PortTags'] ?? [];
 
         if (! empty($portTags)) {
@@ -758,10 +728,6 @@ final class Ship extends BaseFormat
         return $result;
     }
 
-    /**
-     * Build loadout array from standardised parts.
-     * Flattens all categories into a single loadout array.
-     */
     private function buildLoadout(array $standardisedParts): array
     {
         $loadout = [];
@@ -782,7 +748,6 @@ final class Ship extends BaseFormat
             }
         }
 
-        // Port definitions can lag a hull generation behind (the Constellation Mk V port kept the Mk IV tag), and virtual paint ports carry no tag at all.
         $paintIndex = array_find_key($loadout, static fn (array $e): bool => ($e['HardpointName'] ?? '') === 'hardpoint_paint');
 
         if ($paintIndex !== null) {
@@ -800,18 +765,6 @@ final class Ship extends BaseFormat
         return $loadout;
     }
 
-    /**
-     * Extract the base paint compatibility tag from SGeometryResourceParams SubGeometry.
-     *
-     * All SubGeometry paint tags follow the pattern "Paint_{Base}_{Variant}".
-     * The base tag (e.g. "Paint_Avenger" or "Paint_890J") is the common prefix
-     * shared by all paint variants, stripped of the trailing underscore.
-     *
-     * The geometry tag uses the internal platform codename which may differ from
-     * the actual paint item's RequiredTags (e.g. "Paint_Atlas" vs "Paint_Centurion").
-     * To handle this, we look up an actual paint item by class name and prefer its
-     * RequiredTags value when available.
-     */
     private function extractPaintTagFromGeometry(bool $allowLiveryLookup): ?string
     {
         $paintTags = [];
@@ -828,25 +781,18 @@ final class Ship extends BaseFormat
             return null;
         }
 
-        // Derive the geometry-based base tag for class name lookup.
         $baseTag = $this->extractBasePaintTag($paintTags);
 
         if ($baseTag === null) {
             return null;
         }
 
-        // Resolve the actual paint compatibility tag from a paint item.
-        // Geometry tags use the platform codename (e.g. Paint_Atlas) but paint
-        // items may use the ship name (e.g. Paint_Centurion) as their RequiredTags.
         $resolved = $this->resolvePaintTagFromItem($baseTag, $allowLiveryLookup);
 
         if ($resolved !== null) {
             return $resolved;
         }
 
-        // The geometry-based lookup may fail for sub-modules whose geometry
-        // uses the parent ship codename (e.g. Command Module uses Caterpillar
-        // geometry tags). Try the entity's own class name as a fallback.
         $className = $this->item->getClassName();
 
         if ($className !== '') {
@@ -874,8 +820,6 @@ final class Ship extends BaseFormat
             return $lastUnderscore !== false ? substr($paintTags[0], 0, $lastUnderscore) : $paintTags[0];
         }
 
-        // CIG ships miscased SubGeometry tags ("..._Mk5_..." next to "..._mk5_..."):
-        // compare case-insensitively and vote per character so neither the base nor its casing depends on tag order.
         $prefix = strtolower($paintTags[0]);
 
         for ($i = 1, $count = count($paintTags); $i < $count; $i++) {
@@ -909,19 +853,10 @@ final class Ship extends BaseFormat
         return rtrim($voted, '_');
     }
 
-    /**
-     * Look up a paint item by class name and return its RequiredTags.
-     *
-     * Paint items carry the authoritative compatibility tag in their AttachDef@RequiredTags.
-     * Promotion of explicit port tags requires a template because geometry lists may be incomplete.
-     */
     private function resolvePaintTagFromItem(string $baseTag, bool $allowLiveryLookup): ?string
     {
         $itemService = ServiceFactory::getItemService();
 
-        // Try exact class name lookups for well-known suffixes.
-        // Some templates (e.g. Paint_Gladius_Default) exist but have no
-        // RequiredTags - continue searching for a better match.
         foreach (['_Template', '_Base', '_Default'] as $suffix) {
             $item = $itemService->getByClassNameIgnoringCase($baseTag.$suffix);
 
@@ -990,9 +925,6 @@ final class Ship extends BaseFormat
         return $result !== [] ? $result : null;
     }
 
-    /**
-     * Recursively mark loadout entries whose hardpoint is bridge-controllable.
-     */
     private function markPilotSlaveable(array &$loadout, array $turretControlMap): void
     {
         $slaveableSet = array_flip($turretControlMap);

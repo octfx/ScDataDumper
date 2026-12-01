@@ -10,29 +10,8 @@ use Octfx\ScDataDumper\Services\Vehicle\SystemsBuilder;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleSystemKeys;
 use PHPUnit\Framework\TestCase;
 
-/**
- * Backward compatibility and output validation tests for the v4 Systems pipeline.
- *
- * These tests verify:
- * - Loadout structure is unchanged except for additive identity fields
- * - Systems port references are lightweight (no recursive subtrees)
- * - Output is JSON-serializable without circular refs or non-scalar objects
- * - Output size is reasonable for complex ship fixtures
- *
- * Part A: Backward compatibility regression tests
- * Part B: Performance / size characterization tests
- *
- * @see API/docs/v4-vehicle-systems-scdatadumper-implementation-handoff.md
- */
 final class BackwardCompatibilityTest extends TestCase
 {
-    // ================================================================== //
-    //  Part A: Backward compatibility regression tests
-    // ================================================================== //
-
-    // ------------------------------------------------------------------ //
-    //  1. Top-level keys preserved
-    // ------------------------------------------------------------------ //
 
     public function test_systems_output_has_loadout_key(): void
     {
@@ -40,7 +19,6 @@ final class BackwardCompatibilityTest extends TestCase
         $builder = new SystemsBuilder;
         $systems = $builder->build($annotated);
 
-        // Systems output must be a well-formed array
         self::assertIsArray($systems);
         self::assertNotEmpty($systems);
     }
@@ -59,10 +37,6 @@ final class BackwardCompatibilityTest extends TestCase
             'Systems output must have exactly 32 keys');
     }
 
-    // ------------------------------------------------------------------ //
-    //  2. Loadout structure unchanged
-    // ------------------------------------------------------------------ //
-
     public function test_annotated_loadout_preserves_hardpoint_name(): void
     {
         $annotated = $this->buildComplexAnnotatedLoadout();
@@ -78,7 +52,6 @@ final class BackwardCompatibilityTest extends TestCase
         $annotated = $this->buildComplexAnnotatedLoadout();
 
         foreach ($this->flattenLoadout($annotated) as $entry) {
-            // Entries without installed items won't have ClassName
             if (isset($entry['ClassName'])) {
                 self::assertIsString($entry['ClassName']);
             }
@@ -100,13 +73,12 @@ final class BackwardCompatibilityTest extends TestCase
     {
         $annotated = $this->buildComplexAnnotatedLoadout();
 
-        // Check that nested children are under the 'Loadout' key
         $foundNested = false;
         foreach ($this->flattenLoadout($annotated) as $entry) {
             if (isset($entry['Loadout']) && is_array($entry['Loadout']) && ! empty($entry['Loadout'])) {
                 $foundNested = true;
                 self::assertIsArray($entry['Loadout']);
-                // Children must also have HardpointName
+
                 foreach ($entry['Loadout'] as $child) {
                     self::assertArrayHasKey('HardpointName', $child,
                         'Nested loadout children must have HardpointName');
@@ -156,10 +128,6 @@ final class BackwardCompatibilityTest extends TestCase
             }
         }
     }
-
-    // ------------------------------------------------------------------ //
-    //  3. Systems port references are lightweight
-    // ------------------------------------------------------------------ //
 
     public function test_system_port_refs_do_not_contain_loadout_key(): void
     {
@@ -231,10 +199,6 @@ final class BackwardCompatibilityTest extends TestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  4. JSON serialization
-    // ------------------------------------------------------------------ //
-
     public function test_full_systems_output_is_json_serializable(): void
     {
         $annotated = $this->buildComplexAnnotatedLoadout();
@@ -245,7 +209,6 @@ final class BackwardCompatibilityTest extends TestCase
         self::assertNotFalse($json, 'Systems output must be JSON-serializable');
         self::assertJson($json);
 
-        // Round-trip
         $decoded = json_decode($json, true);
         self::assertEquals($systems, $decoded,
             'Systems output must survive JSON round-trip');
@@ -259,7 +222,6 @@ final class BackwardCompatibilityTest extends TestCase
         self::assertNotFalse($json, 'Annotated loadout must be JSON-serializable');
         self::assertJson($json);
 
-        // Round-trip
         $decoded = json_decode($json, true);
         self::assertEquals($annotated, $decoded,
             'Annotated loadout must survive JSON round-trip');
@@ -300,15 +262,10 @@ final class BackwardCompatibilityTest extends TestCase
         $builder = new SystemsBuilder;
         $systems = $builder->build($annotated);
 
-        // json_encode returns false on circular refs
         $json = json_encode(['Loadout' => $annotated, 'Systems' => $systems]);
         self::assertNotFalse($json,
             'Combined output must not have circular references');
     }
-
-    // ------------------------------------------------------------------ //
-    //  5. No duplicate port trees
-    // ------------------------------------------------------------------ //
 
     public function test_system_refs_do_not_embed_nested_loadout_children(): void
     {
@@ -318,7 +275,6 @@ final class BackwardCompatibilityTest extends TestCase
 
         foreach (VehicleSystemKeys::ALL_KEYS as $systemKey) {
             foreach ($systems[$systemKey]['Ports'] as $i => $portRef) {
-                // Port refs should be flat -- no nested children
                 self::assertArrayNotHasKey('Loadout', $portRef,
                     "{$systemKey}[{$i}] ref must not embed Loadout subtree");
                 self::assertArrayNotHasKey('Children', $portRef,
@@ -353,8 +309,6 @@ final class BackwardCompatibilityTest extends TestCase
                 $refSize = strlen(json_encode($portRef));
                 $fullSize = strlen(json_encode($fullEntry));
 
-                // Reference objects should always be smaller than full entries
-                // (unless the entry has no children and is minimal)
                 if ($fullSize > 200) {
                     self::assertLessThan($fullSize, $refSize,
                         "{$systemKey} port ref for '{$portRef['PortId']}' should be smaller than full loadout entry");
@@ -362,10 +316,6 @@ final class BackwardCompatibilityTest extends TestCase
             }
         }
     }
-
-    // ------------------------------------------------------------------ //
-    //  Additive identity fields
-    // ------------------------------------------------------------------ //
 
     public function test_additive_fields_do_not_replace_existing_fields(): void
     {
@@ -405,7 +355,6 @@ final class BackwardCompatibilityTest extends TestCase
 
         $annotated = (new LoadoutPortIdentityAnnotator)->annotate($raw);
 
-        // Top-level shield entry: original fields preserved
         $shield = $annotated[0];
         self::assertSame('hardpoint_shield_0', $shield['HardpointName']);
         self::assertSame('SHLD_Test', $shield['ClassName']);
@@ -416,12 +365,10 @@ final class BackwardCompatibilityTest extends TestCase
         self::assertSame(2, $shield['MaxSize']);
         self::assertSame(1, $shield['MinSize']);
 
-        // QD entry
         $qd = $annotated[1];
         self::assertSame('hardpoint_qd', $qd['HardpointName']);
         self::assertSame('QD_Test', $qd['ClassName']);
 
-        // Nested JD entry: original fields preserved
         $jd = $qd['Loadout'][0];
         self::assertSame('hardpoint_jd', $jd['HardpointName']);
         self::assertSame('JD_Test', $jd['ClassName']);
@@ -430,10 +377,6 @@ final class BackwardCompatibilityTest extends TestCase
         self::assertSame('A', $jd['Grade']);
         self::assertFalse($jd['Editable']);
     }
-
-    // ================================================================== //
-    //  Part B: Performance / size characterization tests
-    // ================================================================== //
 
     public function test_systems_output_is_smaller_than_loadout_for_complex_ship(): void
     {
@@ -461,20 +404,14 @@ final class BackwardCompatibilityTest extends TestCase
         $totalJson = json_encode($combined);
         $totalSize = strlen($totalJson);
 
-        // Total combined output should be under 2MB
-        // This is a generous limit -- real ship output is typically much smaller
         self::assertLessThan(2 * 1024 * 1024, $totalSize,
             'Total combined output should be under 2MB');
 
-        // Record actual size for documentation
-        // (This assertion always passes -- it's a characterization)
         $loadoutSize = strlen(json_encode($annotated));
         $systemsSize = strlen(json_encode($systems));
         $overhead = $totalSize - $loadoutSize;
         $overheadPercent = $loadoutSize > 0 ? round(($overhead / $loadoutSize) * 100, 1) : 0;
 
-        // Systems overhead should be less than 100% of loadout size
-        // (i.e., adding Systems shouldn't double the payload)
         self::assertLessThan(100, $overheadPercent,
             sprintf('Systems overhead should be < 100%% of loadout (actual: %.1f%%)', $overheadPercent));
     }
@@ -489,10 +426,8 @@ final class BackwardCompatibilityTest extends TestCase
         $systemsSize = strlen(json_encode($systems));
         $combinedSize = strlen(json_encode(['Loadout' => $annotated, 'Systems' => $systems]));
 
-        // Characterize: how many entries in the fixture?
         $flatCount = count($this->flattenLoadout($annotated));
 
-        // Count non-empty systems
         $nonEmptySystems = 0;
         $totalPortRefs = 0;
         foreach (VehicleSystemKeys::ALL_KEYS as $key) {
@@ -503,16 +438,13 @@ final class BackwardCompatibilityTest extends TestCase
             }
         }
 
-        // Sanity: total port refs should match flat loadout count
         self::assertSame($flatCount, $totalPortRefs,
             sprintf('Total system port refs (%d) should match flat loadout entries (%d)',
                 $totalPortRefs, $flatCount));
 
-        // Characterization output (never fails, just documents)
         $overhead = $combinedSize - $loadoutSize;
         $overheadPercent = $loadoutSize > 0 ? round(($overhead / $loadoutSize) * 100, 1) : 0;
 
-        // These assertions just verify the data is reasonable
         self::assertGreaterThan(0, $loadoutSize);
         self::assertGreaterThan(0, $systemsSize);
         self::assertGreaterThan(0, $combinedSize);
@@ -520,22 +452,10 @@ final class BackwardCompatibilityTest extends TestCase
         self::assertGreaterThan(0, $totalPortRefs);
     }
 
-    // ================================================================== //
-    //  Fixture builders
-    // ================================================================== //
-
-    /**
-     * Build a Carrack-like annotated loadout with ~60+ entries.
-     *
-     * This mirrors the Carrack fixture from SystemsRegressionTest but
-     * includes additional fields (Grade, Editable, CompatibleTypes, MaxSize, MinSize)
-     * to better exercise backward compatibility assertions.
-     */
     private function buildComplexAnnotatedLoadout(): array
     {
         $raw = [];
 
-        // 2 shields
         for ($i = 0; $i < 2; $i++) {
             $raw[] = $this->makeEntry(
                 "hardpoint_shield_{$i}",
@@ -547,7 +467,6 @@ final class BackwardCompatibilityTest extends TestCase
             );
         }
 
-        // 1 quantum drive with 1 nested jump drive
         $raw[] = [
             'HardpointName' => 'hardpoint_quantum_drive',
             'ClassName' => 'QDRV_Carrack',
@@ -570,7 +489,6 @@ final class BackwardCompatibilityTest extends TestCase
             ],
         ];
 
-        // 1 flight controller
         $raw[] = $this->makeEntry(
             'hardpoint_flight_controller',
             'FlightController.UNDEFINED',
@@ -579,7 +497,6 @@ final class BackwardCompatibilityTest extends TestCase
             'A',
         );
 
-        // 22 thrusters
         $thrusterTypes = ['MainThruster', 'MainThruster', 'RetroThruster', 'RetroThruster',
             'VtolThruster', 'VtolThruster', 'VtolThruster', 'VtolThruster'];
         for ($i = 0; $i < 14; $i++) {
@@ -595,7 +512,6 @@ final class BackwardCompatibilityTest extends TestCase
             );
         }
 
-        // 1 quantum fuel tank
         $raw[] = [
             'HardpointName' => 'hardpoint_quantum_fuel_tank',
             'ClassName' => 'QFT_Carrack',
@@ -606,7 +522,6 @@ final class BackwardCompatibilityTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 2 hydrogen fuel tanks
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_hydrogen_fuel_tank_{$i}",
@@ -619,7 +534,6 @@ final class BackwardCompatibilityTest extends TestCase
             ];
         }
 
-        // 2 fuel intakes
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_fuel_intake_{$i}",
@@ -632,7 +546,6 @@ final class BackwardCompatibilityTest extends TestCase
             ];
         }
 
-        // 2 coolers
         for ($i = 0; $i < 2; $i++) {
             $raw[] = $this->makeEntry(
                 "hardpoint_cooler_{$i}",
@@ -643,7 +556,6 @@ final class BackwardCompatibilityTest extends TestCase
             );
         }
 
-        // 2 power plants
         for ($i = 0; $i < 2; $i++) {
             $raw[] = $this->makeEntry(
                 "hardpoint_power_plant_{$i}",
@@ -654,7 +566,6 @@ final class BackwardCompatibilityTest extends TestCase
             );
         }
 
-        // 1 armor
         $raw[] = $this->makeEntry(
             'hardpoint_armor',
             'Armor.UNDEFINED',
@@ -664,7 +575,6 @@ final class BackwardCompatibilityTest extends TestCase
             false,
         );
 
-        // 3 manned turrets: turret root -> gimbal -> weapon
         $turretNames = ['hardpoint_turret_front', 'hardpoint_turret_back_rear', 'hardpoint_turret_bottom'];
         for ($i = 0; $i < 3; $i++) {
             $raw[] = [
@@ -722,7 +632,6 @@ final class BackwardCompatibilityTest extends TestCase
             ];
         }
 
-        // 1 remote turret
         $raw[] = [
             'HardpointName' => 'hardpoint_turret_remote_top',
             'ClassName' => 'TURR_Carrack_Remote',
@@ -768,7 +677,6 @@ final class BackwardCompatibilityTest extends TestCase
             ],
         ];
 
-        // 1 radar
         $raw[] = $this->makeEntry(
             'hardpoint_radar',
             'Radar.UNDEFINED',
@@ -777,7 +685,6 @@ final class BackwardCompatibilityTest extends TestCase
             'B',
         );
 
-        // 1 life support
         $raw[] = $this->makeEntry(
             'hardpoint_life_support',
             'LifeSupportGenerator.UNDEFINED',
@@ -787,7 +694,6 @@ final class BackwardCompatibilityTest extends TestCase
             false,
         );
 
-        // 2 countermeasures
         for ($i = 0; $i < 2; $i++) {
             $raw[] = $this->makeEntry(
                 "hardpoint_countermeasure_{$i}",
@@ -798,7 +704,6 @@ final class BackwardCompatibilityTest extends TestCase
             );
         }
 
-        // 2 weapon lockers
         for ($i = 0; $i < 2; $i++) {
             $raw[] = $this->makeEntry(
                 "hardpoint_weapon_locker_{$i}",
@@ -813,9 +718,6 @@ final class BackwardCompatibilityTest extends TestCase
         return (new LoadoutPortIdentityAnnotator)->annotate($raw);
     }
 
-    /**
-     * Helper: make a simple loadout entry with common fields.
-     */
     private function makeEntry(
         string $hardpointName,
         string $type,
@@ -857,15 +759,6 @@ final class BackwardCompatibilityTest extends TestCase
         return $flat;
     }
 
-    /**
-     * Assert that no stdClass objects exist anywhere in the data structure.
-     */
-    /**
-     * Assert that no stdClass objects exist anywhere in the data structure.
-     *
-     * Returns the number of leaf nodes checked, which is always > 0 for non-empty data.
-     * PHPUnit sees the assertion count and does not flag the test as risky.
-     */
     private function assertNoStdClass(mixed $data, string $path): int
     {
         if (is_object($data)) {
@@ -873,7 +766,6 @@ final class BackwardCompatibilityTest extends TestCase
         }
 
         if (! is_array($data)) {
-            // Leaf scalar/null -- assert it's not an object
             self::assertIsNotObject($data);
 
             return 1;
@@ -884,7 +776,6 @@ final class BackwardCompatibilityTest extends TestCase
             $count += $this->assertNoStdClass($value, "{$path}[{$key}]");
         }
 
-        // For empty arrays, still make an assertion
         if ($count === 0) {
             self::assertIsArray($data);
             $count = 1;

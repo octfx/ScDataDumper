@@ -25,15 +25,11 @@ final readonly class PortClassifierService
      */
     public function classifyPort(?array $port, ?array $installedItem, bool $isTopLevelPort = true): array
     {
-        /*
-            The order here is very important to try and catch obscure corner cases
-        */
 
         if ($port === null || (empty($port['Types']) && empty($installedItem))) {
             return ['DISABLED', 'DISABLED'];
         }
 
-        // Explicit single-purpose port types must win over fuzzy name/loadout matching
         if (ItemPort::accepts($port, 'Armor')) {
             return ['Armor', 'Armor'];
         }
@@ -68,12 +64,10 @@ final readonly class PortClassifierService
             };
         }
 
-        // Tractor beams
         if (self::fuzzyNameMatch($port, 'tractor')) {
             return ['Utility', 'Utility hardpoints'];
         }
 
-        // Utility hardpoints
         if (self::fuzzyNameMatch($port, 'utility')) {
             return ['Utility', 'Utility hardpoints'];
         }
@@ -85,7 +79,6 @@ final readonly class PortClassifierService
             }
         }
 
-        // Mining
         if (ItemPort::accepts($port, 'WeaponMining.Gun')) {
             return ['Mining', 'Mining hardpoints'];
         }
@@ -115,7 +108,7 @@ final readonly class PortClassifierService
                     return is_string($type) && strcasecmp($type, 'WeaponMining.Gun') === 0;
                 })
             ) {
-                return ['Mining', 'Mining turrets']; // Argo Mole
+                return ['Mining', 'Mining turrets'];
             }
 
             if (self::fuzzyNameMatch($port, 'tractor', $installedItem)) {
@@ -125,7 +118,6 @@ final readonly class PortClassifierService
             return ['Weapons', 'Manned turrets'];
         }
 
-        // Weapons
         if (ItemPort::accepts($port, 'MissileLauncher.MissileRack')) {
             return ['Weapons', 'Missile racks'];
         }
@@ -149,7 +141,6 @@ final readonly class PortClassifierService
             return ['Weapons', 'Defensive hardpoints'];
         }
 
-        // Systems
         if (ItemPort::accepts($port, 'PowerPlant')) {
             return ['Systems', 'Power plants'];
         }
@@ -166,7 +157,6 @@ final readonly class PortClassifierService
             return ['Systems', 'Life support'];
         }
 
-        // Propulsion
         if (ItemPort::accepts($port, 'FuelIntake')) {
             return ['Propulsion', 'Fuel intakes'];
         }
@@ -186,7 +176,6 @@ final readonly class PortClassifierService
             return ['Propulsion', 'Quantum drives'];
         }
 
-        // Main Thrusters
         if (ItemPort::accepts($port, 'MainThruster.*')) {
             if (self::fuzzyNameMatch($port, 'retro', $installedItem)) {
                 return ['Thrusters', 'Retro thrusters'];
@@ -199,7 +188,6 @@ final readonly class PortClassifierService
             return ['Thrusters', 'Main thrusters'];
         }
 
-        // Maneuvering Thrusters
         if (ItemPort::accepts($port, 'ManneuverThruster.*')) {
             if (self::fuzzyNameMatch($port, 'retro', $installedItem)) {
                 return ['Thrusters', 'Retro thrusters'];
@@ -212,7 +200,6 @@ final readonly class PortClassifierService
             return ['Thrusters', 'Maneuvering thrusters'];
         }
 
-        // Avionics
         if (ItemPort::accepts($port, 'Avionics.Motherboard')) {
             return ['Avionics', 'Computers'];
         }
@@ -244,7 +231,6 @@ final readonly class PortClassifierService
             return ['Avionics', 'Flight controllers'];
         }
 
-        // Cargo
         if (ItemPort::accepts($port, 'Cargo')) {
             return ['Cargo', 'Cargo grids'];
         }
@@ -255,12 +241,10 @@ final readonly class PortClassifierService
             return ['Cargo', 'Cargo containers'];
         }
 
-        // Armor
         if (ItemPort::accepts($port, 'Armor')) {
             return ['Armor', 'Armor'];
         }
 
-        // Misc
         if (ItemPort::accepts($port, 'Usable')) {
             return ['Misc', 'Usables'];
         }
@@ -274,7 +258,6 @@ final readonly class PortClassifierService
             return ['Misc', 'Paints'];
         }
 
-        // Attachments to larger objects
         if (self::fuzzyNameMatch($port, 'BatteryPort', $installedItem)) {
             return ['Attachments', 'Batteries'];
         }
@@ -309,7 +292,6 @@ final readonly class PortClassifierService
             return ['Attachments', 'Door attachments'];
         }
 
-        // Seating
         if (ItemPort::accepts($port, 'Seat')) {
             return ['Seating', 'Seats'];
         }
@@ -320,11 +302,6 @@ final readonly class PortClassifierService
         return ['UNKNOWN', 'UNKNOWN'];
     }
 
-    /**
-     * Attempts to guess the port type based on the installed item.
-     *
-     * @return array|null Guessed port classification or null if unable to guess
-     */
     private function guessByInstalledItem(array $installedItem): ?array
     {
         $type = $this->itemTypeResolver->resolveClassifier($installedItem);
@@ -341,7 +318,6 @@ final readonly class PortClassifierService
                 return ['Weapons', 'Weapon hardpoints'];
 
             case 'ship.turretbase.mannedturret':
-                // Check if any of the ports have a WeaponMining.Gun installed
                 $hasMiningGun = false;
                 if (! empty($installedItem['Ports'])) {
                     foreach ($installedItem['Ports'] as $subPort) {
@@ -358,7 +334,7 @@ final readonly class PortClassifierService
                 }
 
                 if ($hasMiningGun) {
-                    return ['Mining', 'Mining turrets']; // Argo Mole
+                    return ['Mining', 'Mining turrets'];
                 }
 
                 return ['Weapons', 'Manned turrets'];
@@ -370,13 +346,6 @@ final readonly class PortClassifierService
         return null;
     }
 
-    /**
-     * Fuzzy matching of a port name against a search pattern.
-     *
-     * @param  array  $port  The port to check
-     * @param  string  $lookFor  The string to look for
-     * @return bool True if the port matches the pattern
-     */
     public static function fuzzyNameMatch(array $port, string $lookFor, ?array $installedItem = null): bool
     {
         if (stripos($port['PortName'] ?? '', $lookFor) !== false) {
@@ -400,7 +369,6 @@ final readonly class PortClassifierService
     {
         $className = strtolower($item['ClassName'] ?? '');
 
-        // Keep known adapters on turret-only ports, including the disputed Reliant Tana mount.
         if ($className === 'gmnt_misc_s03_pl01' || preg_match('/(?:^|_)mount_gimbal_s\d+$/', $className) === 1) {
             return true;
         }

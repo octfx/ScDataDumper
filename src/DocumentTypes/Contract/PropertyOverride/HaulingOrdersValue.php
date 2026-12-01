@@ -10,9 +10,6 @@ use Octfx\ScDataDumper\Services\ServiceFactory;
 
 class HaulingOrdersValue extends RootDocument
 {
-    /**
-     * @return list<array{type: string, entityClass: ?string, haulingEntityClasses: ?string, resource: ?string, minAmount: int, maxAmount: int, maxContainerSize: int, minSCU: int, maxSCU: int, missionItem: ?string, orOptions: list<list<array{type: string, resource: ?string, maxContainerSize: int, minSCU: int, maxSCU: int, entityClass: ?string, minAmount: int, maxAmount: int}>}>}>
-     */
     public function getOrders(): array
     {
         $results = [];

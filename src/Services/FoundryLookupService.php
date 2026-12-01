@@ -300,17 +300,11 @@ final class FoundryLookupService extends BaseService
         return $this->factionRepUuidToFactionMap[$uuid] ?? null;
     }
 
-    /**
-     * Mission location templates used by the mission system for place selection (pickup/dropoff etc).
-     */
     public function getMissionLocationTemplateByReference(?string $uuid): ?MissionLocationTemplate
     {
         return $this->getByReference($uuid, ['/records/missiondata/pu_locations/'], MissionLocationTemplate::class);
     }
 
-    /**
-     * Starmap objects represent concrete navigable places (stars, planets, stations, outposts, etc).
-     */
     public function getStarMapObjectByReference(?string $uuid): ?StarMapObject
     {
         return $this->getByReference($uuid, ['/records/starmap/pu/'], StarMapObject::class);
@@ -397,10 +391,6 @@ final class FoundryLookupService extends BaseService
         return $this->getByReference($uuid, ['/records/contracts/contractgenerator/'], ContractGeneratorRecord::class);
     }
 
-    /**
-     * The global item recovery configuration record.
-     * Loaded from the classToPathMap key 'ItemRecoveryConfigurationParams'.
-     */
     public function getItemRecoveryConfiguration(): ?ItemRecoveryConfigurationParams
     {
         $paths = self::$classToPathMap['ItemRecoveryConfigurationParams'] ?? [];
@@ -445,13 +435,6 @@ final class FoundryLookupService extends BaseService
         return $this->getByReference($uuid, ['missionbroker/'], MissionBrokerEntry::class);
     }
 
-    /**
-     * @template T of RootDocument
-     *
-     * @param  ?array<int, string>  $pathNeedles
-     * @param  class-string<T>  $class
-     * @return T|null
-     */
     /**
      * @template T of RootDocument
      *

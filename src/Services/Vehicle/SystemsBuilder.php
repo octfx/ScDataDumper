@@ -6,12 +6,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 
 use Octfx\ScDataDumper\Concerns\NormalizesValues;
 
-/**
- * Builds the Systems object from an annotated loadout.
- *
- * Produces a semantic index keyed by system category. Every vehicle gets all
- * system keys (see VehicleSystemKeys), each with { Summary, Ports }.
- */
 final class SystemsBuilder
 {
     use NormalizesValues;
@@ -84,7 +78,6 @@ final class SystemsBuilder
             $systems['Coolers']['Summary'] = $calculatedData['cooling'];
         }
 
-        // PowerPlants merges power + power_pools.
         $powerSummary = null;
         if (! empty($calculatedData['power'])) {
             $powerSummary = $calculatedData['power'];
@@ -96,7 +89,6 @@ final class SystemsBuilder
             $systems['PowerPlants']['Summary'] = $powerSummary;
         }
 
-        // Weapons excludes the Turrets sub-key.
         if (! empty($calculatedData['Weaponry'])) {
             $weaponry = $calculatedData['Weaponry'];
             unset($weaponry['Turrets']);

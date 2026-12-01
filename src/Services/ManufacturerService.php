@@ -33,10 +33,8 @@ final class ManufacturerService extends BaseService
     /** @var array<string, string> one uuid per code: collapses aliases/dup codes to the primary record */
     private array $codeToUuid = [];
 
-    /** Primary record path per code (mirrors codeToUuid's winner). */
     private array $codeToPrimaryPath = [];
 
-    /** Uuids of paintcolorlogos icon-holder records (paints reference these as "manufacturer"). */
     private array $paintLogoUuids = [];
 
     /** @var array<string, string> normalized display name -> canonical code */
@@ -45,22 +43,14 @@ final class ManufacturerService extends BaseService
     /** @var array<string, string> canonical code -> display name */
     private static array $codeToName = [];
 
-    /** Set once loadDataJson runs, even on missing/empty file: avoid re-stat per call. */
     private static bool $dataJsonLoaded = false;
 
-    /** Override the wiki data path (tests inject a committed fixture; config survives reset). */
     private static ?string $wikiDataPath = null;
 
-    /**
-     * Cross-code aliases for XML codes whose name won't normalize-match data.json
-     * (prefix / plural gaps). Uuid stays from the original XML code -- the
-     * canonical code has no XML record. Same-code forwards are excluded: they'd
-     * clobber variant names (Banu).
-     */
     private const array CODE_ALIASES = [
-        'BEH' => 'BEHR', // "Behring" -> "Behring Applied Technology"
-        'VNC' => 'VNCL', // "Vanduul" -> "Vanduul Clans"
-        'ASD' => 'ASAD', // "PH Associated Science and Development" -> "Associated Sciences & Development"
+        'BEH' => 'BEHR',
+        'VNC' => 'VNCL',
+        'ASD' => 'ASAD',
     ];
 
     public static function resetDocumentCache(): void
@@ -75,7 +65,6 @@ final class ManufacturerService extends BaseService
 
     public function initialize(): void
     {
-        // data.json must load first: the token-suffix identity fallback needs codeToName.
         $this->loadDataJson();
 
         /** @var array<string, list<array{code: string, uuid: string, path: string, is_primary: bool}>> $candidates */
@@ -103,7 +92,6 @@ final class ManufacturerService extends BaseService
             $code = $manufacturer->getCode();
             $uuid = $manufacturer->getUuid();
 
-            // uuid is required; code may be absent on codeless alias records (stor.xml).
             if ($uuid === '') {
                 continue;
             }
@@ -122,8 +110,6 @@ final class ManufacturerService extends BaseService
                 }
             }
 
-            // Token suffix recovers bugged-code records (mrai.xml Code=MIS -> MRAI)
-            // and codeless records (stor.xml) that a raw-code lookup would miss.
             $identityCode = null;
             if (is_string($code) && $code !== '' && isset(self::$codeToName[$code])) {
                 $identityCode = $code;
@@ -196,7 +182,6 @@ final class ManufacturerService extends BaseService
         }
     }
 
-    /** Loads import/wiki_manufacturers.json (Module:Manufacturers/data.json synced). */
     private function loadDataJson(): void
     {
         if (self::$dataJsonLoaded) {
@@ -239,7 +224,6 @@ final class ManufacturerService extends BaseService
         }
     }
 
-    /** lowercase, & -> and, drop non-alphanumeric */
     private static function normalizeName(string $name): string
     {
         $name = strtolower($name);
@@ -255,7 +239,6 @@ final class ManufacturerService extends BaseService
         self::$dataJsonLoaded = false;
     }
 
-    /** Point the wiki lookup at a fixture path. Pass null to restore the default import/ location. */
     public static function useWikiDataPath(?string $path): void
     {
         self::$wikiDataPath = $path;
@@ -280,8 +263,6 @@ final class ManufacturerService extends BaseService
                 return $this->resolveAliasedCode($code, null);
             }
 
-            // Curated code is identity even when the Name token copy-pastes to
-            // a different manufacturer (FSKI -> AEGS).
             if (isset(self::$codeToName[$code])) {
                 return [
                     'code' => $code,
@@ -359,7 +340,6 @@ final class ManufacturerService extends BaseService
         $code = $manufacturer->getCode();
         $rawNameKey = $manufacturer->get('Localization@Name', raw: true);
 
-        // Token path: codeless aliases resolve by @manufacturer_* token.
         $canonicalByToken = null;
         if (($code === null || $code === '')
             && is_string($rawNameKey)
@@ -368,9 +348,6 @@ final class ManufacturerService extends BaseService
             $canonicalByToken = $this->getCanonicalByNameKey($rawNameKey);
         }
 
-        // Paints point their manufacturer ref at paintcolorlogos icon-holder records.
-        // Those carry either @LOC_PLACEHOLDER or a copy-pasted real manufacturer token.
-        // Resolve these only via the curated wiki sync
         if (isset($this->paintLogoUuids[$manufacturer->getUuid()])) {
             return $wikiCode !== null ? $this->resolveCanonicalByCode($wikiCode) : null;
         }
@@ -408,7 +385,6 @@ final class ManufacturerService extends BaseService
         ];
     }
 
-    /** Canonical uuid for a code (the primary record's uuid). Null when there's no XML record; callers coalesce. */
     private function canonicalUuidForCode(?string $code): ?string
     {
         if ($code === null || $code === '') {
@@ -423,7 +399,6 @@ final class ManufacturerService extends BaseService
         return is_string($code) && $code !== '' && array_key_exists($code, self::CODE_ALIASES);
     }
 
-    /** Code from a name-token suffix (`@manufacturer_NameMRAI` -> `MRAI`) when curated. */
     private function codeFromNameToken(string $lookupKey): ?string
     {
         $prefix = '@manufacturer_Name';
@@ -475,10 +450,6 @@ final class ManufacturerService extends BaseService
         }
     }
 
-    /**
-     * Yields one primary record per code -- collapses aliases, dup codes, and
-     * paint-logo imposters. Use for canonical exports, never iterator().
-     */
     public function canonicalIterator(): Generator
     {
         foreach ($this->codeToPrimaryPath as $path) {

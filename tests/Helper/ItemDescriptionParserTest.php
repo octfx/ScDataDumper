@@ -33,12 +33,10 @@ class ItemDescriptionParserTest extends TestCase
     #[Test]
     public function it_handles_smart_quotes()
     {
-        // Using Unicode escape sequences for smart quotes
         $input = "Type: Weapon\n\nThis is \u{201C}quoted\u{201D} text with \u{2018}smart\u{2019} quotes";
         $result = ItemDescriptionParser::parse($input, ['Type']);
 
         $this->assertEquals('Weapon', $result['data']['Type']);
-        // Smart quotes normalized to regular quotes
         $this->assertStringContainsString('"quoted"', $result['description']);
         $this->assertStringContainsString("'smart'", $result['description']);
     }
@@ -156,9 +154,8 @@ class ItemDescriptionParserTest extends TestCase
     #[Test]
     public function it_filters_keywords_for_performance()
     {
-        // Test with STANDARD_KEYWORDS (79 keywords) - should filter
         $input = "Size: 3\n\nDescription";
-        $result = ItemDescriptionParser::parse($input); // Uses STANDARD_KEYWORDS
+        $result = ItemDescriptionParser::parse($input);
 
         $this->assertEquals('3', $result['data']['Size']);
         $this->assertEquals('Description', $result['description']);
@@ -170,7 +167,6 @@ class ItemDescriptionParserTest extends TestCase
         $input = "Size:\nType: Weapon\n\nDescription";
         $result = ItemDescriptionParser::parse($input, ['Size', 'Type']);
 
-        // Empty values should not be included
         $this->assertArrayNotHasKey('Size', $result['data'] ?? []);
         $this->assertEquals('Weapon', $result['data']['Type']);
     }
@@ -194,14 +190,12 @@ class ItemDescriptionParserTest extends TestCase
         $input = "Range: 10:30 meters\n\nDescription";
         $result = ItemDescriptionParser::parse($input, ['Range']);
 
-        // Should capture until newline, including the colon in the value
         $this->assertEquals('10:30 meters', $result['data']['Range']);
     }
 
     #[Test]
     public function it_handles_whitespace_only_line_as_separator()
     {
-        // SC uses "\n \n" (newline-space-newline) as separator in some items
         $input = "Item Type: Light Armor\nCapacity: 2000 mSCU\n \nThe Xy'kara Armor description text.";
         $result = ItemDescriptionParser::parse($input, ['Item Type', 'Capacity']);
 
@@ -213,7 +207,6 @@ class ItemDescriptionParserTest extends TestCase
     #[Test]
     public function it_handles_nbsp_only_line_as_separator()
     {
-        // SC uses "\n\u{00A0}\n" (newline-NBSP-newline) as separator in some items
         $nbsp = "\u{00A0}";
         $input = "Item Type: Light Armor\nCapacity: 2000 mSCU\n{$nbsp}\nRSI Venture helmet.";
         $result = ItemDescriptionParser::parse($input, ['Item Type', 'Capacity']);
@@ -226,7 +219,6 @@ class ItemDescriptionParserTest extends TestCase
     #[Test]
     public function it_extracts_prose_when_no_separator_between_data_and_text()
     {
-        // Some items have data lines flowing directly into prose with just \n
         $input = "Manufacturer: Unknown\nFocus: Heavy Fighter\nCrudely constructed from a patchwork.";
         $result = ItemDescriptionParser::parse($input, ['Manufacturer', 'Focus']);
 
@@ -238,7 +230,6 @@ class ItemDescriptionParserTest extends TestCase
     #[Test]
     public function it_does_not_filter_prose_with_mid_sentence_colons()
     {
-        // Prose containing colons like "here: the" or "responsibility: moving" should not be removed
         $input = "Manufacturer: Drake\nFocus: Light Fighter\n\nThe Buccaneer has been designed. No hyperpillows here: the Bucc is a scrapper.";
         $result = ItemDescriptionParser::parse($input, ['Manufacturer', 'Focus']);
 
@@ -250,8 +241,6 @@ class ItemDescriptionParserTest extends TestCase
     #[Test]
     public function it_keeps_uppercase_prose_sentences_that_precede_a_colon()
     {
-        // Real text from item_Descgrin_multitool_01_mining: the leading warning sentence
-        // looks like a data line ("LABEL: value") but is prose and must survive
         $input = "MUST BUY BASE MULTI-TOOL TO USE: \"Pyro RYT Multi-Tool\"\n\nManufacturer: Greycat Industrial\nItem Type: Multi-Tool Attachment\nClass: Mining\n\nThe OreBit attachment turns it on.";
         $result = ItemDescriptionParser::parse($input);
 
@@ -266,8 +255,6 @@ class ItemDescriptionParserTest extends TestCase
     #[Test]
     public function it_strips_unknown_title_case_data_lines()
     {
-        // Unknown keywords like "G-Force Tolerance" (undersuit descriptions) are not
-        // extracted as data but must still be removed from the clean description text
         $input = "Item Type: Racing Flight Suit\nDamage Reduction: 5%\nG-Force Tolerance: +100%\n\nFeaturing a deceptively simple design.";
         $result = ItemDescriptionParser::parse($input);
 

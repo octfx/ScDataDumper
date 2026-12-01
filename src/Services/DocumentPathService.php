@@ -90,9 +90,6 @@ abstract class DocumentPathService extends BaseService
 
     abstract protected function cacheMapKey(): string;
 
-    /**
-     * Hook for subclasses to filter indexed paths.
-     */
     protected function acceptsPath(string $path, ?string $normalizedUuid): bool
     {
         return true;

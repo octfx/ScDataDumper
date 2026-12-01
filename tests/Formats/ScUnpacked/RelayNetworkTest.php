@@ -43,7 +43,6 @@ final class RelayNetworkTest extends ScDataTestCase
             ],
             [
                 'HardpointName' => 'hardpoint_empty_port',
-                // No ClassName/UUID/Name/Type - empty port
             ],
         ];
 
@@ -57,7 +56,6 @@ final class RelayNetworkTest extends ScDataTestCase
         self::assertSame('hardpoint_relay_bridge', $bridgeRelay['HardpointName']);
         self::assertCount(3, $bridgeRelay['ConnectedHardpoints']);
 
-        // Enriched seat entry
         $seat = $bridgeRelay['ConnectedHardpoints'][0];
         self::assertSame('hardpoint_seat_pilot', $seat['HardpointName']);
         self::assertSame('Pilot Seat', $seat['ItemName']);
@@ -65,7 +63,6 @@ final class RelayNetworkTest extends ScDataTestCase
         self::assertSame('Seat.Pilot', $seat['Type']);
         self::assertSame('seat-uuid-001', $seat['UUID']);
 
-        // Enriched radar entry
         $radar = $bridgeRelay['ConnectedHardpoints'][1];
         self::assertSame('hardpoint_radar', $radar['HardpointName']);
         self::assertSame('Surveyor', $radar['ItemName']);
@@ -73,7 +70,6 @@ final class RelayNetworkTest extends ScDataTestCase
         self::assertSame('Radar.MidRangeRadar', $radar['Type']);
         self::assertSame('radar-uuid-002', $radar['UUID']);
 
-        // Empty port - all item fields null
         $empty = $bridgeRelay['ConnectedHardpoints'][2];
         self::assertSame('hardpoint_empty_port', $empty['HardpointName']);
         self::assertNull($empty['ItemName']);
@@ -95,7 +91,6 @@ final class RelayNetworkTest extends ScDataTestCase
         self::assertNotNull($result);
         $connected = $result['Relays'][0]['ConnectedHardpoints'];
 
-        // Without processed loadout, should be plain strings
         self::assertSame('hardpoint_seat_pilot', $connected[0]);
         self::assertSame('hardpoint_radar', $connected[1]);
     }

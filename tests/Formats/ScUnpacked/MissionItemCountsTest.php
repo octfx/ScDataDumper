@@ -11,10 +11,6 @@ use Octfx\ScDataDumper\Formats\ScUnpacked\MissionBroker;
 use Octfx\ScDataDumper\Services\FoundryLookupService;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * RED-phase tests: contract output must include specific item details
- * for missions that require finding/collecting items (non-hauling).
- */
 final class MissionItemCountsTest extends ScDataTestCase
 {
     private function bootServices(array $tags = []): void
@@ -34,10 +30,6 @@ final class MissionItemCountsTest extends ScDataTestCase
         $this->addServiceToFactory('FoundryLookupService', $foundryService);
     }
 
-    // ---------------------------------------------------------- //
-    //  1. Contract (generator-based) with MissionItem + SpecificItems
-    // ---------------------------------------------------------- //
-
     public function test_contract_item_counts_includes_specific_items(): void
     {
         $this->setupContractWithMissionItem();
@@ -54,7 +46,6 @@ final class MissionItemCountsTest extends ScDataTestCase
         self::assertNotEmpty($itemCounts['Items'],
             'Items should not be empty when the mission specifies concrete items');
 
-        // The specific item should have uuid and name resolved
         $item = $itemCounts['Items'][0];
         self::assertArrayHasKey('UUID', $item, 'Each specific item must have a UUID');
         self::assertArrayHasKey('Name', $item, 'Each specific item must have a resolved Name');
@@ -100,8 +91,6 @@ final class MissionItemCountsTest extends ScDataTestCase
         self::assertArrayHasKey('ItemCounts', $result);
         $items = $result['ItemCounts']['Items'];
 
-        // The UUID should be the entity class UUID (resolved from mission item),
-        // not the raw mission item UUID
         self::assertSame('aaaa0000-0000-0000-0000-000000000001', $items[0]['UUID'],
             'Specific item UUID should be the resolved entity class UUID');
     }
@@ -161,10 +150,6 @@ final class MissionItemCountsTest extends ScDataTestCase
         self::assertSame(2, $order['MaxAmount']);
     }
 
-    // ---------------------------------------------------------- //
-    //  2. Contract with tag-based item search (no SpecificItems)
-    // ---------------------------------------------------------- //
-
     public function test_contract_item_counts_with_tag_search_only(): void
     {
         $this->setupContractWithTagSearchItem();
@@ -175,7 +160,6 @@ final class MissionItemCountsTest extends ScDataTestCase
         self::assertArrayHasKey('ItemCounts', $result);
         $itemCounts = $result['ItemCounts'];
 
-        // Tag search terms should be included
         self::assertArrayHasKey('TagSearchTerms', $itemCounts,
             'ItemCounts must contain TagSearchTerms when items are matched by tags');
 
@@ -183,10 +167,6 @@ final class MissionItemCountsTest extends ScDataTestCase
         self::assertNotEmpty($terms);
         self::assertArrayHasKey('PositiveTags', $terms[0]);
     }
-
-    // ---------------------------------------------------------- //
-    //  3. MissionBroker with MissionItem + SpecificItems
-    // ---------------------------------------------------------- //
 
     public function test_mission_broker_includes_item_counts(): void
     {
@@ -230,10 +210,6 @@ final class MissionItemCountsTest extends ScDataTestCase
         self::assertSame('aaaa0000-0000-0000-0000-000000000001', $order['UUID']);
         self::assertSame([], $order['Items']);
     }
-
-    // ---------------------------------------------------------- //
-    //  4. MissionBroker with multiple MissionItem properties
-    // ---------------------------------------------------------- //
 
     public function test_mission_broker_item_counts_merge_items_across_properties(): void
     {
@@ -324,8 +300,6 @@ final class MissionItemCountsTest extends ScDataTestCase
 
         $itemCounts = $result['ItemCounts'];
 
-        // RandomDropoff and DeadDrop select a dropoff method, they are not hauled cargo:
-        // only Item1, Item2 and the tag-based Item3 (mirroring PickupItemsOrder_BP) count.
         self::assertSame(3, $itemCounts['MinItems']);
         self::assertSame(3, $itemCounts['MaxItems']);
 
@@ -372,10 +346,6 @@ final class MissionItemCountsTest extends ScDataTestCase
         self::assertSame(2, $itemCounts['MinItems'], 'Both properties still require their own copy');
         self::assertSame(2, $itemCounts['MaxItems']);
     }
-
-    // ---------------------------------------------------------- //
-    //  Setup helpers
-    // ---------------------------------------------------------- //
 
     private function setupContractWithMissionItem(): void
     {
@@ -746,8 +716,6 @@ final class MissionItemCountsTest extends ScDataTestCase
             '<MissionItem.DataChip entityClass="aaaa0000-0000-0000-0000-000000000002" __type="MissionItem" __ref="d4ca6b3f-1d53-45b8-ab2a-2b0d87c66952" __path="libs/foundry/records/missions/data_chip_item.xml" />'
         );
 
-        // Marker MissionItems: records exist but carry no entityClass, like the real
-        // deliverytarget/deliveryrandomtarget.xml and deliverydeaddrop.xml.
         $randomDropoffPath = $this->writeFile(
             'Data/Libs/Foundry/Records/missiondata/pu_items/deliverytarget/test_random_dropoff.xml',
             '<MissionItem.TestDeliveryRandomTarget weighting="1" __type="MissionItem" __ref="eeee0000-0000-0000-0000-000000000001" __path="libs/foundry/records/missiondata/pu_items/deliverytarget/test_random_dropoff.xml" />'

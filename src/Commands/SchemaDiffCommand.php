@@ -75,7 +75,6 @@ EOF
 
         $report = $this->diff($oldSnapshot, $newSnapshot, $quiet);
 
-        // High-impact assessment: cross-reference changes against implemented DocumentTypes
         $codeReferences = $this->extractCodeReferences();
         $highImpact = $this->assessHighImpact($report, $codeReferences);
 
@@ -88,7 +87,6 @@ EOF
             $output->write($formatted);
         }
 
-        // Exit code: 1 if there are changes, 0 if clean
         $hasChanges = $report['summary']['new_paths'] > 0
             || $report['summary']['removed_paths'] > 0
             || $report['summary']['cardinality_changes'] > 0
@@ -210,25 +208,21 @@ EOF
         $removed = array_diff($oldKeys, $newKeys);
         $common = array_intersect($oldKeys, $newKeys);
 
-        // New paths
         foreach ($added as $path) {
             $result['new_paths'][$path] = $this->summarizePath($newPaths[$path]);
             $result['has_changes'] = true;
         }
 
-        // Removed paths
         foreach ($removed as $path) {
             $result['removed_paths'][$path] = $this->summarizePath($oldPaths[$path]);
             $result['has_changes'] = true;
         }
 
-        // Changed paths
         foreach ($common as $path) {
             $oldFp = $oldPaths[$path];
             $newFp = $newPaths[$path];
             $changed = false;
 
-            // Cardinality changes in child elements
             $oldChildren = $oldFp['child_elements'] ?? [];
             $newChildren = $newFp['child_elements'] ?? [];
 
@@ -274,7 +268,6 @@ EOF
                 }
             }
 
-            // New/removed attributes
             $oldAttrs = array_keys($oldFp['attributes'] ?? []);
             $newAttrs = array_keys($newFp['attributes'] ?? []);
 
@@ -298,7 +291,6 @@ EOF
                 $changed = true;
             }
 
-            // New attribute values (for common attributes)
             $commonAttrs = array_intersect($oldAttrs, $newAttrs);
             foreach ($commonAttrs as $attr) {
                 $oldValues = $oldFp['attributes'][$attr]['sample_values'] ?? [];
@@ -375,7 +367,6 @@ EOF
             $relativePath = 'src/DocumentTypes/'.ltrim(substr($fileInfo->getRealPath(), strlen($baseDir)), '/');
 
             foreach ($lines as $lineNum => $line) {
-                // Match ->get('path'), ->getString('path'), ->getInt('path'), etc. and ->getHydratedDocument('path', ...)
                 if (! preg_match_all(
                     "/->(?:get|getString|getInt|getFloat|getBool|getNullableBool|getHydratedDocument)\(\s*'([^']+)'/",
                     $line,
@@ -438,7 +429,6 @@ EOF
             $typeRefs = $codeReferences[$docType];
             $matchedChanges = [];
 
-            // Check new/removed paths
             foreach (['new_paths' => 'new_path', 'removed_paths' => 'removed_path'] as $field => $type) {
                 foreach (array_keys($typeReport[$field]) as $path) {
                     $refs = $this->findMatchingRefs($path, null, $typeRefs);
@@ -453,7 +443,6 @@ EOF
                 }
             }
 
-            // Check cardinality changes
             foreach ($typeReport['cardinality_changes'] as $change) {
                 $refs = $this->findMatchingRefs($change['path'], null, $typeRefs);
 
@@ -472,7 +461,6 @@ EOF
                 }
             }
 
-            // Check new/removed attributes and new attribute values
             foreach (['new_attributes' => 'new_attribute', 'removed_attributes' => 'removed_attribute', 'new_attribute_values' => 'new_attribute_value'] as $field => $type) {
                 foreach ($typeReport[$field] as $change) {
                     $refs = $this->findMatchingRefs($change['path'], $change['attribute'], $typeRefs);
@@ -515,7 +503,6 @@ EOF
         $refs = [];
         $matchedKeys = [];
 
-        // Check for exact path@attribute match
         if ($attribute !== null) {
             $key = $path.'@'.$attribute;
 
@@ -525,13 +512,11 @@ EOF
             }
         }
 
-        // Check for exact element-path match
         if (isset($typeRefs[$path])) {
             $refs = array_merge($refs, $typeRefs[$path]);
             $matchedKeys[$path] = true;
         }
 
-        // Check prefix matches: code reads 'Components/.../AttachDef'
         foreach ($typeRefs as $refKey => $refList) {
             if (isset($matchedKeys[$refKey])) {
                 continue;
@@ -646,7 +631,6 @@ EOF
             $lines[] = sprintf('## %s (%d -> %d paths)', $docType, $typeReport['old_path_count'], $typeReport['new_path_count']);
             $lines[] = '';
 
-            // New paths
             if ($typeReport['new_paths'] !== []) {
                 $lines[] = '### New Paths';
 
@@ -658,7 +642,6 @@ EOF
                 $lines[] = '';
             }
 
-            // Removed paths
             if ($typeReport['removed_paths'] !== []) {
                 $lines[] = '### Removed Paths';
 
@@ -669,7 +652,6 @@ EOF
                 $lines[] = '';
             }
 
-            // Cardinality changes
             if ($typeReport['cardinality_changes'] !== []) {
                 $lines[] = '### Cardinality Changes';
 
@@ -700,7 +682,6 @@ EOF
                 $lines[] = '';
             }
 
-            // New attributes
             if ($typeReport['new_attributes'] !== []) {
                 $lines[] = '### New Attributes';
 

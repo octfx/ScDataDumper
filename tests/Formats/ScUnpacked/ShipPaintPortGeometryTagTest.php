@@ -15,14 +15,6 @@ use Octfx\ScDataDumper\Services\ManufacturerService;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * End-to-end coverage of paint port tag derivation from SubGeometry tags.
- *
- * The Constellation Mk V regression: the port definition carries the stale
- * Mk IV RequiredPortTags "Paint_Constellation" while the Mk V liveries
- * require "Paint_Constellation_Mk5". The hull's SubGeometry tags (with one
- * miscased CIG variant) plus the template item must promote the port tag.
- */
 final class ShipPaintPortGeometryTagTest extends ScDataTestCase
 {
     public function test_stale_port_tag_is_promoted_to_the_hull_generation(): void
@@ -69,8 +61,6 @@ final class ShipPaintPortGeometryTagTest extends ScDataTestCase
 
     public function test_incomplete_geometry_does_not_promote_without_a_template_item(): void
     {
-        // Special editions list only their event livery in SubGeometry while the
-        // port still accepts the full family (e.g. Starfarer Invictus).
         $result = $this->buildShipArray(
             portTags: 'Paint_Starfarer',
             subGeometryTags: ['Paint_Starfarer_Invictus_Blue_Gold'],
@@ -85,8 +75,6 @@ final class ShipPaintPortGeometryTagTest extends ScDataTestCase
 
     public function test_family_without_template_resolution_is_kept(): void
     {
-        // Mk IV geometry has no Paint_Constellation_Template item; the port tag
-        // must survive unchanged instead of being derived from a prefix scan.
         $result = $this->buildShipArray(
             portTags: 'Paint_Constellation',
             subGeometryTags: [
@@ -169,8 +157,6 @@ final class ShipPaintPortGeometryTagTest extends ScDataTestCase
             $entityClassDefinitions['Paint_Constellation_Mk5_Template'] = $mk5TemplatePath;
         }
 
-        // The Mk IV paint is the prefix-scan trap: it must never be consulted
-        // when deciding whether to promote an explicit port tag.
         $mk4PaintPath = $this->writePaintItemFile(
             'Paint_Constellation_Black_Black_Orange',
             'paint_constellation_black_black_orange',
@@ -273,9 +259,6 @@ final class ShipPaintPortGeometryTagTest extends ScDataTestCase
 
     public function test_camel_case_implementation_port_tags_are_read(): void
     {
-        // Vehicle implementation files spell the attributes requiredTags/portTags
-        // (e.g. ORIG_400i.xml); only item SItemPortDef elements use the
-        // PascalCase variants. Both spellings must produce identical output.
         $camelCase = $this->buildShipArrayWithAttributes(
             'requiredTags="Paint_Constellation" portTags="Paint_Constellation"',
             subGeometryTags: self::mk5SubGeometryTags(),
@@ -286,7 +269,6 @@ final class ShipPaintPortGeometryTagTest extends ScDataTestCase
         self::assertSame(['Paint_Constellation_Mk5'], $paintPort['RequiredTags'] ?? null);
         self::assertSame(['Paint_Constellation'], $paintPort['PortTags'] ?? null);
 
-        // The PascalCase spelling used by item SItemPortDef elements still works.
         $pascalCase = $this->buildShipArrayWithAttributes(
             'RequiredPortTags="Paint_Constellation"',
             subGeometryTags: self::mk5SubGeometryTags(),

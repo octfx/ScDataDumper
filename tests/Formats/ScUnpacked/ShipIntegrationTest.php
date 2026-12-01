@@ -795,8 +795,6 @@ final class ShipIntegrationTest extends ScDataTestCase
         self::assertSame('Handcrafted by Wikelo.', $result['DescriptionText']);
         self::assertSame('22222222-2222-2222-2222-222222222222', $result['Manufacturer']['UUID']);
         self::assertSame('BANU', $result['Manufacturer']['Code']);
-        // XML name "Banu" is the abbreviation; data.json canonical "Banu Souli"
-        // wins via code fallback (code is identity).
         self::assertSame('Banu Souli', $result['Manufacturer']['Name']);
         self::assertSame('', $result['Career']);
         self::assertSame('', $result['Role']);
@@ -807,10 +805,6 @@ final class ShipIntegrationTest extends ScDataTestCase
      */
     public function test_to_array_applies_wiki_manufacturer_code_to_fix_variant_name(): void
     {
-        // Vehicle UUID 4a7a4b9d.. is curated in wiki_vehicles.json as BANU.
-        // The XML manufacturer name is "Banu" (truncated variant), which misses
-        // the name->code reverse map. The wiki code forward-resolves to the
-        // canonical "Banu Souli" -- code is identity, name follows.
         $this->useWikiManufacturers(['BANU' => 'Banu Souli']);
 
         $manufacturerPath = $this->writeBanuManufacturerFile();
@@ -1161,7 +1155,6 @@ final class ShipIntegrationTest extends ScDataTestCase
         );
     }
 
-    /** Vehicle entity with a UUID curated in wiki_vehicles.json as BANU. */
     private function writeCuratedBanuVehicleEntityFile(): string
     {
         return $this->writeFile(

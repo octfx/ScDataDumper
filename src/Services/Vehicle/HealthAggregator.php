@@ -4,25 +4,12 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 
 use Illuminate\Support\Collection;
 
-/**
- * Aggregate health data for vehicles
- *
- * Calculates total health, damage before destruction, and damage before detach
- * with filtering for structural vs non-structural parts.
- */
 final class HealthAggregator implements VehicleDataCalculator
 {
-    /** Port flags marking an ItemPort as non-structural (thrusters, fuel intakes, etc.) */
     private const EXCLUDED_PORT_FLAGS = ['uneditable', '$uneditable', 'invisible'];
 
     public function __construct(private readonly StandardisedPartWalker $walker) {}
 
-    /**
-     * Aggregate health data from parts
-     *
-     * @param  Collection  $parts  Collection of ship parts
-     * @return array Health aggregation data
-     */
     public function aggregateHealth(Collection $parts): array
     {
         $health = 0.0;
@@ -60,12 +47,6 @@ final class HealthAggregator implements VehicleDataCalculator
         ];
     }
 
-    /**
-     * Decide whether a part should contribute to ship-level health
-     *
-     * We exclude small ItemPorts (thrusters, fuel intakes, etc.) when their
-     * port flags mark them as non-structural (uneditable/invisible).
-     */
     private function shouldIncludeInHealth(array $part): bool
     {
         $damage = $part['MaximumDamage'] ?? 0;

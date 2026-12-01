@@ -6,17 +6,11 @@ namespace Octfx\ScDataDumper\Tests\Fixtures;
 
 trait BuildsTestItems
 {
-    /**
-     * Build a minimal item array stub for aggregator tests.
-     */
     protected function makeItem(string $type, array $stdItem = [], array $extra = []): array
     {
         return array_replace_recursive(['type' => $type, 'stdItem' => $stdItem], $extra);
     }
 
-    /**
-     * Build a weapon item stub with DPS / alpha / sustained damage.
-     */
     protected function makeWeapon(string $type, string $className, float $dps, float $alpha, ?float $sustained = null): array
     {
         $damage = ['DpsTotal' => $dps, 'AlphaTotal' => $alpha];
@@ -31,9 +25,6 @@ trait BuildsTestItems
         ]);
     }
 
-    /**
-     * Build a missile item stub.
-     */
     protected function makeMissile(string $className, array $damageByType): array
     {
         return $this->makeItem('Missile', [
@@ -43,9 +34,6 @@ trait BuildsTestItems
         ]);
     }
 
-    /**
-     * Build a countermeasure item stub.
-     */
     protected function makeCountermeasure(string $className, string $cmType, int $capacity): array
     {
         return $this->makeItem('WeaponDefensive', [
@@ -58,9 +46,6 @@ trait BuildsTestItems
         ]);
     }
 
-    /**
-     * Build a bomb item stub.
-     */
     protected function makeBomb(string $className, array $damageByType): array
     {
         return $this->makeItem('WeaponDefensive', [
@@ -86,9 +71,6 @@ trait BuildsTestItems
         );
     }
 
-    /**
-     * Build a classifiable item array for ItemClassifierService tests.
-     */
     protected function makeClassifiable(string $type, ?string $subType = null, string $path = '', string $tags = ''): array
     {
         return [

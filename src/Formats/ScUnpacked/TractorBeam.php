@@ -68,7 +68,6 @@ final class TractorBeam extends BaseFormat
 
         $type = $this->item->getAttachType();
 
-        // SalvageHead items with TractorBeam in their class name are S3 tractor beams
         if ($type === 'SalvageHead' && ! str_contains($this->item->getClassName(), '_TractorBeam_') && ! str_contains($this->item->getClassName(), '_TowingBeam_')) {
             return false;
         }

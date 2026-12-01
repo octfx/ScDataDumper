@@ -417,7 +417,6 @@ final class ShipLoadoutExportRegressionTest extends ScDataTestCase
     {
         $ship = $this->newShipForInternalInvocation();
 
-        // Avenger Stalker scenario: port has no RequiredTags, item does
         $port = [
             'PortName' => 'hardpoint_controller_flight',
             'Uneditable' => false,
@@ -548,11 +547,9 @@ final class ShipLoadoutExportRegressionTest extends ScDataTestCase
         $ct = $entry['CompatibleTypes'];
         self::assertCount(2, $ct);
 
-        // First group: WeaponGun with two sub-types
         self::assertSame('WeaponGun', $ct[0]['Type']);
         self::assertSame(['Ballistic', 'Energy'], $ct[0]['SubTypes']);
 
-        // Second group: Turret with one sub-type
         self::assertSame('Turret', $ct[1]['Type']);
         self::assertSame(['GunTurret'], $ct[1]['SubTypes']);
     }
@@ -697,7 +694,6 @@ final class ShipLoadoutExportRegressionTest extends ScDataTestCase
             ],
         ];
 
-        // Nested entries have no owning part, matching the legacy item-level summary rows.
         $entry = $this->invokeBuildLoadoutEntry($ship, $port);
 
         self::assertIsArray($entry);
@@ -772,7 +768,6 @@ final class ShipLoadoutExportRegressionTest extends ScDataTestCase
     {
         $ship = $this->newShipForInternalInvocation();
 
-        // Polaris PDC port: per-port "RSI_Polaris" + "PDC"
         $port = [
             'PortName' => 'hardpoint_pdc_top_01',
             'Uneditable' => false,

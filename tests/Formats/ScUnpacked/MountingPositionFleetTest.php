@@ -83,7 +83,7 @@ final class MountingPositionFleetTest extends TestCase
                     [[$position, $entry]] = $matches;
                     $id = $position['PortId'];
                     self::assertTrue(($entry['Type'] ?? null) === ($turret['TurretType'] ?? null), "$file: $id lost its installed type");
-                    // Installed-payload totals can differ from legacy summaries that count duplicate source entries.
+
                     foreach (['DpsTotal' => 'Dps', 'SustainedDpsTotal' => 'SustainedDps', 'AlphaTotal' => 'Alpha'] as $legacyKey => $currentKey) {
                         if (($turret[$legacyKey] ?? null) === null) {
                             continue;
@@ -95,7 +95,6 @@ final class MountingPositionFleetTest extends TestCase
 
                     self::assertTrue(($position['IsPilotSlaveable'] ?? null) === ($turret['IsPilotSlaveable'] ?? null), "$file: $id mismatches legacy slaveability");
 
-                    // Legacy membership is carried explicitly and stays separate from the current classification.
                     self::assertSame($bucket, $position['LegacyBucket'] ?? null, "$file: $id lost its $bucket membership");
                     self::assertSame($ordinal, $position['LegacyOrdinal'] ?? null, "$file: $id has a shifted $bucket ordinal");
                     self::assertSame(
@@ -117,7 +116,6 @@ final class MountingPositionFleetTest extends TestCase
                     self::assertSame($legacySize, $position['LegacySize'] ?? $derivable, "$file: $id loses the legacy size");
                     self::assertSame($legacySize !== $derivable, array_key_exists('LegacySize', $position), "$file: $id has a redundant legacy size");
 
-                    // Legacy display name must be recoverable from the linked entry's localized labels.
                     self::assertSame(
                         $turret['DisplayName'] ?? null,
                         array_key_exists('PartDisplayName', $entry) ? $entry['PartDisplayName'] : ($entry['PortDisplayName'] ?? null),
@@ -127,7 +125,6 @@ final class MountingPositionFleetTest extends TestCase
                 }
             }
 
-            // Every carried legacy membership maps back to exactly one legacy summary row.
             $carried = [];
 
             foreach ($positions as $position) {
@@ -352,7 +349,6 @@ final class MountingPositionFleetTest extends TestCase
     {
         $candidate = $this->fleetDirectory('SC_MOUNTING_CANDIDATE');
 
-        // Vacant legacy member: explicit membership, still no installed mount type or role.
         $idris = $this->readDump("$candidate/aegs_idris_m.json");
         $positions = array_column($idris['MountingPositions'], null, 'HardpointName');
         $vacant = $positions['hardpoint_rear_turret_tail'];
@@ -367,13 +363,11 @@ final class MountingPositionFleetTest extends TestCase
             'Idris-M tail ordinal must address its legacy summary row'
         );
 
-        // Localized labels ride on the linked loadout entry, not on the position row.
         $loadout = [];
         $this->indexLoadoutForRead($idris['Loadout'], $loadout);
         $entry = $loadout[$vacant['PortId']];
         self::assertSame($idris['MannedTurrets'][$vacant['LegacyOrdinal']]['HardpointName'], $entry['HardpointName']);
 
-        // Nested adapter size: Mount_Gimbal_S3 (size 3) on a size-2 port must stay explicit.
         $vanguard = $this->readDump("$candidate/aegs_vanguard.json");
         $nested = [];
         $this->indexLoadoutForRead($vanguard['Loadout'], $nested);
@@ -403,7 +397,6 @@ final class MountingPositionFleetTest extends TestCase
         self::assertSame('', $mount['PortDisplayName']);
         self::assertSame($tiburon['RemoteTurrets'][0]['Mounts'][0]['DisplayName'], $mount['PortDisplayName']);
 
-        // Occupied legacy member keeps its bucket ordinal next to the current classification.
         $hammerhead = $this->readDump("$candidate/aegs_hammerhead_gs.json");
 
         foreach ($hammerhead['MountingPositions'] as $position) {
@@ -450,7 +443,6 @@ final class MountingPositionFleetTest extends TestCase
                 }
             }
 
-            // A classifier regression cannot erase its own evidence from the legacy loadout.
             $independent = ['' => true];
             $expectedOwners = [];
             $assembly = [];
@@ -717,7 +709,7 @@ final class MountingPositionFleetTest extends TestCase
             $id = $entry['PortId'];
             self::assertTrue(! isset($index[$id]), "Duplicate loadout ID: $id");
             $index[$id] = $entry;
-            // Strip the additive mounting-position contract fields before the legacy compare.
+
             unset(
                 $entry['MountType'],
                 $entry['TurretRole'],

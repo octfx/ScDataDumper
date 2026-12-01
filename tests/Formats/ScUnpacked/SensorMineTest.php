@@ -10,9 +10,6 @@ use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
 final class SensorMineTest extends ScDataTestCase
 {
-    // ------------------------------------------------------------------ //
-    //  Proximity mine (behr_prx_kinetic_01 shape)                         //
-    // ------------------------------------------------------------------ //
 
     public function test_proximity_mine_exports_trigger_geometry(): void
     {
@@ -43,10 +40,6 @@ final class SensorMineTest extends ScDataTestCase
         self::assertArrayNotHasKey('LaserLength', $result);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Laser trip mine (behr_ltp_kinetic_01 shape)                        //
-    // ------------------------------------------------------------------ //
-
     public function test_laser_mine_still_exports_laser_length(): void
     {
         $this->writeCacheFiles();
@@ -74,10 +67,6 @@ final class SensorMineTest extends ScDataTestCase
         self::assertArrayNotHasKey('AngleVertical', $result);
         self::assertArrayNotHasKey('AngleHorizontal', $result);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Helpers                                                            //
-    // ------------------------------------------------------------------ //
 
     private function makeSensorMine(
         string $triggerXml,

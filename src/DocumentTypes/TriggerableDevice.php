@@ -7,14 +7,8 @@ namespace Octfx\ScDataDumper\DocumentTypes;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 
-/**
- * Represents an entity with triggerable device behavior (grenades, mines, etc.).
- */
 class TriggerableDevice extends EntityClassDefinition
 {
-    /**
-     * The raw triggerable device params element.
-     */
     public function getTriggerableParams(): ?Element
     {
         $params = $this->get('Components/EntityComponentTriggerableDevicesParams');
@@ -41,9 +35,6 @@ class TriggerableDevice extends EntityClassDefinition
         ];
     }
 
-    /**
-     * Find the first explosion params block (player triggers preferred, then aiTriggers).
-     */
     public function getFirstExplosion(): ?Element
     {
         $triggerable = $this->getTriggerableParams();
@@ -67,9 +58,6 @@ class TriggerableDevice extends EntityClassDefinition
         return null;
     }
 
-    /**
-     * Get the fallback explosion params from the health component's death explosion.
-     */
     public function getDeathExplosion(): ?Element
     {
         $fallback = $this->get('Components/SHealthComponentParams/DeathExplosionParams/ExplosionParams');
@@ -77,9 +65,6 @@ class TriggerableDevice extends EntityClassDefinition
         return $fallback instanceof Element ? $fallback : null;
     }
 
-    /**
-     * Search player triggers and aiTriggers for a spawn-entity behavior UUID.
-     */
     public function getSpawnEntityUuid(): ?string
     {
         $triggerable = $this->getTriggerableParams();
@@ -94,11 +79,6 @@ class TriggerableDevice extends EntityClassDefinition
         return $uuid ?? null;
     }
 
-    /**
-     * Resolve the spawned entity as a HazardZone document.
-     *
-     * Returns null if no spawn entity exists or it cannot be resolved.
-     */
     public function getSpawnedHazardZone(): ?HazardZone
     {
         $uuid = $this->getSpawnEntityUuid();
@@ -113,7 +93,6 @@ class TriggerableDevice extends EntityClassDefinition
             return null;
         }
 
-        // Re-wrap as HazardZone to get typed accessors
         $hazardZone = HazardZone::fromNode($entity->documentElement);
 
         return $hazardZone instanceof HazardZone ? $hazardZone : null;
@@ -155,9 +134,6 @@ class TriggerableDevice extends EntityClassDefinition
         return $explosions;
     }
 
-    /**
-     * Scan a trigger section for the first spawn-entity behavior UUID.
-     */
     private function extractSpawnEntityUuid(?Element $section): ?string
     {
         if (! $section instanceof Element) {

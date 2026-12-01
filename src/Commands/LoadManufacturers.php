@@ -52,13 +52,9 @@ class LoadManufacturers extends AbstractDataCommand
                 continue;
             }
 
-            // data.json is the label authority: its code+name win over the XML
-            // values so the export matches item output (items emit data.json codes).
             $xmlCode = (string) ($entry['Code'] ?? '');
             $canonical = $service->resolveCanonicalByNameOrCode($entry['Name'] ?? null, $xmlCode !== '' ? $xmlCode : null);
 
-            // Codeless placeholder records (lbco.xml) also have a placeholder
-            // name, so the element suffix is the last identity handle left.
             if ($canonical === null && $xmlCode === '') {
                 $elementCode = $manufacturer->getElementCode();
                 if ($elementCode !== null) {
@@ -77,8 +73,6 @@ class LoadManufacturers extends AbstractDataCommand
                 }
             }
 
-            // Collapse records sharing a canonical code (GHEX+ARCC -> ARCC).
-            // Priority: a record that canonicalizes beats one that doesn't;
             $canonicalCode = $canonical['code'] ?? $xmlCode;
             $priority = $canonical === null ? 0 : ($xmlCode === $canonicalCode ? 2 : 1);
 

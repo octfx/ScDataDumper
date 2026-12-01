@@ -40,16 +40,12 @@ class Afterburner extends BaseFormat
             Arr::get($return, 'CapacitorMax', 0),
             Arr::get($return, 'CapacitorRegenPerSec', 1),
             Arr::get($return, 'CapacitorRegenDelayAfterUse', 0),
-            1, // 1 = 100% = All power segments assigned
+            1,
         );
 
         return $return;
     }
 
-    /**
-     * @param  float|null  $powerMultiplier  Power multiplier for regen rate (default 1 = 100%)
-     * @param  float|null  $startFrom  Capacitor start value (default 0 = Empty, max = capacitorMax)
-     */
     private function calculateRegenTime(float $capacitorMax, float $regenPerSec, float $delayAfterUse, ?float $powerMultiplier = 1, ?float $startFrom = 0): float
     {
         return round($delayAfterUse + (($capacitorMax - $startFrom) / ($regenPerSec * $powerMultiplier)), 1);

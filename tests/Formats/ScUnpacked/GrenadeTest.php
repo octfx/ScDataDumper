@@ -10,9 +10,6 @@ use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
 final class GrenadeTest extends ScDataTestCase
 {
-    // ------------------------------------------------------------------ //
-    //  Pure explosion grenade (no hazard zone)                            //
-    // ------------------------------------------------------------------ //
 
     public function test_simple_explosion_grenade(): void
     {
@@ -38,10 +35,6 @@ final class GrenadeTest extends ScDataTestCase
         self::assertArrayNotHasKey('IgnoreShields', $result);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Hazard zone grenade (ksar plasma)                                  //
-    // ------------------------------------------------------------------ //
-
     public function test_hazard_zone_grenade_uses_hazard_data(): void
     {
         $hazardUuid = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
@@ -58,10 +51,8 @@ final class GrenadeTest extends ScDataTestCase
         $result = $grenade->toArray();
 
         self::assertNotNull($result);
-        // Hazard zone overrides explosion data
         self::assertEquals(4.25, $result['AreaOfEffect']);
         self::assertArrayNotHasKey('MinAreaOfEffect', $result);
-        // Total potential damage: 10 * (10 / 0.4) = 250
         self::assertEquals(250, $result['Damage']);
         self::assertEquals('Thermal', $result['DamageType']);
         self::assertEquals(10, $result['DamagePerTick']);
@@ -85,17 +76,12 @@ final class GrenadeTest extends ScDataTestCase
         $result = $grenade->toArray();
 
         self::assertNotNull($result);
-        // 5 * (6 / 0.5) = 60
         self::assertEquals(60, $result['Damage']);
         self::assertEquals(5, $result['DamagePerTick']);
         self::assertEquals(0.5, $result['DamagePeriod']);
         self::assertEquals(6, $result['Duration']);
         self::assertFalse($result['IgnoreShields']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Helpers                                                            //
-    // ------------------------------------------------------------------ //
 
     private function makeGrenade(
         float $explosionMaxRadius = 7,
@@ -175,7 +161,6 @@ final class GrenadeTest extends ScDataTestCase
 
     private function setupServicesWithHazard(string $hazardUuid, float $thermalDamage, float $damagePeriod, float $radius, float $duration, int $ignoreShields): void
     {
-        // Write the hazard zone entity XML and register it in all cache maps
         $normalizedUuid = strtolower($hazardUuid);
         $xml = $this->buildHazardZoneXml($hazardUuid, $thermalDamage, $damagePeriod, $radius, $duration, $ignoreShields);
         $path = $this->writeFile("Data/Libs/Foundry/Records/entities/hazardzones/{$normalizedUuid}.xml", $xml);

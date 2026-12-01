@@ -8,13 +8,8 @@ use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Services\ShipPoolResolver;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * Covers ShipPoolResolver: tag-based ship resolution ("Strategy A" in
- * issues/combat-ship-pool-validation.md).
- */
 final class ShipPoolResolverTest extends ScDataTestCase
 {
-    // Selection tags present on entities.
     private const CRIMINAL = 'a45f6533-982c-45dc-97ea-0166a3560617';
 
     private const VERY_EASY = '1c361447-b3d2-4f59-90dd-3f8b6f95c0aa';
@@ -23,7 +18,6 @@ final class ShipPoolResolverTest extends ScDataTestCase
 
     private const NINETALES = 'ecfb92fe-5d2d-4fef-aa8f-2f09fcf42b6f';
 
-    // Behavior tags on NO entity -> must be dropped by the universe intersect.
     private const TARGET = '6a7d46fa-68cc-4c1e-9e4d-73af17c3f3ea';
 
     private const HUMAN_PILOT_40 = '5be30324-0f0c-4032-b645-21f10cc59d10';
@@ -32,13 +26,11 @@ final class ShipPoolResolverTest extends ScDataTestCase
     {
         $resolver = $this->bootstrapResolver();
 
-        // Criminal + VeryEasy plus two behavior tags (on no entity); negative excludes Ninetails.
         $ships = $resolver->resolve(
             [self::CRIMINAL, self::VERY_EASY, self::TARGET, self::HUMAN_PILOT_40],
             [self::NINETALES],
         );
 
-        // Alpha crim + Alpha civ both match; same className -> one linkable entry.
         self::assertSame(
             [['className' => 'AEGS_ALPHA', 'name' => 'Aegis Alpha']],
             $ships,
@@ -49,7 +41,6 @@ final class ShipPoolResolverTest extends ScDataTestCase
     {
         $resolver = $this->bootstrapResolver();
 
-        // HumanPilot40 lives on no entity -> empty selection -> no ships (not every ship).
         self::assertSame([], $resolver->resolve([self::HUMAN_PILOT_40], []));
     }
 
@@ -57,7 +48,6 @@ final class ShipPoolResolverTest extends ScDataTestCase
     {
         $resolver = $this->bootstrapResolver();
 
-        // Alpha (x2) and Gamma; classNames dedupe to two distinct hulls, sorted by name.
         $ships = $resolver->resolve([self::CRIMINAL, self::VERY_EASY], []);
 
         self::assertSame(
@@ -73,8 +63,6 @@ final class ShipPoolResolverTest extends ScDataTestCase
     {
         $resolver = $this->bootstrapResolver();
 
-        // Delta has no shipEntityClassName (alien/NPC-only hull); still resolvable by tag,
-        // displayed by name, but not linkable -> className null.
         $ships = $resolver->resolve([self::VERY_EASY], [self::CRIMINAL]);
 
         self::assertSame(
@@ -130,8 +118,6 @@ final class ShipPoolResolverTest extends ScDataTestCase
             $tagUuids,
         ));
 
-        // shipInsuranceParams carries the base-hull className (the link key); nested <tags>
-        // under EAEntityDataParams must NOT be indexed, only the top-level block.
         $insurance = $className === null
             ? ''
             : sprintf('<SEntityInsuranceProperties><shipInsuranceParams shipEntityClassName="%s" /></SEntityInsuranceProperties>', $className);

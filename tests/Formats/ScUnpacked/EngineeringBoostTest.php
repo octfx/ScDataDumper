@@ -57,7 +57,6 @@ final class EngineeringBoostTest extends ScDataTestCase
         $this->writeLocalizationFile();
         $this->configureServiceFactory();
 
-        // Load the modifier entity and test the format directly
         $modifierEntity = new EntityClassDefinition;
         $modifierEntity->load($modifierPath);
 

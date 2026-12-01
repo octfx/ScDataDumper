@@ -35,11 +35,6 @@ final class CraftingGameplayPropertyDef extends RootDocument
         return $key === '' ? null : $key;
     }
 
-    /**
-     * Returns the unit format string for display purposes.
-     *
-     * Returns null when the value is '@LOC_EMPTY' or when the attribute is absent.
-     */
     public function getUnitFormat(): ?string
     {
         $value = $this->getString('@unitFormat');
@@ -51,12 +46,6 @@ final class CraftingGameplayPropertyDef extends RootDocument
         return $value;
     }
 
-    /**
-     * Returns the display transformation scale factor, or null when not defined.
-     *
-     * mostly quantum_speed (1E-06), itemresource_coolantgeneration (1E-06), quantum_fuelrequirement (1000),
-     * weapon_tractor_maxvolume (0.0001).
-     */
     public function getDisplayScale(): ?float
     {
         $scale = $this->get('displayTransformation/CraftingDisplayTransformation_Scale@scale');
@@ -116,14 +105,6 @@ final class CraftingGameplayPropertyDef extends RootDocument
         return $results === [] ? null : $results;
     }
 
-    /**
-     * Returns the localized display name for this property.
-     *
-     * Resolves the @propertyName attribute via LocalizationService.
-     * For @-prefixed keys, returns the translated text or null when unresolvable.
-     * For plain text (no @ prefix), returns the text as-is.
-     * Returns null when the attribute is absent.
-     */
     public function getPropertyName(): ?string
     {
         $rawName = $this->getString('@propertyName');
@@ -139,12 +120,6 @@ final class CraftingGameplayPropertyDef extends RootDocument
         }
     }
 
-    /**
-     * Returns the resolved display name, applying name overrides based on item type.
-     *
-     * If the output item type matches a name override's matchItemTypes, the override's
-     * localized property name is returned. Otherwise, falls back to the base property name.
-     */
     public function getResolvedPropertyName(?string $itemType): ?string
     {
         if ($itemType !== null) {

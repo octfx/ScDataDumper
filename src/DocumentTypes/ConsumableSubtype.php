@@ -6,9 +6,6 @@ namespace Octfx\ScDataDumper\DocumentTypes;
 
 use DOMElement;
 
-/**
- * Represents an extracted ConsumableSubtype document.
- */
 final class ConsumableSubtype extends RootDocument
 {
     private const array BUFFS = [

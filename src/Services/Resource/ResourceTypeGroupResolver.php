@@ -7,9 +7,6 @@ namespace Octfx\ScDataDumper\Services\Resource;
 use Octfx\ScDataDumper\DocumentTypes\ResourceTypeGroup as ResourceTypeGroupDocument;
 use Octfx\ScDataDumper\Services\FoundryLookupService;
 
-/**
- * Maps resource UUIDs to their ResourceTypeGroup path.
- */
 final class ResourceTypeGroupResolver
 {
     private FoundryLookupService $lookup;

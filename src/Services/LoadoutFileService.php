@@ -26,11 +26,6 @@ final class LoadoutFileService extends BaseService
 
     private array $loadoutPaths = [];
 
-    /**
-     * Lowercased relative path => original relative path.
-     * Entity XML references the same file with mixed casing (e.g. "scripts/loadouts/..."),
-     * while the keys of $loadoutPaths keep the on-disk casing.
-     */
     private array $loadoutPathsLower = [];
 
     public static function resetDocumentCache(): void
@@ -57,9 +52,6 @@ final class LoadoutFileService extends BaseService
         $this->loadoutPaths = $this->mapLoadoutFiles($loadoutsDir);
     }
 
-    /**
-     * Uses RecursiveDirectoryIterator to find all XML files under the Loadouts directory.
-     */
     private function mapLoadoutFiles(string $directory): array
     {
         $files = [];

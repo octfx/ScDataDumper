@@ -68,12 +68,6 @@ class ItemPort extends BaseFormat
         return $stdPort;
     }
 
-    /**
-     * Checks if the port accepts the specified item type pattern.
-     *
-     * @param  string  $typePattern  Item type pattern to check (e.g. "WeaponGun", "Turret.*")
-     * @return bool True if the port accepts the specified type pattern
-     */
     public static function accepts(array $port, string $typePattern): bool
     {
         if (($port['Types'] ?? null) === null) {
@@ -83,26 +77,12 @@ class ItemPort extends BaseFormat
         return self::typeMatch($port['Types'], $typePattern);
     }
 
-    /**
-     * Match a type pattern against a list of types.
-     *
-     * @param  array  $types  The list of types to match against
-     * @param  string  $typePattern  The pattern to match
-     * @return bool True if any of the types match the pattern
-     */
     private static function typeMatch(array $types, string $typePattern): bool
     {
         return array_any($types, fn ($type) => self::matchSingleType($type, $typePattern));
 
     }
 
-    /**
-     * Match a single type against a pattern.
-     *
-     * @param  string  $type  The type to check
-     * @param  string  $typePattern  The pattern to match against
-     * @return bool True if the type matches the pattern
-     */
     private static function matchSingleType(string $type, string $typePattern): bool
     {
         $patternSplit = explode('.', $typePattern, 2);
@@ -244,12 +224,6 @@ class ItemPort extends BaseFormat
         return $this->item?->nodeName === 'SItemPortDef';
     }
 
-    /**
-     * Detect port position/category from DisplayName
-     *
-     * @param  string|null  $displayName  The port's display name
-     * @return string|null Position identifier or null if not detected
-     */
     private function detectPosition(?string $displayName): ?string
     {
         if (empty($displayName)) {
@@ -258,7 +232,6 @@ class ItemPort extends BaseFormat
 
         $displayNameLower = strtolower($displayName);
 
-        // Order matters here
         if (stripos($displayNameLower, 'magazine') !== false) {
             return 'magazine_well';
         }
@@ -278,13 +251,6 @@ class ItemPort extends BaseFormat
         return null;
     }
 
-    /**
-     * Get equipped item UUID from port data or loadout map
-     *
-     * @param  Element  $port  The port element
-     * @param  string  $portName  The port name (for loadout lookup)
-     * @return string|null The equipped item UUID or null
-     */
     private function getEquippedItemUuid(Element $port, string $portName): ?string
     {
         $equippedUuid = $port->get('@EquippedItemUuid');

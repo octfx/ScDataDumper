@@ -11,13 +11,6 @@ use Octfx\ScDataDumper\Services\ItemClassifierService;
 use Octfx\ScDataDumper\Services\ItemService;
 use Octfx\ScDataDumper\Services\PortClassifierService;
 
-/**
- * Builds StandardisedPart hierarchy with ports and installed items
- *
- * StandardisedPart structure:
- * - Parts have nested Port with InstalledItem
- * - InstalledItem has its own Ports with recursive InstalledItems
- */
 final class StandardisedPartBuilder
 {
     use ItemResolutionTrait;
@@ -34,13 +27,6 @@ final class StandardisedPartBuilder
         $this->entityPortDefinitions = $this->collectEntityPortDefinitions($entityPorts);
     }
 
-    /**
-     * Build parts list from Vehicle Parts with loadout installed.
-     *
-     * @param  iterable  $parts  Vehicle Part elements
-     * @param  array  $loadout  Loadout entries from CompleteLoadoutBuilder
-     * @return array List of StandardisedPart arrays
-     */
     public function buildPartList(iterable $parts, array $loadout, bool $injectVirtualPorts = true): array
     {
         $result = [];
@@ -65,9 +51,6 @@ final class StandardisedPartBuilder
         return array_merge($result, $virtualParts);
     }
 
-    /**
-     * Build a single StandardisedPart with port and children.
-     */
     private function buildPart(Element $part, array $loadout): ?array
     {
         $name = $part->get('@name') ?? $part->get('name');
@@ -93,7 +76,6 @@ final class StandardisedPartBuilder
             'Parts' => [],
         ];
 
-        // Build port if present
         $itemPort = $part->get('./ItemPort');
         if ($itemPort !== null) {
             $portName = $this->getPortName($part, $itemPort);
@@ -101,7 +83,6 @@ final class StandardisedPartBuilder
             $standardisedPart['Port'] = $this->buildPort($itemPort, $portName, $loadoutEntry);
         }
 
-        // Build child parts recursively
         $childParts = $part->get('./Parts');
         if ($childParts !== null) {
             $standardisedPart['Parts'] = $this->buildPartList($childParts->children(), $loadout, false);
@@ -129,9 +110,6 @@ final class StandardisedPartBuilder
         return $definitions;
     }
 
-    /**
-     * Build virtual parts for loadout entries that have no matching implementation part.
-     */
     private function buildVirtualParts(array $existingParts, array $loadout): array
     {
         $usedPorts = [];
@@ -139,7 +117,6 @@ final class StandardisedPartBuilder
 
         $virtualParts = [];
 
-        // Pass 1: loadout entries that have no matching implementation part
         foreach ($loadout as $entry) {
             $portName = $entry['portName'] ?? null;
             if ($portName === null) {
@@ -155,14 +132,11 @@ final class StandardisedPartBuilder
             $usedPorts[$lowerPortName] = true;
         }
 
-        // Pass 2: editable entity port definitions with no implementation part
-        // and no loadout entry (e.g. Aurora Mk2 module slot, Polaris PDC turrets).
         foreach ($this->entityPortDefinitions as $lowerName => $portDef) {
             if (isset($usedPorts[$lowerName])) {
                 continue;
             }
 
-            // Only inject ports that are explicitly marked as editable
             $flags = trim((string) ($portDef->get('@Flags') ?? ''));
             if (! str_contains($flags, '$editable')) {
                 continue;
@@ -180,9 +154,6 @@ final class StandardisedPartBuilder
         return $virtualParts;
     }
 
-    /**
-     * Recursively collect port names already present in the parts tree.
-     */
     private function collectUsedPortNames(array $parts, array &$names): void
     {
         foreach ($parts as $part) {
@@ -251,9 +222,6 @@ final class StandardisedPartBuilder
         return $port;
     }
 
-    /**
-     * Build a StandardisedItemPort from an ItemPort element.
-     */
     private function buildPort(Element $itemPort, ?string $portName, ?array $loadoutEntry): array
     {
         $port = [
@@ -267,7 +235,7 @@ final class StandardisedPartBuilder
             'Flags' => $this->extractFlags($itemPort),
             'RequiredTags' => $this->extractRequiredTags($itemPort),
             'PortTags' => $this->extractPortTags($itemPort),
-            'Category' => null, // Will be set by PortClassifier
+            'Category' => null,
             'Loadout' => $loadoutEntry['className'] ?? null,
             'InstalledItem' => null,
         ];
@@ -275,7 +243,6 @@ final class StandardisedPartBuilder
         $port['Uneditable'] = in_array('$uneditable', $port['Flags'], true)
             || in_array('uneditable', $port['Flags'], true);
 
-        // Install item if loadout entry exists
         if ($loadoutEntry !== null) {
             $port['InstalledItem'] = $this->buildInstalledItem($loadoutEntry);
         }
@@ -286,17 +253,12 @@ final class StandardisedPartBuilder
         return $port;
     }
 
-    /**
-     * Build StandardisedItem from a loadout entry.
-     */
     private function buildInstalledItem(array $loadoutEntry): ?array
     {
-        // Check if item data is already resolved
         if (! empty($loadoutEntry['Item'])) {
             $item = $loadoutEntry['Item'];
             $this->applyCanonicalClassification($item);
 
-            // Ensure ports have installed items from nested entries
             if (! empty($loadoutEntry['entries']) && ! empty($item['stdItem']['Ports'])) {
                 $item['stdItem']['Ports'] = $this->installLoadoutIntoPorts(
                     $item['stdItem']['Ports'],
@@ -307,7 +269,6 @@ final class StandardisedPartBuilder
             return $item;
         }
 
-        // Resolve item from className/classReference
         $entity = $this->resolveItem(
             $loadoutEntry['classReference'] ?? null,
             $loadoutEntry['className'] ?? null
@@ -320,7 +281,6 @@ final class StandardisedPartBuilder
         $item = new ScUnpackedItem($entity)->toArray();
         $this->applyCanonicalClassification($item);
 
-        // Install nested loadout into item's ports
         if (! empty($loadoutEntry['entries']) && ! empty($item['stdItem']['Ports'])) {
             $item['stdItem']['Ports'] = $this->installLoadoutIntoPorts(
                 $item['stdItem']['Ports'],
@@ -335,7 +295,6 @@ final class StandardisedPartBuilder
     {
         $classification = $this->classifierService->classify($item);
 
-        // Fallback for legacy payloads that only carry Classification.
         if (! is_string($classification) || trim($classification) === '') {
             $classification = $item['classification'] ?? $item['Classification'] ?? null;
         }
@@ -351,9 +310,6 @@ final class StandardisedPartBuilder
         $item['classification'] = strtolower(trim($classification));
     }
 
-    /**
-     * Install loadout entries into ports.
-     */
     private function installLoadoutIntoPorts(array $ports, array $loadoutEntries): array
     {
         foreach ($ports as &$port) {
@@ -379,9 +335,6 @@ final class StandardisedPartBuilder
         return $ports;
     }
 
-    /**
-     * Extract type list from ItemPort.
-     */
     private function extractTypes(Element $itemPort): array
     {
         $types = [];
@@ -425,9 +378,6 @@ final class StandardisedPartBuilder
         return $types;
     }
 
-    /**
-     * Extract flags from ItemPort.
-     */
     private function extractFlags(Element $itemPort): array
     {
         $rawFlags = trim((string) ($itemPort->get('@Flags') ?? $itemPort->get('@flags') ?? ''));
@@ -435,9 +385,6 @@ final class StandardisedPartBuilder
         return $rawFlags === '' ? [] : array_filter(explode(' ', $rawFlags));
     }
 
-    /**
-     * Extract required tags from ItemPort.
-     */
     private function extractRequiredTags(Element $itemPort): array
     {
         $rawTags = trim((string) ($itemPort->get('@RequiredPortTags') ?? $itemPort->get('@requiredTags') ?? ''));
@@ -457,18 +404,11 @@ final class StandardisedPartBuilder
         return $rawTags === '' ? [] : array_values(array_filter(explode(' ', $rawTags)));
     }
 
-    /**
-     * Get port name from part or itemPort.
-     */
     private function getPortName(Element $part, Element $itemPort): ?string
     {
-        // Vehicle ItemPorts use the parent part's name as port name
         return $part->get('@name') ?? $part->get('name');
     }
 
-    /**
-     * Calculate damage required to destroy ship from this part.
-     */
     private function calculateShipDestructionDamage(Element $part, float $damageMax): ?float
     {
         foreach ($part->get('./DamageBehaviors')?->children() ?? [] as $behavior) {
@@ -484,9 +424,6 @@ final class StandardisedPartBuilder
         return null;
     }
 
-    /**
-     * Calculate damage required to detach this part.
-     */
     private function calculatePartDetachDamage(Element $part, float $damageMax): ?float
     {
         $detachRatio = (float) ($part->get('@detachRatio') ?? 0);
@@ -498,9 +435,6 @@ final class StandardisedPartBuilder
         return $damageMax * $detachRatio;
     }
 
-    /**
-     * Normalize mass value.
-     */
     private function normalizeMass(mixed $raw): ?float
     {
         if ($raw === null || $raw === '') {

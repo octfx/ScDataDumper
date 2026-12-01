@@ -465,7 +465,6 @@ class ContractEntry extends RootDocument
             raw: true
         );
 
-        // LocID order: [0]=Title, [1]=Title(dup), [2]=Description, [3]=Contractor, [4]=placeholder
         $title = isset($locIds[0]) && $locIds[0] !== '@LOC_UNINITIALIZED' ? $locIds[0] : null;
         $desc = isset($locIds[2]) && $locIds[2] !== '@LOC_UNINITIALIZED' ? $locIds[2] : null;
         $contractor = isset($locIds[3]) && $locIds[3] !== '@LOC_UNINITIALIZED' ? $locIds[3] : null;

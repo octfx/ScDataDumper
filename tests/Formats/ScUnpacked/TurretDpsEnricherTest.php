@@ -7,19 +7,9 @@ namespace Octfx\ScDataDumper\Tests\Formats\ScUnpacked;
 use Octfx\ScDataDumper\Services\Vehicle\TurretDpsEnricher;
 use PHPUnit\Framework\TestCase;
 
-/**
- * @covers \Octfx\ScDataDumper\Services\Vehicle\TurretDpsEnricher
- */
 final class TurretDpsEnricherTest extends TestCase
 {
-    // ------------------------------------------------------------------ //
-    //  Fixture builders
-    // ------------------------------------------------------------------ //
 
-    /**
-     * Annotated loadout with one turret root, a nested gimbal, a nested weapon,
-     * plus one non-turret entry (shield).
-     */
     private function singleTurretFixture(): array
     {
         return [
@@ -76,9 +66,6 @@ final class TurretDpsEnricherTest extends TestCase
         ];
     }
 
-    /**
-     * Calculated data with one turret DPS entry matching the turret root.
-     */
     private function singleTurretCalculatedData(): array
     {
         return [
@@ -100,9 +87,6 @@ final class TurretDpsEnricherTest extends TestCase
         ];
     }
 
-    /**
-     * Annotated loadout with two turret roots and one non-turret entry.
-     */
     private function multiTurretFixture(): array
     {
         return [
@@ -166,9 +150,6 @@ final class TurretDpsEnricherTest extends TestCase
         ];
     }
 
-    /**
-     * Calculated data with two turret DPS entries.
-     */
     private function multiTurretCalculatedData(): array
     {
         return [
@@ -198,10 +179,6 @@ final class TurretDpsEnricherTest extends TestCase
             ],
         ];
     }
-
-    // ------------------------------------------------------------------ //
-    //  Tests -- single turret enrichment
-    // ------------------------------------------------------------------ //
 
     public function test_turret_root_gets_dps_total(): void
     {
@@ -244,10 +221,6 @@ final class TurretDpsEnricherTest extends TestCase
         $this->assertFalse($result[0]['IsPilotSlaveable']);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Tests -- nested entries must NOT get turret DPS
-    // ------------------------------------------------------------------ //
-
     public function test_nested_gimbal_does_not_get_turret_dps(): void
     {
         $enricher = new TurretDpsEnricher;
@@ -271,10 +244,6 @@ final class TurretDpsEnricherTest extends TestCase
         $this->assertArrayNotHasKey('AlphaTotal', $weapon);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Tests -- non-turret entries unchanged
-    // ------------------------------------------------------------------ //
-
     public function test_non_turret_entry_unchanged(): void
     {
         $enricher = new TurretDpsEnricher;
@@ -287,10 +256,6 @@ final class TurretDpsEnricherTest extends TestCase
         $this->assertSame('loadout.1', $shield['PortId']);
         $this->assertSame('Shield.UNDEFINED', $shield['Type']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Tests -- original fields preserved
-    // ------------------------------------------------------------------ //
 
     public function test_original_fields_preserved_on_turret_root(): void
     {
@@ -322,10 +287,6 @@ final class TurretDpsEnricherTest extends TestCase
         $this->assertSame('VariPuck_Gimbal_S4', $gimbal['ClassName']);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Tests -- empty/missing calculated data
-    // ------------------------------------------------------------------ //
-
     public function test_empty_calculated_data_returns_unchanged_loadout(): void
     {
         $enricher = new TurretDpsEnricher;
@@ -333,7 +294,6 @@ final class TurretDpsEnricherTest extends TestCase
 
         $result = $enricher->enrich($loadout, []);
 
-        // Loadout entries should have no DPS fields
         $this->assertArrayNotHasKey('DpsTotal', $result[0]);
         $this->assertArrayNotHasKey('DpsTotal', $result[1]);
     }
@@ -367,30 +327,23 @@ final class TurretDpsEnricherTest extends TestCase
         $this->assertSame([], $result);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Tests -- multiple turrets
-    // ------------------------------------------------------------------ //
-
     public function test_multiple_turrets_matched_correctly(): void
     {
         $enricher = new TurretDpsEnricher;
         $result = $enricher->enrich($this->multiTurretFixture(), $this->multiTurretCalculatedData());
 
-        // First turret root (front)
         $this->assertSame(500.0, $result[0]['DpsTotal']);
         $this->assertSame(250.0, $result[0]['SustainedDpsTotal']);
         $this->assertSame(100.0, $result[0]['AlphaTotal']);
         $this->assertTrue($result[0]['IsPilotSlaveable']);
         $this->assertCount(1, $result[0]['Weapons']);
 
-        // Second turret root (back)
         $this->assertSame(800.0, $result[1]['DpsTotal']);
         $this->assertSame(400.0, $result[1]['SustainedDpsTotal']);
         $this->assertSame(200.0, $result[1]['AlphaTotal']);
         $this->assertFalse($result[1]['IsPilotSlaveable']);
         $this->assertCount(1, $result[1]['Weapons']);
 
-        // Non-turret entry unchanged
         $this->assertArrayNotHasKey('DpsTotal', $result[2]);
         $this->assertSame('hardpoint_quantum_drive', $result[2]['HardpointName']);
     }
@@ -400,28 +353,20 @@ final class TurretDpsEnricherTest extends TestCase
         $enricher = new TurretDpsEnricher;
         $result = $enricher->enrich($this->multiTurretFixture(), $this->multiTurretCalculatedData());
 
-        // Nested weapon under first turret -- no DPS fields
         $this->assertArrayNotHasKey('DpsTotal', $result[0]['Loadout'][0]);
 
-        // Nested weapon under second turret -- no DPS fields
         $this->assertArrayNotHasKey('DpsTotal', $result[1]['Loadout'][0]);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Tests -- non-mutating
-    // ------------------------------------------------------------------ //
 
     public function test_non_mutating(): void
     {
         $enricher = new TurretDpsEnricher;
         $original = $this->singleTurretFixture();
 
-        // Deep-clone the original for comparison
         $snapshot = unserialize(serialize($original));
 
         $enricher->enrich($original, $this->singleTurretCalculatedData());
 
-        // Original must be completely unchanged
         $this->assertSame($snapshot, $original);
     }
 
@@ -432,22 +377,15 @@ final class TurretDpsEnricherTest extends TestCase
 
         $result = $enricher->enrich($original, $this->singleTurretCalculatedData());
 
-        // Top-level array is a different instance
         $this->assertNotSame($original, $result);
 
-        // Nested turret entry is a different instance
         $this->assertNotSame($original[0], $result[0]);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Tests -- turret with no matching DPS data
-    // ------------------------------------------------------------------ //
 
     public function test_turret_root_without_matching_dps_data_unchanged(): void
     {
         $enricher = new TurretDpsEnricher;
 
-        // Calculated data has a turret that doesn't match any loadout entry
         $calculatedData = [
             'Weaponry' => [
                 'Turrets' => [
@@ -465,7 +403,6 @@ final class TurretDpsEnricherTest extends TestCase
 
         $result = $enricher->enrich($this->singleTurretFixture(), $calculatedData);
 
-        // No entries should have DPS fields since no hardpoint matched
         $this->assertArrayNotHasKey('DpsTotal', $result[0]);
         $this->assertArrayNotHasKey('DpsTotal', $result[1]);
     }

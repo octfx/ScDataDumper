@@ -14,18 +14,12 @@ final class SocpakReader
     /** @var array<string, string|null> keyed by socpakPath => editorXml content */
     private array $editorXmlCache = [];
 
-    /** @var array<string, string|null> keyed by socpakPath => first non-editor/non-metadata XML content */
     private array $xmlCache = [];
 
     public function __construct(
         private readonly ?string $scDataPath,
     ) {}
 
-    /**
-     * Resolve a relative path (from a game entity reference) to an absolute filesystem path.
-     *
-     * Walks the SC `Data/` directory tree using case-insensitive matching.
-     */
     public function resolveSocpakPath(string $relativePath): ?string
     {
         $normalized = str_replace('\\', '/', $relativePath);
@@ -60,11 +54,6 @@ final class SocpakReader
         return null;
     }
 
-    /**
-     * Extract the `_editor.xml` entry from a socpak zip.
-     *
-     * Results are cached per socpak path.
-     */
     public function extractEditorXml(string $socpakPath): ?string
     {
         if (array_key_exists($socpakPath, $this->editorXmlCache)) {
@@ -94,18 +83,6 @@ final class SocpakReader
         return $this->editorXmlCache[$socpakPath] = ($editorXml !== false) ? $editorXml : null;
     }
 
-    /**
-     * Extract the main object-container XML from a socpak zip.
-     *
-     * The container XML always matches the socpak basename (e.g. `stanton3b.socpak` ->
-     * `stanton3b.xml`).  Matching by name avoids false positives from nested or
-     * auxiliary XML entries in the zip.
-     *
-     * Falls back to the first non-editor, non-metadata XML if the basename match fails
-     * (backwards-compatibility with older or atypical socpak layouts).
-     *
-     * Results are cached per socpak path.
-     */
     public function extractXml(string $socpakPath): ?string
     {
         if (array_key_exists($socpakPath, $this->xmlCache)) {
@@ -131,7 +108,6 @@ final class SocpakReader
             }
         }
 
-        // Fallback: first non-editor, non-metadata XML (covers older/non-standard layouts)
         if ($xml === null || $xml === false) {
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $stat = $zip->statIndex($i);
@@ -151,9 +127,6 @@ final class SocpakReader
         return $this->xmlCache[$socpakPath] = ($xml !== false) ? $xml : null;
     }
 
-    /**
-     * Case-insensitive file lookup inside a directory.
-     */
     public function findFileInDir(string $lowerName, string $dir): ?string
     {
         $entries = $this->scanDir($dir);
@@ -162,9 +135,6 @@ final class SocpakReader
         return array_find($entries, fn ($entry) => strtolower($entry) === $lower && ! is_dir($dir.DIRECTORY_SEPARATOR.$entry));
     }
 
-    /**
-     * Case-insensitive directory lookup inside a directory.
-     */
     public function findDirInDir(string $lowerName, string $dir): ?string
     {
         $entries = $this->scanDir($dir);
@@ -173,9 +143,6 @@ final class SocpakReader
         return array_find($entries, fn ($entry) => strtolower($entry) === $lower && is_dir($dir.DIRECTORY_SEPARATOR.$entry));
     }
 
-    /**
-     * Check whether a file exists in a directory (case-insensitive).
-     */
     public function fileExistsInDir(string $filename, string $dir): bool
     {
         return $this->findFileInDir($filename, $dir) !== null;

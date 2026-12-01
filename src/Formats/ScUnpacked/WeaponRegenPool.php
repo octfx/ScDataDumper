@@ -15,7 +15,6 @@ final class WeaponRegenPool extends BaseFormat
         }
 
         return $this->get()?->attributesToArray(
-            // TODO: Add Service
             [
                 'capacitorAssignmentInputOutputRegen',
                 'capacitorAssignmentInputOutputRegenNavMode',

@@ -14,7 +14,7 @@ require_once __DIR__.'/scripts/NoNewCommentsFixer.php';
 require_once __DIR__.'/scripts/StatementPaddingFixer.php';
 
 $base = getenv('LINT_BASE') ?: 'origin/master';
-$options = '--merge-base --relative --no-prefix --no-color --no-ext-diff --no-textconv --no-renames --text --diff-filter=AM -U0 --inter-hunk-context=0';
+$options = '--merge-base --relative --no-prefix --no-color --no-ext-diff --no-textconv --no-renames --text --diff-filter=AMT -U0 --inter-hunk-context=0';
 
 exec('git diff '.$options.' --end-of-options '.escapeshellarg($base)." -- '*.php'", $patchLines, $status);
 

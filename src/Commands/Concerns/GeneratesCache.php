@@ -11,13 +11,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 trait GeneratesCache
 {
-    /**
-     * Generate cache files if needed
-     *
-     * @param  string  $scDataPath  Path to Star Citizen data directory
-     * @param  OutputInterface  $output  Output interface
-     * @return int Command exit code
-     */
     protected function generateCache(string $scDataPath, OutputInterface $output): int
     {
         $application = $this->getApplication();

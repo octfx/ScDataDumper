@@ -97,7 +97,6 @@ final class LoadoutFileServiceTest extends ScDataTestCase
         $service = new LoadoutFileService($this->tempDir);
         $service->initialize();
 
-        // Entities reference the same file with lowercase "scripts/loadouts/...".
         self::assertNotNull($service->getByLoadoutPath('scripts/loadouts/test_loadout_case.xml'));
         self::assertNotNull($service->getByLoadoutPath('SCRIPTS/LOADOUTS/TEST_LOADOUT_CASE.XML'));
         self::assertNull($service->getByLoadoutPath('scripts/loadouts/does_not_exist.xml'));

@@ -8,20 +8,8 @@ final class Radar extends BaseFormat
 {
     protected ?string $elementKey = 'Components/SCItemRadarComponentParams';
 
-    /**
-     * presumed "Ground Vehicle" group
-     */
     private const string GROUND_VEHICLE_CONTACT_GROUP_ID = '0ea6278c-4230-4325-95d8-13b68af5415e';
 
-    /**
-     * IR = 0, CS = 2, EM = 1, RS = 4, dB = 3
-     * https://cstone.space/resources/knowledge-base/89-know-your-hardware-the-complete-list-of-ship-installed-radars-and-their-ir-em-cs-and-rs-values
-     * IR = Infrared
-     * CS = Cross-Section
-     * EM = Electromagnetic
-     * RS = Radar Signature
-     * dB = Decibel
-     */
     private const array SIGNATURE_INDEX_MAP = [
         'IR' => 0,
         'CS' => 2,
@@ -85,9 +73,6 @@ final class Radar extends BaseFormat
         ];
     }
 
-    /**
-     * Extracts IR/CS/EM/RS/dB columns from signatureDetection by index mapping
-     */
     private function extractSignatureColumns(array $signatureList, string $field): array
     {
         $out = [];
@@ -100,11 +85,6 @@ final class Radar extends BaseFormat
         return $out;
     }
 
-    /**
-     * Finds sensitivityAddition for a specific contact group id under sensitivityModifiers.
-     *
-     * Handles both single and multiple SCItemRadarSensitivityModifier nodes.
-     */
     private function findSensitivityAdditionForContactGroup(): ?float
     {
         $basePath = 'Components/SCItemRadarComponentParams/sensitivityModifiers';
@@ -125,9 +105,6 @@ final class Radar extends BaseFormat
         );
     }
 
-    /**
-     * Repeats a scalar across the IR/CS/EM/RS/dB columns (to match the screenshot layout).
-     */
     private function repeatAcrossSignatureColumns(?float $value): array
     {
         return [
@@ -151,9 +128,6 @@ final class Radar extends BaseFormat
         return $v;
     }
 
-    /**
-     * Quantize to a fixed step size (0.25 matches the observed screenshot values).
-     */
     private function quantizeToStep(float $v, float $step): float
     {
         if ($step <= 0) {

@@ -141,7 +141,6 @@ final class MountingPositionBuilderTest extends ScDataTestCase
 
     public function test_legacy_size_is_emitted_only_when_not_derivable(): void
     {
-        // Installed adapter declares size 3 on a size-2 port, like Mount_Gimbal_S3 under the Vanguard nose turret.
         $adapterPort = ['PortName' => 'turret_left', 'Types' => ['Turret.GunTurret'], 'MinSize' => 2, 'MaxSize' => 2,
             'InstalledItem' => ['stdItem' => ['ClassName' => 'Mount_Gimbal_S3', 'Type' => 'Turret.GunTurret', 'Size' => 3, 'Ports' => []]]];
         $turretPort = $this->port(['TurretBase.MannedTurret'], ['stdItem' => [
@@ -162,7 +161,6 @@ final class MountingPositionBuilderTest extends ScDataTestCase
         self::assertSame([], $issues);
         self::assertArrayNotHasKey('LegacySize', $positions[0], 'a derivable legacy size must not be duplicated');
 
-        // A legacy size no position field can reproduce is carried explicitly.
         $legacy['MannedTurrets'][0]['Size'] = 9;
         [$positions, $issues] = (new MountingPositionBuilder)->build($loadout, $sourcePortsById, [], $legacy);
 
@@ -277,7 +275,7 @@ final class MountingPositionBuilderTest extends ScDataTestCase
         if ($className !== null) {
             $entry['ClassName'] = $className;
         }
-        // Root loadout entries carry their owning part's name, as Ship::buildLoadoutEntry emits it.
+
         $entry['PartName'] = $extra['PartName'] ?? null;
 
         if (isset($extra['Loadout'])) {

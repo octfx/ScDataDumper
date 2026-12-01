@@ -15,7 +15,6 @@ class Localization extends Element
 {
     protected array $locales = [
         'english' => 'English',
-        // 'german_(germany)' => 'German',
     ];
 
     protected array $keys = [

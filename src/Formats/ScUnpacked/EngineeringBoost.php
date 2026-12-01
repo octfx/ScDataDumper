@@ -8,15 +8,6 @@ use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\Formats\BaseFormat;
 use Octfx\ScDataDumper\Helper\Element;
 
-/**
- * Engineering Boost modifier attached to multi-crew ships via the `engineeringBuff` item port.
- *
- * The modifier entity uses `EntityComponentAttachableModifierParams` with
- * `ItemportTraversingModifiersParams` targeting `WeaponGun` items, applying
- * `regenModifier` multipliers (power ratio, ammo load, regen rate).
- *
- * @extends BaseFormat<EntityClassDefinition>
- */
 final class EngineeringBoost extends BaseFormat
 {
     protected ?string $elementKey = 'Components/EntityComponentAttachableModifierParams';
@@ -49,7 +40,6 @@ final class EngineeringBoost extends BaseFormat
             'MaxRegenPerSec' => (float) $regen->get('@maxRegenPerSecMultiplier', 1.0),
         ];
 
-        // If all multipliers are 1.0, there's no meaningful boost
         if ($data['PowerRatio'] === 1.0 && $data['MaxAmmoLoad'] === 1.0 && $data['MaxRegenPerSec'] === 1.0) {
             return null;
         }

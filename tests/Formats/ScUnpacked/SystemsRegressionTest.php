@@ -10,25 +10,8 @@ use Octfx\ScDataDumper\Services\Vehicle\SystemsBuilder;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleSystemKeys;
 use PHPUnit\Framework\TestCase;
 
-/**
- * Regression tests for Aurora-pattern and Carrack-pattern ship configurations.
- *
- * These tests exercise the full annotator -> index -> classifier -> builder pipeline
- * using synthetic annotated loadout arrays that mirror real Aurora Mk II and
- * Carrack loadout structures.
- *
- * The wiring into Ship::toArray() is verified separately in VehicleSystemsContractTest.
- * These tests focus on semantic invariants: correct system port counts, semantic splits,
- * port identity resolution, and duplicate hardpoint name handling.
- *
- * @see API/docs/examples/v4-systems/full-dumps/rsi_aurora_mk2.full-proposed-systems.json
- * @see API/docs/examples/v4-systems/full-dumps/anvl_carrack.full-proposed-systems.json
- */
 final class SystemsRegressionTest extends TestCase
 {
-    // ================================================================== //
-    //  Aurora-pattern tests
-    // ================================================================== //
 
     public function test_aurora_systems_key_exists(): void
     {
@@ -176,10 +159,6 @@ final class SystemsRegressionTest extends TestCase
             'Aurora must have 2 countermeasure ports');
     }
 
-    // ================================================================== //
-    //  Aurora semantic split tests
-    // ================================================================== //
-
     public function test_aurora_missile_racks_and_missiles_have_no_overlap(): void
     {
         $result = $this->buildAuroraSystems();
@@ -215,10 +194,6 @@ final class SystemsRegressionTest extends TestCase
         self::assertEmpty($overlap,
             'Weapons and MissileRacks must have no overlapping PortIds');
     }
-
-    // ================================================================== //
-    //  Carrack-pattern tests
-    // ================================================================== //
 
     public function test_carrack_systems_key_exists(): void
     {
@@ -362,10 +337,6 @@ final class SystemsRegressionTest extends TestCase
             'Carrack must have 2 weapon locker ports');
     }
 
-    // ================================================================== //
-    //  Carrack semantic split tests
-    // ================================================================== //
-
     public function test_carrack_turret_roots_not_in_weapons_or_mounts(): void
     {
         $result = $this->buildCarrackSystems();
@@ -421,10 +392,6 @@ final class SystemsRegressionTest extends TestCase
         self::assertEmpty($overlap,
             'JumpDrives must be separate from QuantumDrives');
     }
-
-    // ================================================================== //
-    //  Port identity and uniqueness tests
-    // ================================================================== //
 
     public function test_aurora_all_port_ids_resolve_to_loadout(): void
     {
@@ -488,32 +455,24 @@ final class SystemsRegressionTest extends TestCase
         }
     }
 
-    // ================================================================== //
-    //  Duplicate hardpoint name handling
-    // ================================================================== //
-
     public function test_carrack_duplicate_hardpoint_names_have_different_port_ids(): void
     {
         $annotated = $this->buildCarrackAnnotatedLoadout();
         $result = $this->buildCarrackSystems();
 
-        // Collect all port refs from Weapons (which has duplicate "hardpoint_class_2" entries)
         $weapons = $result['Weapons']['Ports'];
         self::assertGreaterThan(1, count($weapons), 'Carrack must have multiple weapons');
 
-        // Group by HardpointName to find duplicates
         $byName = [];
         foreach ($weapons as $port) {
             $name = $port['HardpointName'];
             $byName[$name][] = $port['PortId'];
         }
 
-        // Find at least one duplicate hardpoint name
         $foundDuplicate = false;
         foreach ($byName as $name => $portIds) {
             if (count($portIds) > 1) {
                 $foundDuplicate = true;
-                // All PortIds for the same HardpointName must be unique
                 $uniquePortIds = array_unique($portIds);
                 self::assertCount(count($portIds), $uniquePortIds,
                     "Duplicate hardpoint '{$name}' must have unique PortIds");
@@ -530,24 +489,17 @@ final class SystemsRegressionTest extends TestCase
         $index = (new RecursiveLoadoutPortIndex)->build($annotated);
         $result = $this->buildCarrackSystems();
 
-        // Pick a manned turret root
         $turretRoots = $result['MannedTurrets']['Ports'];
         self::assertNotEmpty($turretRoots);
 
         $turretRootPortId = $turretRoots[0]['PortId'];
 
-        // Find the corresponding loadout entry
         $turretEntry = $index->findByPortId($turretRootPortId);
         self::assertNotNull($turretEntry);
 
-        // The turret root should have children (gimbals -> weapons)
         self::assertNotEmpty($turretEntry['Loadout'] ?? [],
             'Turret root must have nested loadout (gimbals/weapons)');
     }
-
-    // ================================================================== //
-    //  Loadout annotation tests
-    // ================================================================== //
 
     public function test_aurora_every_loadout_entry_has_port_id(): void
     {
@@ -608,10 +560,6 @@ final class SystemsRegressionTest extends TestCase
         }
     }
 
-    // ================================================================== //
-    //  Port reference shape tests
-    // ================================================================== //
-
     public function test_aurora_system_port_refs_have_required_fields(): void
     {
         $result = $this->buildAuroraSystems();
@@ -639,10 +587,6 @@ final class SystemsRegressionTest extends TestCase
             }
         }
     }
-
-    // ================================================================== //
-    //  Bucket shape tests
-    // ================================================================== //
 
     public function test_aurora_each_system_has_summary_and_ports_keys(): void
     {
@@ -672,7 +616,6 @@ final class SystemsRegressionTest extends TestCase
     {
         $result = $this->buildAuroraSystems();
 
-        // Aurora has no turrets, no PDCs, no weapon mounts, no mining, etc.
         $expectedEmpty = ['MannedTurrets', 'RemoteTurrets', 'PdcTurrets', 'WeaponMounts',
             'Mining', 'Salvage', 'TractorBeams', 'Emps', 'Qeds', 'Modules',
             'DockedVehicles', 'AiModules', 'CargoGrids', 'WeaponLockers', 'Paints'];
@@ -687,7 +630,6 @@ final class SystemsRegressionTest extends TestCase
     {
         $result = $this->buildCarrackSystems();
 
-        // Carrack has no missiles, no missile racks, no mining, etc.
         $expectedEmpty = ['MissileRacks', 'Missiles', 'PdcTurrets', 'Paints',
             'Mining', 'Salvage', 'TractorBeams', 'Emps', 'Qeds', 'Modules',
             'DockedVehicles', 'AiModules', 'CargoGrids'];
@@ -698,13 +640,6 @@ final class SystemsRegressionTest extends TestCase
         }
     }
 
-    // ================================================================== //
-    //  Fixture builders
-    // ================================================================== //
-
-    /**
-     * Build Aurora-pattern Systems output.
-     */
     private function buildAuroraSystems(): array
     {
         $annotated = $this->buildAuroraAnnotatedLoadout();
@@ -713,9 +648,6 @@ final class SystemsRegressionTest extends TestCase
         return $builder->build($annotated);
     }
 
-    /**
-     * Build Carrack-pattern Systems output.
-     */
     private function buildCarrackSystems(): array
     {
         $annotated = $this->buildCarrackAnnotatedLoadout();
@@ -724,19 +656,10 @@ final class SystemsRegressionTest extends TestCase
         return $builder->build($annotated);
     }
 
-    /**
-     * Aurora Mk II-like annotated loadout.
-     *
-     * Structure:
-     *   2 shields, 1 QD + 1 nested JD, 1 FC, 18 thrusters, 1 QFT, 1 HFT,
-     *   2 intakes, 2 coolers, 1 PP, 1 armor, 4 weapons, 4 missile racks
-     *   each with 2 nested missiles (8 total), 1 radar, 1 LS, 2 CMs
-     */
     private function buildAuroraAnnotatedLoadout(): array
     {
         $raw = [];
 
-        // 2 shields
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_shield_{$i}",
@@ -747,7 +670,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 1 quantum drive with 1 nested jump drive
         $raw[] = [
             'HardpointName' => 'hardpoint_quantum_drive',
             'Type' => 'QuantumDrive.UNDEFINED',
@@ -764,7 +686,6 @@ final class SystemsRegressionTest extends TestCase
             ],
         ];
 
-        // 1 flight controller
         $raw[] = [
             'HardpointName' => 'hardpoint_flight_controller',
             'Type' => 'FlightController.UNDEFINED',
@@ -773,7 +694,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 18 thrusters (1 main, 1 retro, 2 VTOL, 14 maneuvering)
         $thrusterTypes = ['MainThruster', 'RetroThruster', 'VtolThruster', 'VtolThruster'];
         for ($i = 0; $i < 14; $i++) {
             $thrusterTypes[] = 'ManeuverThruster';
@@ -788,7 +708,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 1 quantum fuel tank
         $raw[] = [
             'HardpointName' => 'hardpoint_quantum_fuel_tank',
             'Type' => 'QuantumFuelTank.UNDEFINED',
@@ -797,7 +716,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 1 hydrogen fuel tank
         $raw[] = [
             'HardpointName' => 'hardpoint_hydrogen_fuel_tank',
             'Type' => 'FuelTank.UNDEFINED',
@@ -806,7 +724,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 2 fuel intakes
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_fuel_intake_{$i}",
@@ -816,7 +733,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 2 coolers
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_cooler_{$i}",
@@ -827,7 +743,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 1 power plant
         $raw[] = [
             'HardpointName' => 'hardpoint_power_plant',
             'Type' => 'PowerPlant.UNDEFINED',
@@ -836,7 +751,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 1 armor
         $raw[] = [
             'HardpointName' => 'hardpoint_armor',
             'Type' => 'Armor.UNDEFINED',
@@ -845,7 +759,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 4 weapons (fixed)
         for ($i = 0; $i < 4; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_weapon_{$i}",
@@ -856,7 +769,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 4 missile racks, each with 2 nested missiles
         for ($i = 0; $i < 4; $i++) {
             $missiles = [];
             for ($j = 0; $j < 2; $j++) {
@@ -877,7 +789,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 1 radar
         $raw[] = [
             'HardpointName' => 'hardpoint_radar',
             'Type' => 'Radar.UNDEFINED',
@@ -886,7 +797,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 1 life support
         $raw[] = [
             'HardpointName' => 'hardpoint_life_support',
             'Type' => 'LifeSupportGenerator.UNDEFINED',
@@ -895,7 +805,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 2 countermeasures
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_countermeasure_{$i}",
@@ -909,22 +818,10 @@ final class SystemsRegressionTest extends TestCase
         return (new LoadoutPortIdentityAnnotator)->annotate($raw);
     }
 
-    /**
-     * Carrack-like annotated loadout.
-     *
-     * Structure:
-     *   2 shields, 1 QD + 1 nested JD, 1 FC, 22 thrusters, 1 QFT, 2 HFTs,
-     *   2 intakes, 2 coolers, 2 PPs, 1 armor,
-     *   3 manned turrets (each: turret root -> gimbal/VariPuck -> weapon),
-     *   1 remote turret (turret root -> gimbal -> weapon),
-     *   plus 4 more weapons on turrets = 8 total weapons and 8 total mounts,
-     *   1 radar, 1 LS, 2 CMs, 2 weapon lockers
-     */
     private function buildCarrackAnnotatedLoadout(): array
     {
         $raw = [];
 
-        // 2 shields
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_shield_{$i}",
@@ -935,7 +832,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 1 quantum drive with 1 nested jump drive
         $raw[] = [
             'HardpointName' => 'hardpoint_quantum_drive',
             'Type' => 'QuantumDrive.UNDEFINED',
@@ -952,7 +848,6 @@ final class SystemsRegressionTest extends TestCase
             ],
         ];
 
-        // 1 flight controller
         $raw[] = [
             'HardpointName' => 'hardpoint_flight_controller',
             'Type' => 'FlightController.UNDEFINED',
@@ -961,7 +856,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 22 thrusters (2 main, 2 retro, 4 VTOL, 14 maneuvering)
         $thrusterTypes = ['MainThruster', 'MainThruster', 'RetroThruster', 'RetroThruster',
             'VtolThruster', 'VtolThruster', 'VtolThruster', 'VtolThruster'];
         for ($i = 0; $i < 14; $i++) {
@@ -977,7 +871,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 1 quantum fuel tank
         $raw[] = [
             'HardpointName' => 'hardpoint_quantum_fuel_tank',
             'Type' => 'QuantumFuelTank.UNDEFINED',
@@ -986,7 +879,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 2 hydrogen fuel tanks
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_hydrogen_fuel_tank_{$i}",
@@ -997,7 +889,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 2 fuel intakes
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_fuel_intake_{$i}",
@@ -1007,7 +898,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 2 coolers
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_cooler_{$i}",
@@ -1018,7 +908,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 2 power plants
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_power_plant_{$i}",
@@ -1029,7 +918,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 1 armor
         $raw[] = [
             'HardpointName' => 'hardpoint_armor',
             'Type' => 'Armor.UNDEFINED',
@@ -1038,8 +926,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 3 manned turrets: each has turret root -> gimbal (VariPuck-like) -> weapon
-        // This gives: 3 turret roots, 3 gimbals, 3 weapons from manned turrets
         $turretNames = ['hardpoint_turret_front', 'hardpoint_turret_back_rear', 'hardpoint_turret_bottom'];
         for ($i = 0; $i < 3; $i++) {
             $raw[] = [
@@ -1082,7 +968,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 1 remote turret: turret root -> gimbal -> weapon
         $raw[] = [
             'HardpointName' => 'hardpoint_turret_remote_top',
             'Type' => 'TurretBase.RemoteTurret',
@@ -1122,7 +1007,6 @@ final class SystemsRegressionTest extends TestCase
             ],
         ];
 
-        // 1 radar
         $raw[] = [
             'HardpointName' => 'hardpoint_radar',
             'Type' => 'Radar.UNDEFINED',
@@ -1131,7 +1015,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 1 life support
         $raw[] = [
             'HardpointName' => 'hardpoint_life_support',
             'Type' => 'LifeSupportGenerator.UNDEFINED',
@@ -1140,7 +1023,6 @@ final class SystemsRegressionTest extends TestCase
             'Loadout' => [],
         ];
 
-        // 2 countermeasures
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_countermeasure_{$i}",
@@ -1151,7 +1033,6 @@ final class SystemsRegressionTest extends TestCase
             ];
         }
 
-        // 2 weapon lockers
         for ($i = 0; $i < 2; $i++) {
             $raw[] = [
                 'HardpointName' => "hardpoint_weapon_locker_{$i}",

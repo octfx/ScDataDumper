@@ -6,12 +6,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle\DriveCharacteristics;
 
 use Octfx\ScDataDumper\DocumentTypes\Vehicle;
 
-/**
- * Derive speed metrics from MovementParams and wheel aggregates
- *
- * This estimator calculates various speed metrics from vehicle movement parameters
- * and wheel data, documenting the source of each value.
- */
 final readonly class PerformanceEstimator
 {
     private const M_TO_KPH_FACTOR = 3.6;
@@ -76,13 +70,11 @@ final readonly class PerformanceEstimator
             'TrackMaxSpeedKph' => null,
         ];
 
-        // Check for ArcadeWheeled (DRAK_Mule)
         if (isset($movementData['Movement']['ArcadeWheeled'])) {
             $arcadeMetrics = $this->calculateArcadeWheeledSpeed($movementData['Movement']['ArcadeWheeled']);
             $metrics = array_merge($metrics, $arcadeMetrics);
         }
 
-        // Check for PhysicalWheeled (ANVL_Ballista) - needs wheel aggregates
         if (isset($movementData['Movement']['PhysicalWheeled']) && $wheelAggregates !== null) {
             $physicalMetrics = $this->calculatePhysicalWheeledSpeed(
                 $movementData['Movement']['PhysicalWheeled'],
@@ -91,7 +83,6 @@ final readonly class PerformanceEstimator
             $metrics = array_merge($metrics, $physicalMetrics);
         }
 
-        // Check for TrackWheeled (TMBL_Nova)
         if (isset($movementData['Movement']['TrackWheeled'])) {
             $trackMetrics = $this->calculateTrackWheeledSpeed($movementData['Movement']['TrackWheeled']);
             $metrics = array_merge($metrics, $trackMetrics);
@@ -116,18 +107,15 @@ final readonly class PerformanceEstimator
             'ReverseSpeedKph' => null,
         ];
 
-        // Extract from Handling.Power (source: Movement.ArcadeWheeled.Handling.Power)
         if (isset($arcadeWheeled['Handling']) && isset($arcadeWheeled['Handling']['Power'])) {
             $power = $arcadeWheeled['Handling']['Power'];
 
-            // TopSpeed (in m/s from XML)
             if (isset($power['TopSpeed']) && is_numeric($power['TopSpeed'])) {
                 $topSpeedMs = (float) $power['TopSpeed'];
                 $metrics['TopSpeedMs'] = $topSpeedMs;
                 $metrics['TopSpeedKph'] = $topSpeedMs * self::M_TO_KPH_FACTOR;
             }
 
-            // ReverseSpeed (in m/s from XML)
             if (isset($power['ReverseSpeed']) && is_numeric($power['ReverseSpeed'])) {
                 $reverseSpeedMs = (float) $power['ReverseSpeed'];
                 $metrics['ReverseSpeedMs'] = $reverseSpeedMs;
@@ -184,7 +172,6 @@ final readonly class PerformanceEstimator
             $metrics['WheelMaxSpeedKph'] = $wheelMaxSpeedMs * self::M_TO_KPH_FACTOR;
         }
 
-        // Derive reverse speed from gear ratios when no explicit Handling.Power.ReverseSpeed
         if ($metrics['ReverseSpeedMs'] === null) {
             $reverseRatio = $physicalWheeled['PhysicsParams']['Gears']['Reverse'] ?? null;
             $firstRatio = $physicalWheeled['PhysicsParams']['Gears']['First'] ?? null;
@@ -215,7 +202,6 @@ final readonly class PerformanceEstimator
             'TrackMaxSpeedKph' => null,
         ];
 
-        // MaxSpeed from TrackWheeled (source: Movement.TrackWheeled.MaxSpeed)
         if (isset($trackWheeled['MaxSpeed']) && is_numeric($trackWheeled['MaxSpeed'])) {
             $trackMaxSpeedMs = (float) $trackWheeled['MaxSpeed'];
             $metrics['TrackMaxSpeedMs'] = $trackMaxSpeedMs;
@@ -307,9 +293,6 @@ final readonly class PerformanceEstimator
         return $result;
     }
 
-    /**
-     * Coerce a value to numeric (int or float), returning null if not possible
-     */
     private function coerceNumeric(mixed $value): int|float|null
     {
         if ($value === null) {

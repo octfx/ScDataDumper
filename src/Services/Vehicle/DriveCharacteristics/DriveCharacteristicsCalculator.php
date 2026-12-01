@@ -4,9 +4,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle\DriveCharacteristics;
 
 use Octfx\ScDataDumper\DocumentTypes\Vehicle;
 
-/**
- * Calculate drive characteristics using appropriate strategy
- */
 final class DriveCharacteristicsCalculator
 {
     /** @var MovementSnapshotCalculator[] */
@@ -36,13 +33,6 @@ final class DriveCharacteristicsCalculator
         $this->agilityCalculator = new GroundVehicleAgilityCalculator;
     }
 
-    /**
-     * Calculate drive characteristics for the vehicle
-     *
-     * @param  Vehicle|null  $vehicle  The vehicle to calculate for
-     * @param  float  $mass  Vehicle mass
-     * @return array|null Drive characteristics or null if no strategy supports the vehicle
-     */
     public function calculate(?Vehicle $vehicle, float $mass): ?array
     {
         if (! $vehicle) {
@@ -103,12 +93,6 @@ final class DriveCharacteristicsCalculator
         return $finalResult;
     }
 
-    /**
-     * Resolve the vehicle type string from the matched strategy
-     *
-     * @param  MovementSnapshotCalculator|null  $strategy  The matched strategy
-     * @return string Vehicle type: "PhysicalWheeled", "ArcadeWheeled", "TrackWheeled", or "Unknown"
-     */
     private function resolveVehicleType(?MovementSnapshotCalculator $strategy): string
     {
         return $strategy?->movementKey() ?? 'Unknown';
@@ -211,22 +195,18 @@ final class DriveCharacteristicsCalculator
 
         $totalWheels = count($rawWheelData);
 
-        // All wheels driving: AWD
         if ($totalDriving === $totalWheels) {
             return 'AWD';
         }
 
-        // Only front (steering) wheels driving: FWD
         if ($frontDriving > 0 && $rearDriving === 0) {
             return 'FWD';
         }
 
-        // Only rear (non-steering) wheels driving: RWD
         if ($rearDriving > 0 && $frontDriving === 0) {
             return 'RWD';
         }
 
-        // Mixed front + rear: 4WD
         return '4WD';
     }
 }

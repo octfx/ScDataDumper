@@ -59,9 +59,6 @@ final class InventoryContainer extends RootDocument
         ];
     }
 
-    /**
-     * Open Container === Cargo Grid
-     */
     public function isOpenContainer(): bool
     {
         return $this->get('inventoryType/InventoryOpenContainerType')?->nodeName === 'InventoryOpenContainerType';
@@ -77,9 +74,6 @@ final class InventoryContainer extends RootDocument
         return $this->get('inventoryType/InventoryClosedContainerType')?->nodeName === 'InventoryClosedContainerType';
     }
 
-    /**
-     * The SCU storage capacity of this inventory container
-     */
     public function getSCU(): ?float
     {
         if ($this->isOpenContainer()) {
@@ -94,12 +88,8 @@ final class InventoryContainer extends RootDocument
         return round($this->getCapacityValue() * (10 ** -$unit), 4);
     }
 
-    /**
-     * The original capacity unit name
-     */
     public function getCapacityName(): ?string
     {
-        // TODO: Check and verify if Open Containers (Cargo Grids) are always SCU
         if ($this->isOpenContainer()) {
             return 'SCU';
         }
@@ -115,12 +105,8 @@ final class InventoryContainer extends RootDocument
         };
     }
 
-    /**
-     * The container capacity in its original form
-     */
     public function getCapacityValue(): ?float
     {
-        // TODO: Check and verify
         if ($this->isOpenContainer()) {
             ['x' => $x, 'y' => $y, 'z' => $z] = $this->getInteriorDimensions();
 
@@ -135,9 +121,6 @@ final class InventoryContainer extends RootDocument
             $capacity->get('SMicroCargoUnit@microSCU');
     }
 
-    /**
-     * Conversion unit for calculating the SCU storage capacity
-     */
     public function getScuConversionUnit(): ?int
     {
         if ($this->isOpenContainer()) {
@@ -155,9 +138,6 @@ final class InventoryContainer extends RootDocument
         };
     }
 
-    /**
-     * @return array|float[]
-     */
     public function toArray(): array
     {
         return [

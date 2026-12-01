@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Services\Vehicle;
 
-/**
- * Classifies ports from a RecursiveLoadoutPortIndex into semantic system buckets.
- *
- * Each port is assigned to exactly one system key (see VehicleSystemKeys) by
- * normalized Type/SubType, ClassName heuristics, and structural context.
- * Unmatched ports are skipped; SystemsBuilder emits all keys with empty buckets.
- */
 final class SystemPortClassifier
 {
     /**
@@ -81,8 +74,6 @@ final class SystemPortClassifier
             'Missile' => 'Missiles',
             'MissileLauncher' => 'MissileRacks',
 
-            // Docked vehicles are attached as NOITEM_Vehicle entities (e.g. the
-            // P-52 Merlin on a Constellation), never as docking hardware.
             'NOITEM_Vehicle' => 'DockedVehicles',
 
             default => $this->classifyByComplexRules($type, $subType, $className, $ref, $index),

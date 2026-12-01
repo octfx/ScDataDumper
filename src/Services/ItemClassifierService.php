@@ -19,7 +19,6 @@ final class ItemClassifierService
     public function __construct()
     {
         $this->matchers = [
-            // Ship weapons
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'WeaponDefensive.CountermeasureLauncher'),
                 'Classifier' => fn ($t, $s) => "Ship.$t.$s",
@@ -61,7 +60,6 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => "Ship.$t.$s",
             ],
 
-            // Ship components
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'Armor.*'),
                 'Classifier' => fn ($t, $s) => "Ship.$t.$s",
@@ -162,10 +160,6 @@ final class ItemClassifierService
                 'Matcher' => fn ($item) => self::typeMatch($item, 'CargoGrid.*'),
                 'Classifier' => fn ($t, $s) => "Ship.$t",
             ],
-            //            [
-            //                'Matcher' => fn ($item) => self::typeMatch($item, 'Cargo.*'),
-            //                'Classifier' => fn ($t, $s) => 'Ship.CargoGrid',
-            //            ],
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'Container.Cargo'),
                 'Classifier' => fn ($t, $s) => "Ship.$t.$s",
@@ -175,13 +169,11 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => "Ship.$t",
             ],
 
-            // Fuel nozzles (not internal docking tubes)
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'DockingCollar.UNDEFINED') && self::pathMatch($item, 'fuel_nozzle_'),
                 'Classifier' => fn ($t, $s) => 'Ship.FuelNozzle',
             ],
 
-            // Salvage modifiers (scraper modules)
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'SalvageModifier.*'),
                 'Classifier' => fn ($t, $s) => 'Ship.Salvage.Modifier',
@@ -191,7 +183,6 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => 'Ship.Salvage.Head',
             ],
 
-            // Ship beams
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'TractorBeam.*'),
                 'Classifier' => fn ($t, $s) => 'Ship.Beam.Tractor',
@@ -201,7 +192,6 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => 'Ship.Beam.Towing',
             ],
 
-            // Bombs
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'Bomb.*'),
                 'Classifier' => fn ($t, $s) => 'Ship.Bomb',
@@ -211,25 +201,21 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => 'Ship.BombRack',
             ],
 
-            // External fuel pods
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'ExternalFuelTank.*'),
                 'Classifier' => fn ($t, $s) => 'Ship.FuelTank',
             ],
 
-            // Jump drives
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'JumpDrive.*'),
                 'Classifier' => fn ($t, $s) => 'Ship.JumpDrive',
             ],
 
-            // Ground vehicle missile launchers
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'GroundVehicleMissileLauncher.*'),
                 'Classifier' => fn ($t, $s) => 'Ship.MissileLauncher',
             ],
 
-            // FPS weapons
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'WeaponPersonal.*'),
                 'Classifier' => fn ($t, $s) => "FPS.Weapon.$s",
@@ -263,7 +249,6 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => 'FPS.WeaponAttachment.Light',
             ],
 
-            // FPS grenades & deployables
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'Grenade.*'),
                 'Classifier' => fn ($t, $s) => 'FPS.Weapon.Grenade',
@@ -273,7 +258,6 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => 'FPS.Deployable',
             ],
 
-            // FPS armor
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'Char_Armor_Arms.*'),
                 'Classifier' => fn ($t, $s) => 'FPS.Armor.Arms',
@@ -299,13 +283,11 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => 'FPS.Armor.Backpack',
             ],
 
-            // Jetpacks
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'Suit.ThrusterPack'),
                 'Classifier' => fn ($t, $s) => 'FPS.Jetpack',
             ],
 
-            // Clothing
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'Char_Clothing_Torso_0.*'),
                 'Classifier' => fn ($t, $s) => 'FPS.Clothing.Torso',
@@ -339,7 +321,6 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => 'FPS.Clothing.Gloves',
             ],
 
-            // Consumables
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'FPS_Consumable.Medical'),
                 'Classifier' => fn ($t, $s) => 'FPS.Consumable.Medical',
@@ -365,19 +346,16 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => "FPS.Consumable.Food.$t",
             ],
 
-            // FPS accessories
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'Char_Accessory_Eyes.*'),
                 'Classifier' => fn ($t, $s) => 'FPS.Accessory.Eyes',
             ],
 
-            // MobiGlas
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'MobiGlas.*'),
                 'Classifier' => fn ($t, $s) => 'FPS.MobiGlas',
             ],
 
-            // Mining
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, 'Gadget.Gadget') && self::tagMatch($item, 'mining_gadget'),
                 'Classifier' => fn ($t, $s) => 'Mining.Gadget',
@@ -387,7 +365,6 @@ final class ItemClassifierService
                 'Classifier' => fn ($t, $s) => 'Mining.Module',
             ],
 
-            // Default catch all
             [
                 'Matcher' => fn ($item) => self::typeMatch($item, '*.*'),
                 'Classifier' => fn ($t, $s) => null,
@@ -474,7 +451,6 @@ final class ItemClassifierService
     {
         $base = (string) $type.'.'.(string) $subType;
 
-        // Some matchers depend on tags or paths, so the cache key must include that context.
         if (strcasecmp((string) $type, 'WeaponAttachment') === 0 && strcasecmp((string) $subType, 'Barrel') === 0) {
             $isShipPath = self::pathMatch($entity, 'ships/') ? 'ship' : 'nonship';
             $hasFpsTag = self::tagMatch($entity, 'FPS_Barrel') ? 'fps' : 'nonfps';
@@ -503,7 +479,6 @@ final class ItemClassifierService
             return null;
         }
 
-        // Already classified entity
         if (is_array($entity) && Arr::has($entity, 'stdItem')) {
             return Arr::get($entity, 'classification');
         }

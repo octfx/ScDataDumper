@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\DocumentTypes;
 
-/**
- * Wraps a standalone ItemAwardWeightingsRecord foundry file (the iawr_*.xml pool definitions)
- * and is also reused to parse the inline itemAwardStructure carried by ContractResult_ItemsWeighting
- * blocks, since both share the same itemAwardStructure child shape.
- */
 final class ItemAwardWeightingsRecord extends RootDocument
 {
     /**

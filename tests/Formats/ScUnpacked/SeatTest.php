@@ -10,11 +10,6 @@ use PHPUnit\Framework\TestCase;
 
 final class SeatTest extends TestCase
 {
-    /**
-     * SCItemSeatEjectParams ships as template data on many non-ejecting seats
-     * (Prospector, Fortune, 100i, ground vehicles, etc.). The params block alone
-     * must NOT be treated as an ejection seat -- only an actual eject interaction counts.
-     */
     public function test_eject_params_without_interaction_is_not_an_ejection_seat(): void
     {
         $xml = <<<'XML'

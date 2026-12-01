@@ -41,10 +41,6 @@ final class InventoryContainerService extends BaseService
             return null;
         }
 
-        // Some references (e.g. item __ref values) point to EntityClassDefinition
-        // files rather than standalone InventoryContainer records. Loading those
-        // with an InventoryContainer DOM wrapper triggers a validity exception,
-        // so we short‑circuit here.
         if (! $this->isInventoryContainerFile($filePath)) {
             return null;
         }
@@ -62,7 +58,6 @@ final class InventoryContainerService extends BaseService
             return $this->load($this->inventoryContainerPaths[$className]);
         }
 
-        // Fallback: some cargo grids are missing type metadata, so resolve via class->uuid map
         $uuid = self::$classToUuidMap[$className] ?? null;
         $path = $uuid ? (self::$uuidToPathMap[$uuid] ?? null) : null;
 
@@ -74,7 +69,6 @@ final class InventoryContainerService extends BaseService
             }
         }
 
-        // Last resort: look up directly in the class-to-path map for InventoryContainer entries
         try {
             $allPaths = json_decode(file_get_contents($this->classToPathMapPath), true, 512, JSON_THROW_ON_ERROR);
             $path = $allPaths['InventoryContainer'][$className] ?? null;
@@ -130,7 +124,6 @@ final class InventoryContainerService extends BaseService
         ));
 
         foreach ($classNames as $className) {
-            // Some class names are numeric-only; ensure we treat them as strings for prefix checks
             $className = (string) $className;
 
             if (! str_starts_with($className, $prefix)) {

@@ -9,24 +9,9 @@ use Octfx\ScDataDumper\Services\Vehicle\SystemsBuilder;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleSystemKeys;
 use PHPUnit\Framework\TestCase;
 
-/**
- * @covers \Octfx\ScDataDumper\Services\Vehicle\SystemsBuilder
- */
 final class SystemsBuilderSummaryTest extends TestCase
 {
-    // ------------------------------------------------------------------ //
-    //  Shared fixtures
-    // ------------------------------------------------------------------ //
 
-    /**
-     * Annotated loadout with ports matching every system that gets a calculator-backed summary.
-     *
-     *   loadout.0  shield_1                (Shield.UNDEFINED)
-     *   loadout.1  hardpoint_quantum_drive (QuantumDrive.UNDEFINED)
-     *   loadout.2  cooler_1                (Cooler.UNDEFINED)
-     *   loadout.3  powerplant_1            (PowerPlant.UNDEFINED)
-     *   loadout.4  hardpoint_class_2       (WeaponGun.Gun)
-     */
     private function annotatedSummaryFixture(): array
     {
         $raw = [
@@ -70,9 +55,6 @@ final class SystemsBuilderSummaryTest extends TestCase
         return (new LoadoutPortIdentityAnnotator)->annotate($raw);
     }
 
-    /**
-     * Synthetic calculated data matching the orchestrator output format.
-     */
     private function fullCalculatedData(): array
     {
         return [
@@ -123,10 +105,6 @@ final class SystemsBuilderSummaryTest extends TestCase
         ];
     }
 
-    // ------------------------------------------------------------------ //
-    //  Shields summary
-    // ------------------------------------------------------------------ //
-
     public function test_shields_summary_populated_from_shields_total(): void
     {
         $builder = new SystemsBuilder;
@@ -148,10 +126,6 @@ final class SystemsBuilderSummaryTest extends TestCase
         self::assertNull($result['Shields']['Summary'],
             'Shields.Summary must be null when no calculatedData is provided');
     }
-
-    // ------------------------------------------------------------------ //
-    //  QuantumDrives summary
-    // ------------------------------------------------------------------ //
 
     public function test_quantum_drives_summary_populated(): void
     {
@@ -175,10 +149,6 @@ final class SystemsBuilderSummaryTest extends TestCase
             'QuantumDrives.Summary must be null when no calculatedData is provided');
     }
 
-    // ------------------------------------------------------------------ //
-    //  FlightControllers summary
-    // ------------------------------------------------------------------ //
-
     public function test_flight_controllers_summary_populated(): void
     {
         $builder = new SystemsBuilder;
@@ -200,10 +170,6 @@ final class SystemsBuilderSummaryTest extends TestCase
         self::assertNull($result['FlightControllers']['Summary'],
             'FlightControllers.Summary must be null when no calculatedData is provided');
     }
-
-    // ------------------------------------------------------------------ //
-    //  Thrusters summary
-    // ------------------------------------------------------------------ //
 
     public function test_thrusters_summary_populated(): void
     {
@@ -227,10 +193,6 @@ final class SystemsBuilderSummaryTest extends TestCase
             'Thrusters.Summary must be null when no calculatedData is provided');
     }
 
-    // ------------------------------------------------------------------ //
-    //  Coolers summary
-    // ------------------------------------------------------------------ //
-
     public function test_coolers_summary_populated(): void
     {
         $builder = new SystemsBuilder;
@@ -252,10 +214,6 @@ final class SystemsBuilderSummaryTest extends TestCase
         self::assertNull($result['Coolers']['Summary'],
             'Coolers.Summary must be null when no calculatedData is provided');
     }
-
-    // ------------------------------------------------------------------ //
-    //  PowerPlants summary
-    // ------------------------------------------------------------------ //
 
     public function test_power_plants_summary_populated_from_power_and_power_pools(): void
     {
@@ -318,10 +276,6 @@ final class SystemsBuilderSummaryTest extends TestCase
             'PowerPlants.Summary must be null when no power data is provided');
     }
 
-    // ------------------------------------------------------------------ //
-    //  Weapons summary (Weaponry without Turrets)
-    // ------------------------------------------------------------------ //
-
     public function test_weapons_summary_populated_without_turrets(): void
     {
         $builder = new SystemsBuilder;
@@ -361,10 +315,6 @@ final class SystemsBuilderSummaryTest extends TestCase
             'Weapons.Summary must be null when Weaponry only contains Turrets (which is stripped)');
     }
 
-    // ------------------------------------------------------------------ //
-    //  Armors summary -- explicitly not populated yet
-    // ------------------------------------------------------------------ //
-
     public function test_armors_summary_stays_null_for_now(): void
     {
         $builder = new SystemsBuilder;
@@ -376,10 +326,6 @@ final class SystemsBuilderSummaryTest extends TestCase
         self::assertNull($result['Armors']['Summary'],
             'Armors.Summary must remain null -- armor summary comes from legacyPortSummary or installed item data, not calculatedData');
     }
-
-    // ------------------------------------------------------------------ //
-    //  Systems without calculator-backed summaries stay null
-    // ------------------------------------------------------------------ //
 
     public function test_non_calculator_systems_stay_null_with_full_data(): void
     {
@@ -422,10 +368,6 @@ final class SystemsBuilderSummaryTest extends TestCase
                 "System '{$key}' must have Summary === null -- no calculator-backed summary mapped yet");
         }
     }
-
-    // ------------------------------------------------------------------ //
-    //  Ports still populated alongside summaries
-    // ------------------------------------------------------------------ //
 
     public function test_shields_ports_still_populated_with_summary(): void
     {
@@ -491,10 +433,6 @@ final class SystemsBuilderSummaryTest extends TestCase
         self::assertCount(1, $result['Weapons']['Ports'],
             'Weapons.Ports must still be populated when Summary is present');
     }
-
-    // ------------------------------------------------------------------ //
-    //  All system keys still present
-    // ------------------------------------------------------------------ //
 
     public function test_all_system_keys_present_with_calculated_data(): void
     {

@@ -4,9 +4,6 @@ namespace Octfx\ScDataDumper\Formats\ScUnpacked;
 
 use Octfx\ScDataDumper\Formats\BaseFormat;
 
-/**
- * Missile Guidance and Control Params
- */
 final class GCSParams extends BaseFormat
 {
     protected ?string $elementKey = 'Components/SCItemMissileParams/GCSParams';

@@ -7,15 +7,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 use Illuminate\Support\Arr;
 use Octfx\ScDataDumper\Services\PortClassifierService;
 
-/**
- * Aggregates weapon DPS/alpha, missile damage, and countermeasure counts
- *
- * Walks standardised parts to collect weaponry data:
- * - Fixed weapons: DPS/Alpha/Sustained totals
- * - Turret weapons: grouped by turret hardpoint with per-turret totals
- * - Missiles: damage per type across all installed missiles
- * - Countermeasures: counts by type (Flare/Noise/Chaff)
- */
 final readonly class WeaponDpsAggregator implements VehicleDataCalculator
 {
     private const array DAMAGE_TYPES = ['Physical', 'Energy', 'Distortion', 'Thermal', 'Biochemical', 'Stun'];
@@ -39,7 +30,7 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         }
 
         $fixedWeapons = [];
-        $turretMap = []; // hardpoint name => [weaponData, ...]
+        $turretMap = [];
         $missileDamage = [];
         $missileCount = 0;
         $countermeasures = [];
@@ -115,7 +106,6 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         $pilotAlpha = (float) ($fixedSummary['AlphaTotal'] ?? 0.0);
         $pilotSustained = (float) ($fixedSummary['SustainedDpsTotal'] ?? 0.0);
 
-        // Split turret DPS: bridge-controllable turrets add to pilot totals
         $bridgeControllableSet = array_flip($context->turretControlMap);
         $turretDps = 0.0;
         $turretAlpha = 0.0;
@@ -225,12 +215,10 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
             return false;
         }
 
-        // Explicit turret base types (TurretBase.MannedTurret, TurretBase.RemoteTurret)
         if (str_starts_with($type, 'TurretBase')) {
             return true;
         }
 
-        // Port category indicates a turret (set by PortClassifierService)
         $category = $port['Category'] ?? null;
 
         if ($category !== null) {
@@ -307,9 +295,6 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         ];
     }
 
-    /**
-     * Accumulate missile/bomb damage by type from stdItem.Missile.Damage or stdItem.Bomb.Damage.
-     */
     private function accumulateMissileDamage(array $stdItem, array &$missileDamage): void
     {
         $damage = Arr::get($stdItem, 'Missile.Damage') ?? Arr::get($stdItem, 'Bomb.Damage');
@@ -328,9 +313,6 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         }
     }
 
-    /**
-     * Accumulate countermeasures by type from stdItem.WeaponDefensive.
-     */
     private function accumulateCountermeasure(array $stdItem, array &$countermeasures): void
     {
         $type = Arr::get($stdItem, 'WeaponDefensive.Type');
@@ -349,9 +331,6 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         $countermeasures[$type] += $capacity;
     }
 
-    /**
-     * Build fixed weapon summary with totals.
-     */
     private function buildFixedWeaponSummary(array $weapons): ?array
     {
         if ($weapons === []) {

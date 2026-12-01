@@ -477,9 +477,6 @@ abstract class ScDataTestCase extends TestCase
         $this->setPrivateProperty(ServiceFactory::class, 'services', $services);
     }
 
-    /**
-     * Write the standard FALLBACK manufacturer file used across ship tests.
-     */
     protected function writeFallbackManufacturerFile(
         string $code = 'FALL',
         string $uuid = '11111111-1111-1111-1111-111111111111',
@@ -499,9 +496,6 @@ abstract class ScDataTestCase extends TestCase
         );
     }
 
-    /**
-     * Write the standard test vehicle implementation XML (seat_mount with Pilot seat port).
-     */
     protected function writeStandardVehicleImplementationFile(): string
     {
         return $this->writeFile(

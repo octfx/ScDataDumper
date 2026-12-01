@@ -19,7 +19,6 @@ class Grenade extends BaseFormat
 
         $device = $this->asTriggerableDevice();
 
-        // IF Grenade has a hazard zone, use it as primary damage
         $hazardZone = $device?->getSpawnedHazardZone();
         if ($hazardZone !== null) {
             return $this->removeNullValues([

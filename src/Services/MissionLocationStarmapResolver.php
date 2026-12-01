@@ -32,7 +32,6 @@ final class MissionLocationStarmapResolver
     {
         $this->ensureInitialized();
 
-        // display name match against starmap
         foreach ($locations as $location) {
             $starmapUuid = $this->resolveByDisplayName($location['displayName']);
 
@@ -41,7 +40,6 @@ final class MissionLocationStarmapResolver
             }
         }
 
-        // classname
         foreach ($locations as $location) {
             $mltUuid = $location['uuid'];
 

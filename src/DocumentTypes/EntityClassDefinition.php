@@ -95,7 +95,6 @@ class EntityClassDefinition extends RootDocument
             $grants = $targets = [];
 
             if ($tag !== '') {
-                // Default and conditional priorities cannot prove a route between installed ports.
                 $groups = $port->get('control/SCItemControlSeatParams/userControl/SCItemControllableGroupParams/priorityGroups');
 
                 foreach ($groups?->children() ?? [] as $group) {
@@ -237,11 +236,6 @@ class EntityClassDefinition extends RootDocument
         return $magazine instanceof self ? $magazine : null;
     }
 
-    /**
-     * Whether this item (e.g. an ammo-feeder backpack) carries an SCItemAmmoContainerFeederComponentParams that feeds an external ammo container.
-     *
-     * @since 4.9.0 (cds_combat_superheavy_backpack)
-     */
     public function hasAmmoContainerFeeder(): bool
     {
         return $this->get('Components/SCItemAmmoContainerFeederComponentParams') !== null;
@@ -252,12 +246,6 @@ class EntityClassDefinition extends RootDocument
         return $this->get('Components/SCItemAmmoContainerFeederComponentParams@ammoContainerRecord');
     }
 
-    /**
-     * The magazine/ammo-container entity this feeder points at,
-     * or null when the item has no feeder or the reference cannot be resolved.
-     *
-     * @since 4.9.0
-     */
     public function getAmmoFeedMagazine(): ?self
     {
         $reference = $this->getAmmoFeedMagazineReference();
@@ -505,9 +493,6 @@ class EntityClassDefinition extends RootDocument
         return [];
     }
 
-    /**
-     * Entity mass in kg from the rigid physics controller.
-     */
     public function getMass(): float
     {
         return (float) $this->get(
@@ -516,9 +501,6 @@ class EntityClassDefinition extends RootDocument
         );
     }
 
-    /**
-     * Item size from the AttachDef.
-     */
     public function getAttachSize(): ?int
     {
         $size = $this->getAttachDef()?->get('@Size');
@@ -526,12 +508,6 @@ class EntityClassDefinition extends RootDocument
         return $size !== null ? (int) $size : null;
     }
 
-    /**
-     * Resolve the "Online" state element from ItemResourceComponentParams.
-     *
-     * Centralises the find-by-name iteration that was duplicated across
-     * Item.php, ResourceNetwork.php, and QuantumDrive.php.
-     */
     public function getResourceOnlineState(): ?Element
     {
         $states = $this->get('Components/ItemResourceComponentParams/states');

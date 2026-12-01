@@ -7,21 +7,8 @@ namespace Octfx\ScDataDumper\DocumentTypes\AreaServices;
 use Octfx\ScDataDumper\DocumentTypes\RootDocument;
 use Octfx\ScDataDumper\Helper\Element;
 
-/**
- * Represents an AreaServices foundry record (e.g. CryAstro_VehicleServices).
- *
- * These records define which services are available (repair, restock, refuel, etc.)
- * and their gameplay parameters (delay time, fuel rates, repair efficiency).
- *
- * Root element: `AreaServices.{name}`
- */
 final class AreaServices extends RootDocument
 {
-    /**
-     * Map of XML service element node names to canonical type identifiers.
-     * Covers both ship-service variants (`RepairShipServiceDef`) and
-     * station variants (`RepairService`).
-     */
     private const array SERVICE_TYPE_MAP = [
         'RepairShipServiceDef' => 'Repair',
         'RestockShipServiceDef' => 'Restock',

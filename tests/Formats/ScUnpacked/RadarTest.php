@@ -54,7 +54,6 @@ final class RadarTest extends TestCase
         $out = $radar->toArray();
 
         self::assertSame(-0.65, $out['GroundVehicleSensitivityAddition']);
-        // 10 ** -0.65 = 0.2238..., quantized to the 0.25 step
         self::assertSame(0.25, $out['GroundVehicleDetectionSensitivity']['IR']);
     }
 

@@ -14,9 +14,6 @@ use Octfx\ScDataDumper\Helper\XmlAccess;
 use Octfx\ScDataDumper\Loader\ElementLoader;
 use RuntimeException;
 
-/**
- * Base XML File
- */
 abstract class RootDocument extends DOMDocument
 {
     use XmlAccess;
@@ -81,9 +78,6 @@ abstract class RootDocument extends DOMDocument
         return $this->referenceHydrationEnabled;
     }
 
-    /**
-     * Checks that the instantiated definition matches the xml one
-     */
     public function checkValidity(?string $nodeName = null): void
     {
         if (! str_contains($this->documentElement->nodeName, '.')) {
@@ -97,33 +91,21 @@ abstract class RootDocument extends DOMDocument
         }
     }
 
-    /**
-     * First part of root node name, split by `.`.
-     */
     public function getClassName(): string
     {
         return explode('.', $this->documentElement->nodeName)[1] ?? $this->documentElement->nodeName;
     }
 
-    /**
-     * Value from `__type` or empty string if not found
-     */
     public function getType(): string
     {
         return $this->documentElement->attributes->getNamedItem('__type')?->nodeValue ?? '';
     }
 
-    /**
-     * Value from `__path` or empty string if not found
-     */
     public function getPath(): string
     {
         return $this->documentElement->attributes->getNamedItem('__path')?->nodeValue ?? '';
     }
 
-    /**
-     * Value from `__ref` or empty string if not found
-     */
     public function getUuid(): string
     {
         return $this->documentElement->attributes?->getNamedItem('__ref')?->nodeValue ?? '';
@@ -295,12 +277,6 @@ abstract class RootDocument extends DOMDocument
         return $resolved;
     }
 
-    /**
-     * Recursively walks the given xml $element and turns it into an array.
-     * If a node name matches a class in Definitions, it is passed to the matching definition and `toArray()` is called on the instance
-     *
-     * @see ElementDefinitionFactory
-     */
     protected function toArrayRecursive(DOMElement|Element $element): array
     {
         if (! $element instanceof Element) {
@@ -310,10 +286,6 @@ abstract class RootDocument extends DOMDocument
         $data = $element->attributesToArray();
 
         if ($element->childNodes->length > 0) {
-            // Count tag names across all siblings, not just adjacent ones: same-named
-            // elements separated by other elements must also aggregate into the
-            // numeric list, otherwise the keyed assignment overwrites earlier
-            // occurrences (e.g. interleaved carryableTasks sequences).
             $childNameCounts = [];
 
             foreach ($element->childNodes as $node) {

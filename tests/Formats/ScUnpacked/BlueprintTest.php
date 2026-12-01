@@ -1440,13 +1440,10 @@ final class BlueprintTest extends ScDataTestCase
 
         $returnUuids = array_column($returns, 'UUID');
 
-        // Hephaestanite is not blacklisted and should appear
         self::assertContains(self::HEPHAESTANITE_UUID, $returnUuids);
 
-        // Lindinium is blacklisted as a resource and should be excluded
         self::assertNotContains(self::BLACKLIST_RESOURCE_UUID, $returnUuids);
 
-        // Janalite is blacklisted as an entity class and should be excluded
         self::assertNotContains(self::BLACKLIST_ENTITY_CLASS_UUID, $returnUuids);
 
         self::assertCount(1, $returns);
@@ -1478,18 +1475,15 @@ final class BlueprintTest extends ScDataTestCase
         $shell = $formatted['Tiers'][0]['Requirements']['Children'][0];
         $modifier = $shell['Modifiers'][0];
 
-        // Basic fields
         self::assertSame('linear', $modifier['ValueRangeType']);
         self::assertSame(self::HEALTH_PROPERTY_UUID, $modifier['UUID']);
         self::assertSame('health_maxhealth', $modifier['Key']);
 
-        // Backwards compat: QualityRange/ModifierRange from first segment
         self::assertSame(0, $modifier['QualityRange']['Min']);
         self::assertSame(500, $modifier['QualityRange']['Max']);
         self::assertSame(0.8, $modifier['ModifierRange']['AtMinQuality']);
         self::assertSame(1, $modifier['ModifierRange']['AtMaxQuality']);
 
-        // Full multi-segment data
         self::assertCount(2, $modifier['ValueSegments']);
 
         self::assertSame(0, $modifier['ValueSegments'][0]['QualityMin']);
@@ -1515,13 +1509,11 @@ final class BlueprintTest extends ScDataTestCase
         self::assertSame(self::POWER_GENERATION_PROPERTY_UUID, $modifier['UUID']);
         self::assertSame('itemresource_powergeneration', $modifier['Key']);
 
-        // QualityRange populated from first segment (was empty before)
         self::assertSame(0, $modifier['QualityRange']['Min']);
         self::assertSame(399, $modifier['QualityRange']['Max']);
 
         self::assertSame([], $modifier['ModifierRange']);
 
-        // Full segment data with additive keys
         self::assertCount(3, $modifier['ValueSegments']);
 
         self::assertSame(-1, $modifier['ValueSegments'][0]['AdditiveAtStart']);
@@ -1543,10 +1535,8 @@ final class BlueprintTest extends ScDataTestCase
         $shell = $formatted['Tiers'][0]['Requirements']['Children'][0];
         $modifier = $shell['Modifiers'][0];
 
-        // GPP_HEALTH_MAXHEALTH has unitFormat="@LOC_EMPTY" > null > stripped
         self::assertArrayNotHasKey('UnitFormat', $modifier);
         self::assertArrayNotHasKey('DisplayScale', $modifier);
-        // Name is resolved from propertyName (plain text "Health")
         self::assertSame('Health', $modifier['Name']);
     }
 
@@ -1558,12 +1548,10 @@ final class BlueprintTest extends ScDataTestCase
         $barrel = $formatted['Tiers'][0]['Requirements']['Children'][0];
         $damageMod = $barrel['Modifiers'][0];
 
-        // GPP_WEAPON_DAMAGE has unitFormat="Percent" and propertyName="Weapon Damage"
         self::assertSame('Percent', $damageMod['UnitFormat']);
         self::assertSame('Weapon Damage', $damageMod['Name']);
         self::assertArrayNotHasKey('DisplayScale', $damageMod);
 
-        // FireRate has unitFormat="RPM"
         $fireRateMod = $barrel['Modifiers'][1];
         self::assertSame('RPM', $fireRateMod['UnitFormat']);
         self::assertSame('Weapon Fire Rate', $fireRateMod['Name']);

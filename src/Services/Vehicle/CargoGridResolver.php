@@ -13,22 +13,6 @@ use Octfx\ScDataDumper\Services\Vehicle\CargoGridStrategies\ResourceContainerCar
 use Octfx\ScDataDumper\Services\Vehicle\CargoGridStrategies\VehicleComponentCargoStrategy;
 use Octfx\ScDataDumper\ValueObjects\CargoGridResult;
 
-/**
- * Resolves cargo grids for a vehicle using multiple fallback strategies
- *
- * This service orchestrates a series of cargo grid resolution strategies,
- * executing them in priority order until all cargo grids are found or
- * all strategies are exhausted.
- *
- * Strategy execution order:
- * 1. LoadoutCargoGridStrategy - Extract from vehicle loadout (primary)
- * 2. ConventionBasedCargoStrategy - Convention-based class names
- * 3. PrefixBasedCargoStrategy - Vehicle prefix search
- * 4. BaseClassCargoStrategy - Base implementation class prefix
- * 5. VehicleComponentCargoStrategy - Direct vehicle component inventory
- * 6. FallbackCargoStrategy - Hardcoded cargo values (last resort)
- * 7. ResourceContainerCargoStrategy - Ore pod capacity (always runs, independent)
- */
 final class CargoGridResolver
 {
     /** @var array<int, CargoGridStrategies\CargoGridStrategyInterface> */
@@ -36,7 +20,6 @@ final class CargoGridResolver
 
     public function __construct()
     {
-        // executed in order
         $this->strategies = [
             new LoadoutCargoGridStrategy,
             new ConventionBasedCargoStrategy,
@@ -47,15 +30,6 @@ final class CargoGridResolver
         ];
     }
 
-    /**
-     * Resolve cargo grids for a vehicle
-     *
-     * Executes all strategies in sequence, allowing each to contribute
-     * cargo grids and capacity to the result.
-     *
-     * @param  VehicleWrapper  $vehicle  The vehicle to resolve cargo grids for
-     * @return CargoGridResult The resolved cargo grid data
-     */
     public function resolveCargoGrids(VehicleWrapper $vehicle): CargoGridResult
     {
         $result = new CargoGridResult;
@@ -68,7 +42,6 @@ final class CargoGridResolver
             }
         }
 
-        // Always run - ore pods are independent of cargo grids
         (new ResourceContainerCargoStrategy)->resolve($vehicle, $result);
 
         $this->finalizeCargo($result);
@@ -76,14 +49,6 @@ final class CargoGridResolver
         return $result;
     }
 
-    /**
-     * Finalize cargo grid collection
-     *
-     * Converts fallback containers to standardized grid format and merges
-     * them with the existing grids collection.
-     *
-     * @param  CargoGridResult  $result  The result to finalize
-     */
     private function finalizeCargo(CargoGridResult $result): void
     {
         if (empty($result->fallbackContainers)) {
@@ -113,8 +78,6 @@ final class CargoGridResolver
      */
     public function calculateCargoGridSizeLimits(Collection $cargoGrids): array
     {
-        // Producers differ in casing: strategy grids use 'MinSize' with lowercase
-        // sub-keys, fallback container grids are fully PascalCase.
         $size = static function (array $grid, string $key): ?array {
             foreach ([$key, strtolower($key)] as $k) {
                 $value = $grid[$k] ?? null;

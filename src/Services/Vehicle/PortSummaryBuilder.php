@@ -6,11 +6,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Octfx\ScDataDumper\Services\PortClassifierService;
 
-/**
- * Build port summary with categorized ports
- *
- * Categorizes all ship ports by type using data-driven configuration.
- */
 final class PortSummaryBuilder
 {
     private array $categoryDefinitions;
@@ -150,7 +145,7 @@ final class PortSummaryBuilder
             ],
             'radars' => ['category' => 'Radars'],
             'lifeSupport' => ['category' => 'Life support'],
-            'seats' => ['categories' => ['Seats'/* , 'Seat access' */]],
+            'seats' => ['categories' => ['Seats']],
             'avionics' => [
                 'categories' => ['Scanners', 'Pings', 'Transponders'],
                 'excludeChildren' => [],
@@ -201,12 +196,6 @@ final class PortSummaryBuilder
             ->all();
     }
 
-    /**
-     * Build port summary from parts
-     *
-     * @param  array  $parts  Ship parts array
-     * @return array Port summary with categorized ports
-     */
     public function build(array $parts): array
     {
         return array_map(function ($config) use ($parts) {
@@ -214,9 +203,6 @@ final class PortSummaryBuilder
         }, $this->categoryDefinitions);
     }
 
-    /**
-     * Find ports matching a configuration
-     */
     private function findPortsByConfig(array $parts, array $config): Collection
     {
         $predicate = $this->buildPredicate($config);
@@ -229,9 +215,6 @@ final class PortSummaryBuilder
         return $this->portFinder->findInParts($parts, $predicate, $stop);
     }
 
-    /**
-     * Build predicate from configuration
-     */
     private function buildPredicate(array $config): callable
     {
         if (isset($config['predicate'])) {

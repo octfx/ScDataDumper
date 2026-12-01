@@ -96,11 +96,9 @@ final class Item extends BaseFormat
                 'ClassName' => $this->item->getClassName(),
                 'Size' => $attach->get('@Size', 0),
                 'Grade' => $attach->get('@Grade', 0),
-                // @deprecated use InventoryOccupancy.CargoGrid.Width, Length, Height
                 'Width' => $attach->get('inventoryOccupancyDimensions@x', 0),
                 'Height' => $attach->get('inventoryOccupancyDimensions@z', 0),
                 'Length' => $attach->get('inventoryOccupancyDimensions@y', 0),
-                // @deprecated use InventoryOccupancy.Volume.SCU
                 'Volume' => self::convertToScu($attach->get('inventoryOccupancyVolume')),
                 'InventoryOccupancy' => new LazyFormat(fn () => new InventoryOccupancy($this->item)),
                 'Mass' => $this->item->getMass(),
@@ -189,7 +187,6 @@ final class Item extends BaseFormat
         }
 
         if ($data['type'] === 'QuantumDrive' && ! empty($data['stdItem']['ResourceNetwork'])) {
-            // $data['stdItem']['ResourceNetwork']['Usage']['Power']['Minimum'] = 0;
             $data['stdItem']['ResourceNetwork']['Usage']['Coolant']['Minimum'] = 0;
         }
 
@@ -213,10 +210,6 @@ final class Item extends BaseFormat
         ];
     }
 
-    /**
-     * Extract nominal EM/IR signatures for the item so consumers can access them
-     * directly without re-parsing components.
-     */
     private function extractEmission(): ?array
     {
         $onlineState = $this->item->getResourceOnlineState();

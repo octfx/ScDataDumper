@@ -6,12 +6,6 @@ use Octfx\ScDataDumper\Helper\VehicleWrapper;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\ValueObjects\CargoGridResult;
 
-/**
- * Prefix-based cargo grid discovery
- *
- * Scans for cargo grid classes that share the vehicle's class prefix
- * (e.g. AEGS_Avenger_CargoGrid_Main, AEGS_Avenger_CargoGrid_Rear)
- */
 final class PrefixBasedCargoStrategy implements CargoGridStrategyInterface
 {
     use DetectsSiblingVariantGrids;
@@ -42,14 +36,10 @@ final class PrefixBasedCargoStrategy implements CargoGridStrategyInterface
                 continue;
             }
 
-            // Skip grids from sibling variants.
-            // e.g. CRUS_Starlifter_A2 should not pick up CRUS_Starlifter_CargoGrid_Large_C2.
             if ($this->isSiblingVariantGrid($vehicleClassName, $container->getClassName())) {
                 continue;
             }
 
-            // For vehicles without a variant suffix (2-part names), detect sibling variant
-            // grids by checking if the grid's non-descriptive suffix matches the loadout.
             if ($this->isUnmatchedVariantCapacityGrid($vehicleClassName, $container->getClassName(), $result)) {
                 continue;
             }

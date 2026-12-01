@@ -99,7 +99,6 @@ XML);
 
     public function test_broken_reference_chain_returns_null(): void
     {
-        // Entity references a valid stance config, but the speed UUID inside is unresolvable
         $brokenConfigUuid = '99999999-8888-7777-6666-555555555555';
         $this->writeFoundryRecord(
             $brokenConfigUuid,

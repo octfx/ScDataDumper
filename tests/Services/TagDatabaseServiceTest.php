@@ -107,7 +107,7 @@ final class TagDatabaseServiceTest extends ScDataTestCase
         $this->writeExtractedTagFiles([
             ['name' => 'ArmouryItem', 'uuid' => self::ARMOURY_UUID, 'legacyGUID' => '4294967295'],
         ]);
-        // Interrupted cache generation can leave a valid-but-empty {}; it must self-heal
+
         file_put_contents($this->getCachePath(), '{}');
 
         $service = new TagDatabaseService($this->tempDir);

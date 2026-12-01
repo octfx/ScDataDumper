@@ -12,9 +12,6 @@ use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ItemClassifierService;
 use Octfx\ScDataDumper\Services\ItemService;
 
-/**
- * Builds complete loadout with recursive item resolution
- */
 final class LoadoutBuilder
 {
     use ItemResolutionTrait;
@@ -28,12 +25,6 @@ final class LoadoutBuilder
         private readonly ItemClassifierService $classifierService
     ) {}
 
-    /**
-     * Build complete loadout with recursive item resolution.
-     *
-     * @param  Element|RootDocument  $loadoutParams  The SItemPortLoadoutManualParams element
-     * @return array List of loadout entries with fully resolved items
-     */
     public function build(Element|RootDocument $loadoutParams): array
     {
         $entries = [];
@@ -124,15 +115,6 @@ final class LoadoutBuilder
         return $entry;
     }
 
-    /**
-     * Install loadout entries into ports, adding InstalledItem data.
-     *
-     * @param  array  $ports  The item's ports array
-     * @param  array  $loadoutEntries  Loadout entries to install
-     * @param  array  $visited  Visited item keys to prevent circular references
-     * @param  int  $depth  Current recursion depth
-     * @return array Ports with InstalledItem data populated
-     */
     private function installLoadoutIntoPorts(array $ports, array $loadoutEntries, array $visited = [], int $depth = 0): array
     {
         if ($depth > self::MAX_RECURSION_DEPTH) {
@@ -194,12 +176,6 @@ final class LoadoutBuilder
         return $ports;
     }
 
-    /**
-     * Load an item's own default loadout entries.
-     *
-     * @param  EntityClassDefinition  $entity  The item entity
-     * @return array Loadout entries from the item's SEntityComponentDefaultLoadoutParams
-     */
     private function loadItemLoadout(EntityClassDefinition $entity): array
     {
         return array_map(
@@ -253,9 +229,6 @@ final class LoadoutBuilder
         return $entries;
     }
 
-    /**
-     * Extract nested entries from a loadout entry element.
-     */
     private function extractNestedEntries(LoadoutEntry $cigEntry): array
     {
         return array_map(
@@ -264,13 +237,6 @@ final class LoadoutBuilder
         );
     }
 
-    /**
-     * Merge two loadout entry arrays, preferring entries from the first array.
-     *
-     * @param  array  $primary  Primary entries (from parent loadout)
-     * @param  array  $secondary  Secondary entries (from item's default loadout)
-     * @return array Merged entries
-     */
     private function mergeLoadoutEntries(array $primary, array $secondary): array
     {
         $merged = [];
@@ -282,7 +248,6 @@ final class LoadoutBuilder
             $usedPorts[$portName] = true;
         }
 
-        // secondary entries that don't conflict
         foreach ($secondary as $entry) {
             $portName = strtolower($entry['portName'] ?? '');
             if (! isset($usedPorts[$portName])) {
@@ -294,9 +259,6 @@ final class LoadoutBuilder
         return $merged;
     }
 
-    /**
-     * Format an entity as ScUnpackedItem array with caching.
-     */
     private function formatItem(EntityClassDefinition $entity): array
     {
         $cacheKey = $entity->getUuid() ?: $entity->getClassName();

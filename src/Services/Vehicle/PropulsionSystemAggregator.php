@@ -5,20 +5,8 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
-/**
- * Aggregates propulsion system data for spacecraft
- *
- * Calculates fuel capacity, intake rates, fuel usage, thrust capacity,
- * and derived metrics for the propulsion system.
- */
 final class PropulsionSystemAggregator implements VehicleDataCalculator
 {
-    /**
-     * Aggregate propulsion system data from port summary
-     *
-     * @param  array  $portSummary  Port summary with thruster and fuel tank collections
-     * @return array Propulsion system data
-     */
     public function aggregate(array $portSummary): array
     {
         $fuelCapacity = $this->calculateFuelCapacity($portSummary['hydrogenFuelTanks']);

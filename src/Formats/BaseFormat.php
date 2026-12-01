@@ -18,12 +18,6 @@ abstract class BaseFormat
 {
     use NormalizesValues;
 
-    /**
-     * XML Elements containing resistances / absorptions refer to resistances using numeric indexes
-     * Their order "should" always be the same as defined here in the constructor
-     *
-     * @var array|string[]
-     */
     protected static array $resistanceKeys = [
         'Physical',
         'Energy',
@@ -33,12 +27,6 @@ abstract class BaseFormat
         'Stun',
     ];
 
-    /**
-     * Access key in dot notation from the constructor element
-     * Used for checking if element exists in canTransform
-     *
-     * @see {BaseFormat::canTransform}
-     */
     protected ?string $elementKey = null;
 
     /** @var TItem|DOMNode|null */
@@ -55,7 +43,6 @@ abstract class BaseFormat
             $item instanceof RootDocument => $item,
             $item instanceof DOMNode => new Element($item),
             $item === null => null,
-            // $item === null => throw new InvalidArgumentException('Cannot build format from null DOM node'),
             default => throw new InvalidArgumentException('Unsupported node type: '.get_debug_type($item)),
         };
 
@@ -157,7 +144,6 @@ abstract class BaseFormat
             $lookupKey = './'.$lookupKey;
         }
 
-        // FIX: Handle attribute queries on RootDocument by delegating to documentElement
         if ($this->item instanceof RootDocument && str_starts_with($lookupKey, '@')) {
             return new Element($this->item->documentElement)->get($lookupKey, $default, $raw);
         }
@@ -165,13 +151,6 @@ abstract class BaseFormat
         return $this->item->get($lookupKey, $default, $raw);
     }
 
-    /**
-     * Checks if the retrieved element's name is equal to the last key part, or if an attribute with this name exist
-     *
-     * Example: Passing `Components/IFCSParams` checks if `Components->IFCSParams->nodeName === IFCSParams`
-     *
-     * @param  string  $key  Format Element/Child/Child...
-     */
     public function has(string $key, ?string $elementName = null): bool
     {
         $normalizedKey = str_starts_with($key, './') ? substr($key, 2) : $key;
@@ -183,7 +162,6 @@ abstract class BaseFormat
         $parts = explode('/', $normalizedKey);
         $elementName = $elementName ?? array_pop($parts);
 
-        // Return key name if not found
         $obj = $this->get($key, $key);
 
         if ($obj === null) {

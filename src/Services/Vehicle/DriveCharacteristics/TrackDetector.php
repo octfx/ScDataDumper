@@ -4,17 +4,8 @@ namespace Octfx\ScDataDumper\Services\Vehicle\DriveCharacteristics;
 
 use Octfx\ScDataDumper\DocumentTypes\Vehicle;
 
-/**
- * Detect tracked vehicles and extract track information
- */
 final class TrackDetector
 {
-    /**
-     * Detect tracks for a vehicle
-     *
-     * @param  Vehicle|null  $vehicle  The vehicle to check
-     * @return array Track information with IsTracked and TrackCount
-     */
     public function detect(?Vehicle $vehicle): array
     {
         if (! $vehicle) {
@@ -39,11 +30,6 @@ final class TrackDetector
         ];
     }
 
-    /**
-     * Return empty result for non-tracked vehicles
-     *
-     * @return array Empty track result
-     */
     private function emptyResult(): array
     {
         return [

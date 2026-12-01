@@ -8,11 +8,6 @@ use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\Formats\ScUnpacked\WeaponModifier;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * Barrel-stabilizer pattern (arma_barrel_stab_s1_02): the aim-recoil
- * curveRecoil carries minLimitsModifier/maxLimitsModifier vectors that
- * must appear in the exported CurveRecoil map.
- */
 final class WeaponModifierRecoilLimitsTest extends ScDataTestCase
 {
     public function test_aim_recoil_curve_exports_limits_modifiers(): void

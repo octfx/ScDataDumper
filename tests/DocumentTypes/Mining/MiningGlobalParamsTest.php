@@ -102,7 +102,6 @@ final class MiningGlobalParamsTest extends ScDataTestCase
 
         $data = $document->toArray();
 
-        // Numeric attributes are cast to float, names stored without @ prefix
         self::assertSame(5.0, $data['powerCapacityPerMass']);
         self::assertSame(0.2, $data['decayPerMass']);
         self::assertSame(0.5, $data['optimalWindowSize']);
