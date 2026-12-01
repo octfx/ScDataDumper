@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Tests\Services;
 
+use JsonException;
 use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\Services\ItemService;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
@@ -130,6 +131,28 @@ final class ItemServiceTest extends ScDataTestCase
         $service->initialize();
 
         self::assertNull($service->getUuidByClassName('NonExistentClass'));
+    }
+
+    public function test_get_uuid_by_class_name_treats_valid_non_array_class_cache_as_empty(): void
+    {
+        $this->writeCacheFiles();
+        $this->writeFile(sprintf('classToUuidMap-%s.json', PHP_OS_FAMILY), 'false');
+
+        $service = new ItemService($this->tempDir);
+
+        $service->initialize();
+
+        self::assertNull($service->getUuidByClassName('SampleMineable'));
+    }
+
+    public function test_item_service_rejects_malformed_class_to_uuid_json(): void
+    {
+        $this->writeCacheFiles();
+        $this->writeFile(sprintf('classToUuidMap-%s.json', PHP_OS_FAMILY), '{');
+
+        $this->expectException(JsonException::class);
+
+        new ItemService($this->tempDir);
     }
 
     public function test_count_returns_number_of_items(): void

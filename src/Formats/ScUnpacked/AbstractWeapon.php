@@ -29,8 +29,9 @@ abstract class AbstractWeapon extends BaseFormat
         return $result;
     }
 
-    protected function buildBaseWeaponArray(): array
+    protected function buildBaseWeaponArray(?int &$authoredDefaultModeIndex = null): array
     {
+        $authoredDefaultModeIndex = null;
         $weapon = $this->get();
 
         $ammunition = new Ammunition($this->item);
@@ -62,7 +63,9 @@ abstract class AbstractWeapon extends BaseFormat
         ];
 
         foreach ($weapon->get('fireActions')?->children() as $action) {
-            foreach ($this->expandFireAction($action) as $fireAction) {
+            $isFirstModeGroup = $out['Modes'] === [];
+
+            foreach ($this->expandFireAction($action) as [$fireAction, $isAuthoredDefault]) {
                 $mode = new WeaponMode($fireAction);
                 if (! $mode->canTransform()) {
                     continue;
@@ -156,8 +159,11 @@ abstract class AbstractWeapon extends BaseFormat
                     $mode['ChargeModifier'] = $chargeContext['Modifier'];
                 }
 
-                $out['RateOfFire'] ??= $mode['RoundsPerMinute'] ?? null;
+                if ($isFirstModeGroup && $authoredDefaultModeIndex === null && $isAuthoredDefault) {
+                    $authoredDefaultModeIndex = count($out['Modes']);
+                }
 
+                $out['RateOfFire'] ??= $mode['RoundsPerMinute'] ?? null;
                 $out['Modes'][] = $mode;
             }
         }
@@ -165,28 +171,22 @@ abstract class AbstractWeapon extends BaseFormat
         return $this->removeNullValues($out);
     }
 
-    /**
-     * Dynamic-condition wrappers like Volt weapons hide the real fire actions inside conditionalWeaponActions ... weaponAction and defaultWeaponAction.
-     * This flattens them so each inner action becomes its own mode.
-     *
-     * @return list<Element>
-     */
     private function expandFireAction(Element $action): array
     {
         if ($action->nodeName !== 'SWeaponActionDynamicConditionParams') {
-            return [$action];
+            return [[$action, false]];
         }
 
         $actions = [];
 
         foreach ($action->get('conditionalWeaponActions')?->children() ?? [] as $conditional) {
             foreach ($conditional->get('weaponAction')?->children() ?? [] as $inner) {
-                $actions[] = $inner;
+                $actions[] = [$inner, false];
             }
         }
 
         foreach ($action->get('defaultWeaponAction')?->children() ?? [] as $inner) {
-            $actions[] = $inner;
+            $actions[] = [$inner, true];
         }
 
         return $actions;

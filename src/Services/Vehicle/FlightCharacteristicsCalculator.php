@@ -13,7 +13,7 @@ final class FlightCharacteristicsCalculator implements VehicleDataCalculator
         }
 
         $ifcs = $ifcsLoadoutEntry['Ifcs'];
-        [$afterburnerMode, $afterburner, $afterburnerLegacy, $afterburnerNew] = $this->resolveAfterburner($ifcs);
+        $afterburner = $this->resolveAfterburner($ifcs);
 
         $speeds = [
             'Scm' => Arr::get($ifcs, 'ScmSpeed'),
@@ -130,21 +130,17 @@ final class FlightCharacteristicsCalculator implements VehicleDataCalculator
         ];
     }
 
-    /**
-     * Resolve afterburner data
-     *
-     * @return array{0: string|null, 1: array, 2: array|null, 3: array|null}
-     */
     private function resolveAfterburner(array $ifcs): array
     {
-        $afterburnerNew = Arr::get($ifcs, 'AfterburnerNew');
-        $afterburner = Arr::get($ifcs, 'Afterburner');
+        foreach (['Afterburner', 'AfterburnerNew'] as $key) {
+            $afterburner = Arr::get($ifcs, $key);
 
-        if (is_array($afterburner) && $afterburner !== []) {
-            return ['Afterburner', $afterburner, $afterburner, $afterburnerNew];
+            if (is_array($afterburner) && $afterburner !== []) {
+                return $afterburner;
+            }
         }
 
-        return [null, [], $afterburner, $afterburnerNew];
+        return [];
     }
 
     /**

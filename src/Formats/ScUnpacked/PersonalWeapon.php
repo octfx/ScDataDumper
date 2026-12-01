@@ -12,8 +12,8 @@ final class PersonalWeapon extends AbstractWeapon
             return null;
         }
 
-        $base = $this->buildBaseWeaponArray();
-        $mode = $base['Modes'][0] ?? null;
+        $base = $this->buildBaseWeaponArray($authoredDefaultModeIndex);
+        $mode = $base['Modes'][$authoredDefaultModeIndex ?? 0] ?? null;
 
         if (! is_array($mode)) {
             return $base;

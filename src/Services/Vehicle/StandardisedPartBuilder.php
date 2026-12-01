@@ -29,14 +29,28 @@ final class StandardisedPartBuilder
 
     public function buildPartList(iterable $parts, array $loadout, bool $injectVirtualPorts = true): array
     {
-        $result = [];
+        $siblings = [];
+        $portNames = [];
 
         foreach ($parts as $part) {
             if ((int) $part->get('@skipPart') === 1) {
                 continue;
             }
 
-            $standardisedPart = $this->buildPart($part, $loadout);
+            $siblings[] = $part;
+            $itemPort = $part->get('./ItemPort');
+
+            if ($itemPort !== null) {
+                $portNames[] = $this->getPortName($part, $itemPort);
+            }
+        }
+
+        $conflicts = $this->conflictingSiblingLoadoutNames($portNames, $loadout);
+        $result = [];
+
+        foreach ($siblings as $part) {
+            $standardisedPart = $this->buildPart($part, $loadout, $conflicts);
+
             if ($standardisedPart !== null) {
                 $result[] = $standardisedPart;
             }
@@ -51,7 +65,7 @@ final class StandardisedPartBuilder
         return array_merge($result, $virtualParts);
     }
 
-    private function buildPart(Element $part, array $loadout): ?array
+    private function buildPart(Element $part, array $loadout, array $conflicts): ?array
     {
         $name = $part->get('@name') ?? $part->get('name');
 
@@ -79,7 +93,7 @@ final class StandardisedPartBuilder
         $itemPort = $part->get('./ItemPort');
         if ($itemPort !== null) {
             $portName = $this->getPortName($part, $itemPort);
-            $loadoutEntry = $this->findLoadoutEntry($portName, $loadout);
+            $loadoutEntry = isset($conflicts[strtolower($portName ?? '')]) ? null : $this->findLoadoutEntry($portName, $loadout);
             $standardisedPart['Port'] = $this->buildPort($itemPort, $portName, $loadoutEntry);
         }
 

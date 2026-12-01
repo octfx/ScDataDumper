@@ -95,7 +95,7 @@ final readonly class CacheService
         $classToUuidMap = [];
 
         foreach ($uuidToClassMap as $uuid => $className) {
-            $classToUuidMap[(string) $className] = $uuid;
+            $classToUuidMap[$className] = $uuid;
         }
 
         $files = [

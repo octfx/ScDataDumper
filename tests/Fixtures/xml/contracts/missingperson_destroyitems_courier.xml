@@ -1,0 +1,137 @@
+<ContractTemplate.MissingPerson_DestroyItems_Courier __type="ContractTemplate" __ref="5223bd58-67df-479f-b169-7b051a355d2a">
+  <contractProperties>
+    <MissionProperty missionVariableName="PickupLocation_BP1" extendedTextToken="PickupLocation1">
+      <value>
+        <MissionPropertyValue_Location logErrorOnSearchFail="1" />
+      </value>
+    </MissionProperty>
+    <MissionProperty missionVariableName="DropoffLocation_BP1" extendedTextToken="DropoffDestination1">
+      <value>
+        <MissionPropertyValue_Location logErrorOnSearchFail="1" />
+      </value>
+    </MissionProperty>
+    <MissionProperty missionVariableName="Item1">
+      <value>
+        <MissionPropertyValue_MissionItem>
+          <matchConditions>
+            <DataSetMatchCondition_TagSearch tagType="General">
+              <tagSearch>
+                <TagSearchTerm><positiveTags><Reference value="37ba7ad8-8553-45df-a84b-c49eb6ebb7a6" /></positiveTags></TagSearchTerm>
+                <TagSearchTerm><positiveTags><Reference value="5e11a544-7fea-4160-b2bf-98c6cf9ee9df" /></positiveTags></TagSearchTerm>
+              </tagSearch>
+            </DataSetMatchCondition_TagSearch>
+          </matchConditions>
+        </MissionPropertyValue_MissionItem>
+      </value>
+    </MissionProperty>
+    <MissionProperty missionVariableName="Item2">
+      <value>
+        <MissionPropertyValue_MissionItem>
+          <matchConditions>
+            <DataSetMatchCondition_TagSearch tagType="General">
+              <tagSearch>
+                <TagSearchTerm><positiveTags><Reference value="37ba7ad8-8553-45df-a84b-c49eb6ebb7a6" /></positiveTags></TagSearchTerm>
+                <TagSearchTerm><positiveTags><Reference value="5e11a544-7fea-4160-b2bf-98c6cf9ee9df" /></positiveTags></TagSearchTerm>
+              </tagSearch>
+            </DataSetMatchCondition_TagSearch>
+          </matchConditions>
+        </MissionPropertyValue_MissionItem>
+      </value>
+    </MissionProperty>
+    <MissionProperty missionVariableName="Item3">
+      <value>
+        <MissionPropertyValue_MissionItem>
+          <matchConditions>
+            <DataSetMatchCondition_TagSearch tagType="General">
+              <tagSearch>
+                <TagSearchTerm><positiveTags><Reference value="37ba7ad8-8553-45df-a84b-c49eb6ebb7a6" /></positiveTags></TagSearchTerm>
+                <TagSearchTerm><positiveTags><Reference value="5e11a544-7fea-4160-b2bf-98c6cf9ee9df" /></positiveTags></TagSearchTerm>
+              </tagSearch>
+            </DataSetMatchCondition_TagSearch>
+          </matchConditions>
+        </MissionPropertyValue_MissionItem>
+      </value>
+    </MissionProperty>
+    <MissionProperty missionVariableName="Item4">
+      <value>
+        <MissionPropertyValue_MissionItem>
+          <matchConditions>
+            <DataSetMatchCondition_TagSearch tagType="General">
+              <tagSearch>
+                <TagSearchTerm><positiveTags><Reference value="37ba7ad8-8553-45df-a84b-c49eb6ebb7a6" /></positiveTags></TagSearchTerm>
+                <TagSearchTerm><positiveTags><Reference value="5e11a544-7fea-4160-b2bf-98c6cf9ee9df" /></positiveTags></TagSearchTerm>
+              </tagSearch>
+            </DataSetMatchCondition_TagSearch>
+          </matchConditions>
+        </MissionPropertyValue_MissionItem>
+      </value>
+    </MissionProperty>
+    <MissionProperty missionVariableName="Item5">
+      <value>
+        <MissionPropertyValue_MissionItem>
+          <matchConditions>
+            <DataSetMatchCondition_TagSearch tagType="General">
+              <tagSearch>
+                <TagSearchTerm><positiveTags><Reference value="37ba7ad8-8553-45df-a84b-c49eb6ebb7a6" /></positiveTags></TagSearchTerm>
+                <TagSearchTerm><positiveTags><Reference value="5e11a544-7fea-4160-b2bf-98c6cf9ee9df" /></positiveTags></TagSearchTerm>
+              </tagSearch>
+            </DataSetMatchCondition_TagSearch>
+          </matchConditions>
+        </MissionPropertyValue_MissionItem>
+      </value>
+    </MissionProperty>
+  </contractProperties>
+  <objectiveTokens>
+    <ObjectiveToken id="1ed50c5c-3f60-43a9-afa4-4ead69340073" debugName="Courier" startsActive="1">
+      <properties>
+        <ObjectiveProperty_Referenced extendedTextToken="CourierRouteToken"><property value="MissionProperty[3D5A]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced extendedTextToken="CourierGradeToken"><property value="MissionProperty[3D5B]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced extendedTextToken="MultiToSingleToken"><property value="MissionProperty[3D5C]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced missionVariableName="PickupLocation_BP" extendedTextToken="PickupLocation"><property value="MissionProperty[3D45]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced missionVariableName="DropoffLocation_BP1" extendedTextToken="DropoffDestination"><property value="MissionProperty[3D5E]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced missionVariableName="Item1" extendedTextToken="Item1"><property value="MissionProperty[3D5F]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced missionVariableName="Item2" extendedTextToken="Item2"><property value="MissionProperty[3D60]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced missionVariableName="Item3" extendedTextToken="Item3"><property value="MissionProperty[3D61]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced missionVariableName="Item4" extendedTextToken="Item4"><property value="MissionProperty[3D62]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced missionVariableName="Item5" extendedTextToken="Item5"><property value="MissionProperty[3D63]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Referenced missionVariableName="Organization"><property value="MissionProperty[3D55]" /></ObjectiveProperty_Referenced>
+        <ObjectiveProperty_Output>
+          <property missionVariableName="CollectedCargo" />
+        </ObjectiveProperty_Output>
+        <ObjectiveProperty_Referenced missionVariableName="NumberOfHaulingOrders" extendedTextToken="NumberOfHaulingOrders"><property value="MissionProperty[3D64]" /></ObjectiveProperty_Referenced>
+      </properties>
+      <objectiveHandler>
+        <ObjectiveHandler_Hauling hideMarkers="0">
+          <organization value="ObjectiveProperty_Referenced[086B]" />
+          <haulingOrders>
+            <HaulingOrder_MissionItem minAmount="1" maxAmount="0">
+              <pickUpLocation value="ObjectiveProperty_Referenced[0874]" />
+              <dropOffLocation value="ObjectiveProperty_Referenced[0875]" />
+              <item value="ObjectiveProperty_Referenced[0876]" />
+            </HaulingOrder_MissionItem>
+            <HaulingOrder_MissionItem minAmount="1" maxAmount="0">
+              <pickUpLocation value="ObjectiveProperty_Referenced[0874]" />
+              <dropOffLocation value="ObjectiveProperty_Referenced[0875]" />
+              <item value="ObjectiveProperty_Referenced[0877]" />
+            </HaulingOrder_MissionItem>
+            <HaulingOrder_MissionItem minAmount="1" maxAmount="0">
+              <pickUpLocation value="ObjectiveProperty_Referenced[0874]" />
+              <dropOffLocation value="ObjectiveProperty_Referenced[0875]" />
+              <item value="ObjectiveProperty_Referenced[0878]" />
+            </HaulingOrder_MissionItem>
+            <HaulingOrder_MissionItem minAmount="1" maxAmount="0">
+              <pickUpLocation value="ObjectiveProperty_Referenced[0874]" />
+              <dropOffLocation value="ObjectiveProperty_Referenced[0875]" />
+              <item value="ObjectiveProperty_Referenced[0879]" />
+            </HaulingOrder_MissionItem>
+            <HaulingOrder_MissionItem minAmount="1" maxAmount="0">
+              <pickUpLocation value="ObjectiveProperty_Referenced[0874]" />
+              <dropOffLocation value="ObjectiveProperty_Referenced[0875]" />
+              <item value="ObjectiveProperty_Referenced[087A]" />
+            </HaulingOrder_MissionItem>
+          </haulingOrders>
+        </ObjectiveHandler_Hauling>
+      </objectiveHandler>
+    </ObjectiveToken>
+  </objectiveTokens>
+</ContractTemplate.MissingPerson_DestroyItems_Courier>

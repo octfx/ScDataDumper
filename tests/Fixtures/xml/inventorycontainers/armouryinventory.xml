@@ -1,0 +1,10 @@
+<InventoryContainer.ArmouryInventory __type="InventoryContainer" __ref="95b7973b-77ab-43e5-9c06-6922ef1e9161" __path="libs/foundry/records/inventorycontainers/armouryinventory.xml" __team="Unknown">
+  <interiorDimensions x="35" y="35" z="35" />
+  <inventoryType>
+    <InventoryClosedContainerType>
+      <capacity>
+        <SStandardCargoUnit standardCargoUnits="500" />
+      </capacity>
+    </InventoryClosedContainerType>
+  </inventoryType>
+</InventoryContainer.ArmouryInventory>

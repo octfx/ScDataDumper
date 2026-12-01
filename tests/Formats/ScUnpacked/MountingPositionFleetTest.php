@@ -369,22 +369,25 @@ final class MountingPositionFleetTest extends TestCase
         self::assertSame($idris['MannedTurrets'][$vacant['LegacyOrdinal']]['HardpointName'], $entry['HardpointName']);
 
         $vanguard = $this->readDump("$candidate/aegs_vanguard.json");
-        $nested = [];
-        $this->indexLoadoutForRead($vanguard['Loadout'], $nested);
-        $turret = array_values(array_filter(
-            $nested,
-            fn (array $entry): bool => $entry['HardpointName'] === 'hardpoint_turret' && ! isset($entry['ParentPortId'])
+        $vanguardTurrets = array_values(array_filter(
+            $vanguard['Loadout'],
+            static fn (array $entry): bool => $entry['HardpointName'] === 'hardpoint_turret' && ! isset($entry['ParentPortId'])
         ));
-        self::assertNotEmpty($turret, 'Vanguard turret entry missing');
 
-        foreach ($nested as $entry) {
-            if (in_array($entry['HardpointName'], ['turret_left', 'turret_right'], true)
-                && str_starts_with((string) $entry['PortId'], ($turret[0]['PortId'] ?? '').'.loadout.')) {
-                self::assertSame('Mount_Gimbal_S3', $entry['ClassName']);
-                self::assertSame(2, $entry['MaxSize']);
-                self::assertSame(3, $entry['InstalledSize'], 'adapter size must be carried despite the smaller port');
-                self::assertArrayHasKey('PortDisplayName', $entry, 'nested mount ports must carry a display name');
-            }
+        self::assertSame(['loadout.36'], array_column($vanguardTurrets, 'PortId'), 'Vanguard root turret ID');
+
+        $adapters = array_filter(
+            $vanguardTurrets[0]['Loadout'] ?? [],
+            static fn (array $entry): bool => in_array($entry['HardpointName'], ['turret_left', 'turret_right'], true)
+        );
+
+        self::assertSame(['loadout.36.loadout.0', 'loadout.36.loadout.1'], array_column($adapters, 'PortId'), 'Vanguard adapter IDs');
+
+        foreach ($adapters as $entry) {
+            self::assertSame('Mount_Gimbal_S3', $entry['ClassName']);
+            self::assertSame(2, $entry['MaxSize']);
+            self::assertSame(3, $entry['InstalledSize'], 'adapter size must be carried despite the smaller port');
+            self::assertArrayHasKey('PortDisplayName', $entry, 'nested mount ports must carry a display name');
         }
 
         $tiburon = $this->readDump("$candidate/aegs_tiburon.json");
@@ -398,14 +401,15 @@ final class MountingPositionFleetTest extends TestCase
         self::assertSame($tiburon['RemoteTurrets'][0]['Mounts'][0]['DisplayName'], $mount['PortDisplayName']);
 
         $hammerhead = $this->readDump("$candidate/aegs_hammerhead_gs.json");
+        $hammerheadTurrets = array_values(array_filter(
+            $hammerhead['MountingPositions'],
+            static fn (array $position): bool => $position['HardpointName'] === 'turret_side_back_right'
+        ));
 
-        foreach ($hammerhead['MountingPositions'] as $position) {
-            if ($position['HardpointName'] === 'turret_side_back_right') {
-                self::assertSame('MannedTurrets', $position['LegacyBucket']);
-                self::assertSame(0, $position['LegacyOrdinal']);
-                self::assertSame('Turret', $position['MountType']);
-            }
-        }
+        self::assertSame(['loadout.3'], array_column($hammerheadTurrets, 'PortId'), 'Hammerhead rear right turret ID');
+        self::assertSame('MannedTurrets', $hammerheadTurrets[0]['LegacyBucket']);
+        self::assertSame(0, $hammerheadTurrets[0]['LegacyOrdinal']);
+        self::assertSame('Turret', $hammerheadTurrets[0]['MountType']);
     }
 
     public function test_fleet_covers_independent_loadout_ports_and_owns_payload_once(): void

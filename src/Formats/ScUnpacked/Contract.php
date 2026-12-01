@@ -8,6 +8,7 @@ use Octfx\ScDataDumper\DocumentTypes\Contract\ContractEntry;
 use Octfx\ScDataDumper\DocumentTypes\Contract\ContractGeneratorRecord;
 use Octfx\ScDataDumper\DocumentTypes\Contract\ContractHandler;
 use Octfx\ScDataDumper\DocumentTypes\Contract\ContractResultBlock;
+use Octfx\ScDataDumper\DocumentTypes\Contract\HaulingOrderReferences;
 use Octfx\ScDataDumper\DocumentTypes\Contract\MissionPropertyOverride;
 use Octfx\ScDataDumper\DocumentTypes\Contract\PropertyOverride\AINameValue;
 use Octfx\ScDataDumper\DocumentTypes\Contract\PropertyOverride\BooleanValue;
@@ -498,9 +499,15 @@ final class Contract extends BaseFormat
      */
     private function completedContractTagSignature(array $prereq): string
     {
-        $norm = static fn (array $tags): string => implode('|', array_map('strtolower', $tags));
+        $normalizeTags = static function (array $tags): string {
+            $tags = array_map('strtolower', $tags);
 
-        return $prereq['requiredCountValue'].':'.$prereq['excludedCountValue'].':'.$norm($prereq['requiredTags']).':'.$norm($prereq['excludedTags']);
+            sort($tags, SORT_STRING);
+
+            return implode('|', $tags);
+        };
+
+        return $prereq['requiredCountValue'].':'.$prereq['excludedCountValue'].':'.$normalizeTags($prereq['requiredTags']).':'.$normalizeTags($prereq['excludedTags']);
     }
 
     private function buildCrimeAndReputationPrerequisites(FoundryLookupService $lookup): array
@@ -990,9 +997,9 @@ final class Contract extends BaseFormat
         }
         $propCount = count($ops);
 
-        $cargoHex = $this->extractObjectiveRefHex($route->get('haulingOrdersProperty@value'));
-        $pickupHex = $this->extractObjectiveRefHex($route->get('pickUpLocation@value'));
-        $dropoffHex = $this->extractObjectiveRefHex($route->get('dropOffLocation@value'));
+        $cargoHex = HaulingOrderReferences::parseObjectivePropertyReference($route->get('haulingOrdersProperty@value'));
+        $pickupHex = HaulingOrderReferences::parseObjectivePropertyReference($route->get('pickUpLocation@value'));
+        $dropoffHex = HaulingOrderReferences::parseObjectivePropertyReference($route->get('dropOffLocation@value'));
 
         if ($cargoHex === null) {
             return null;
@@ -1024,15 +1031,6 @@ final class Contract extends BaseFormat
         }
 
         return null;
-    }
-
-    private function extractObjectiveRefHex(?string $ref): ?int
-    {
-        if ($ref === null || ! preg_match('/ObjectiveProperty_Referenced\[([0-9A-Fa-f]+)\]/', $ref, $m)) {
-            return null;
-        }
-
-        return hexdec($m[1]);
     }
 
     private function objectiveRefValid(int $hex, int $base, int $count): bool
@@ -1259,50 +1257,9 @@ final class Contract extends BaseFormat
         ItemService $itemService,
         FoundryLookupService $lookup,
     ): array {
-        $itemRef = $node->get('item@value');
+        $varName = HaulingOrderReferences::resolveMissionItemVariable($node, $overrides);
 
-        if (! is_string($itemRef) || ! preg_match('/ObjectiveProperty_Referenced\[([0-9A-Fa-f]+)\]/', $itemRef, $m)) {
-            return [];
-        }
-
-        $ops = $node->getAll('ancestor::ObjectiveToken/properties/ObjectiveProperty_Referenced');
-
-        if ($ops === []) {
-            return [];
-        }
-
-        $nodeHexes = [];
-
-        foreach ($node->children() as $child) {
-            $val = $child->get('@value');
-
-            if (is_string($val) && preg_match('/ObjectiveProperty_Referenced\[([0-9A-Fa-f]+)\]/', $val, $rm)) {
-                $nodeHexes[] = hexdec($rm[1]);
-            }
-        }
-
-        if ($nodeHexes === []) {
-            return [];
-        }
-
-        $base = min($nodeHexes);
-        $propCount = count($ops);
-
-        foreach ($nodeHexes as $hex) {
-            if ($hex - $base < 0 || $hex - $base >= $propCount) {
-                return [];
-            }
-        }
-
-        $idx = hexdec($m[1]) - $base;
-
-        if ($idx < 0 || $idx >= $propCount) {
-            return [];
-        }
-
-        $varName = $ops[$idx]->get('@missionVariableName');
-
-        if (! is_string($varName)) {
+        if ($varName === null) {
             return [];
         }
 
@@ -1424,7 +1381,7 @@ final class Contract extends BaseFormat
 
             if ($value instanceof HaulingOrdersValue) {
                 foreach ($value->getOrders() as $order) {
-                    $reference = $this->parseMissionPropertyReference($order['missionItem']);
+                    $reference = HaulingOrderReferences::parseMissionPropertyReference($order['missionItem']);
 
                     if ($reference !== null) {
                         $references[] = $reference;
@@ -1434,15 +1391,6 @@ final class Contract extends BaseFormat
         }
 
         return $references;
-    }
-
-    private function parseMissionPropertyReference(?string $reference): ?int
-    {
-        if ($reference === null || ! preg_match('/^MissionProperty\[([0-9A-Fa-f]+)\]$/', $reference, $matches)) {
-            return null;
-        }
-
-        return hexdec($matches[1]);
     }
 
     private function computeHandlerPropertyBaseOffset(array $handlerProperties): ?int
@@ -1492,7 +1440,7 @@ final class Contract extends BaseFormat
 
     private function resolveMissionItemRef(array $order, array $cargoSlots): array
     {
-        $reference = $this->parseMissionPropertyReference($order['mission_item_ref'] ?? null);
+        $reference = HaulingOrderReferences::parseMissionPropertyReference($order['mission_item_ref'] ?? null);
 
         if ($reference === null) {
             return [$order];
@@ -1760,28 +1708,28 @@ final class Contract extends BaseFormat
     {
         $sets = [];
 
-        $unconditionalItems = [];
-        $unconditionalOwner = false;
-
         foreach ($results->getItemResults() as $item) {
+            $setIndex = array_key_last($sets);
+            $ownerOnly = $item['awardOnlyToMissionOwner'];
+
+            if ($setIndex === null || $sets[$setIndex]['award_only_to_mission_owner'] !== $ownerOnly) {
+                $setIndex = count($sets);
+                $sets[] = [
+                    'weight' => null,
+                    'award_only_to_mission_owner' => $ownerOnly,
+                    'items' => [],
+                ];
+            }
+
             $entity = $item['entityClass'] !== null
                 ? $itemService->getByReference($item['entityClass'])
                 : null;
 
-            $unconditionalItems[] = [
+            $sets[$setIndex]['items'][] = [
                 'name' => $entity?->getDisplayName(),
                 'uuid' => $item['entityClass'],
                 'amount' => $item['amount'],
                 'send_to_home' => $item['sendToPlayerHomeLocation'],
-            ];
-            $unconditionalOwner = $item['awardOnlyToMissionOwner'];
-        }
-
-        if ($unconditionalItems !== []) {
-            $sets[] = [
-                'weight' => null,
-                'award_only_to_mission_owner' => $unconditionalOwner,
-                'items' => $unconditionalItems,
             ];
         }
 

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Tests\Formats\ScUnpacked;
 
+use ArrayObject;
 use Octfx\ScDataDumper\Services\Vehicle\LoadoutPortIdentityAnnotator;
 use Octfx\ScDataDumper\Services\Vehicle\RecursiveLoadoutPortIndex;
 use Octfx\ScDataDumper\Services\Vehicle\SystemsBuilder;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleSystemKeys;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 final class BackwardCompatibilityTest extends TestCase
 {
@@ -246,14 +248,33 @@ final class BackwardCompatibilityTest extends TestCase
             'Combined output must survive JSON round-trip');
     }
 
-    public function test_no_stdclass_objects_in_output(): void
+    public function test_no_objects_in_loadout_and_systems_output(): void
     {
         $annotated = $this->buildComplexAnnotatedLoadout();
         $builder = new SystemsBuilder;
         $systems = $builder->build($annotated);
+        $objectPaths = $this->findObjectPaths(['Loadout' => $annotated, 'Systems' => $systems], 'Ship');
 
-        $this->assertNoStdClass($systems, 'Systems');
-        $this->assertNoStdClass($annotated, 'Loadout');
+        self::assertSame([], $objectPaths, 'Object values at: '.implode(', ', $objectPaths));
+    }
+
+    public function test_find_object_paths_accepts_empty_arrays(): void
+    {
+        self::assertSame([], $this->findObjectPaths([], 'Ship'));
+        self::assertSame([], $this->findObjectPaths(['Loadout' => []], 'Ship'));
+    }
+
+    public function test_find_object_paths_reports_nested_objects(): void
+    {
+        $data = [
+            'Loadout' => [['Loadout' => [new stdClass]]],
+            'Systems' => ['Shields' => ['Summary' => new ArrayObject]],
+        ];
+
+        self::assertSame(
+            ['Ship[Loadout][0][Loadout][0]', 'Ship[Systems][Shields][Summary]'],
+            $this->findObjectPaths($data, 'Ship')
+        );
     }
 
     public function test_no_circular_references_in_output(): void
@@ -759,28 +780,22 @@ final class BackwardCompatibilityTest extends TestCase
         return $flat;
     }
 
-    private function assertNoStdClass(mixed $data, string $path): int
+    private function findObjectPaths(mixed $data, string $path): array
     {
         if (is_object($data)) {
-            self::fail("Found stdClass object at path '{$path}' -- output must contain only arrays and scalars");
+            return [$path];
         }
 
         if (! is_array($data)) {
-            self::assertIsNotObject($data);
-
-            return 1;
+            return [];
         }
 
-        $count = 0;
+        $paths = [];
+
         foreach ($data as $key => $value) {
-            $count += $this->assertNoStdClass($value, "{$path}[{$key}]");
+            $paths = array_merge($paths, $this->findObjectPaths($value, "{$path}[{$key}]"));
         }
 
-        if ($count === 0) {
-            self::assertIsArray($data);
-            $count = 1;
-        }
-
-        return $count;
+        return $paths;
     }
 }

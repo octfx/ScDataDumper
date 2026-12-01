@@ -6,6 +6,7 @@ namespace Octfx\ScDataDumper\Tests\Services\Vehicle;
 
 use Octfx\ScDataDumper\Services\Vehicle\FlightCharacteristicsCalculator;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleDataContext;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class FlightCharacteristicsCalculatorTest extends TestCase
@@ -145,14 +146,55 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         self::assertSame(0.0, $result['Acceleration']['Raw']['Retro']);
     }
 
-    public function test_afterburner_legacy_preferred_when_present(): void
-    {
-        $ifcs = $this->makeIfcs(afterburner: [
-            'AngularAccelerationMultiplier' => ['Pitch' => 2.0, 'Yaw' => 2.0, 'Roll' => 3.0],
-        ]);
+    #[DataProvider('javelinAfterburnerInputs')]
+    public function test_afterburner_selection_drives_boost_and_timing(
+        array $afterburnerInputs,
+        array $selectedAfterburner,
+        float $boostedPitch,
+        float $boostedMain,
+        float $boostedRetro,
+        float $zeroToBoostForward,
+        float $zeroToBoostBackward,
+    ): void {
+        $ifcs = $this->makeIfcs();
+
+        unset($ifcs['Ifcs']['Afterburner']);
+
+        $ifcs['Ifcs'] += $afterburnerInputs;
         $result = $this->calculator->calculateCharacteristics($ifcs, 50000, $this->makeThrust());
 
-        self::assertEquals(90.0, $result['AngularRatesBoosted']['Pitch']);
+        self::assertSame($selectedAfterburner, $result['Afterburner']);
+        self::assertSame($boostedPitch, $result['AngularRatesBoosted']['Pitch']);
+        self::assertSame($boostedMain, $result['Acceleration']['Boosted']['Main']);
+        self::assertSame($boostedRetro, $result['Acceleration']['Boosted']['Retro']);
+        self::assertSame($zeroToBoostForward, $result['Timing']['ZeroToBoostForward']);
+        self::assertSame($zeroToBoostBackward, $result['Timing']['ZeroToBoostBackward']);
+    }
+
+    public static function javelinAfterburnerInputs(): iterable
+    {
+        $legacy = [
+            'CapacitorMax' => 1500,
+            'CapacitorRegenPerSec' => 50,
+            'CapacitorRegenDelayAfterUse' => 1.3,
+            'RegenTime' => 31.3,
+            'AccelerationMultiplierPositive' => ['x' => 2, 'y' => 2, 'z' => 2],
+            'AccelerationMultiplierNegative' => ['x' => 2, 'y' => 2, 'z' => 2],
+            'AngularAccelerationMultiplier' => ['Pitch' => 3, 'Roll' => 3, 'Yaw' => 3],
+        ];
+        $new = [
+            'CapacitorMax' => 20,
+            'CapacitorRegenPerSec' => 0.75,
+            'CapacitorRegenDelayAfterUse' => 0.2,
+            'RegenTime' => 26.9,
+            'AccelerationMultiplierPositive' => ['x' => 1.35, 'y' => 1.5, 'z' => 1.35],
+            'AccelerationMultiplierNegative' => ['x' => 1.35, 'y' => 1.2, 'z' => 1.35],
+            'AngularAccelerationMultiplier' => ['Pitch' => 1.15, 'Roll' => 1, 'Yaw' => 1.15],
+        ];
+
+        yield 'legacy only' => [['Afterburner' => $legacy], $legacy, 135.0, 20.0, 10.0, 30.0, 20.0];
+        yield 'new only' => [['AfterburnerNew' => $new], $new, 51.75, 15.0, 6.0, 40.0, 33.33];
+        yield 'both conflict' => [['AfterburnerNew' => $new, 'Afterburner' => $legacy], $legacy, 135.0, 20.0, 10.0, 30.0, 20.0];
     }
 
     public function test_afterburner_empty_when_neither_present(): void

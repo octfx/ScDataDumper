@@ -35,12 +35,12 @@ final class RadarTest extends TestCase
         </SCItemRadarSensitivityModifier>
         XML;
 
-    private const string OTHER_GROUP_MODIFIER = <<<'XML'
+    private const string SHIP_SMALL_GROUP_MODIFIER = <<<'XML'
         <SCItemRadarSensitivityModifier sensitivityAddition="-0.10">
             <modifierType>
                 <SCItemRadarSensitivityModifierTypeContactGroups>
                     <contactGroups>
-                        <Reference value="8c71c1ea-8221-4c15-a1e2-11e04cbcbde2" />
+                        <Reference value="64f9ef6a-5b3d-4590-9948-d05877b49c91" />
                     </contactGroups>
                 </SCItemRadarSensitivityModifierTypeContactGroups>
             </modifierType>
@@ -61,7 +61,7 @@ final class RadarTest extends TestCase
     {
         $xml = sprintf(
             self::XML_TEMPLATE,
-            self::OTHER_GROUP_MODIFIER."\n".self::GV_GROUP_MODIFIER
+            self::SHIP_SMALL_GROUP_MODIFIER."\n".self::GV_GROUP_MODIFIER
         );
 
         $radar = $this->buildRadarFromXml($xml);
@@ -72,15 +72,22 @@ final class RadarTest extends TestCase
         self::assertSame(0.25, $out['GroundVehicleDetectionSensitivity']['IR']);
     }
 
-    public function test_modifiers_without_ground_vehicle_group_fall_back_to_first_modifier_addition(): void
+    public function test_ship_small_modifier_does_not_supply_ground_vehicle_sensitivity(): void
     {
-        $xml = sprintf(self::XML_TEMPLATE, self::OTHER_GROUP_MODIFIER);
+        $xml = sprintf(self::XML_TEMPLATE, self::SHIP_SMALL_GROUP_MODIFIER);
 
         $radar = $this->buildRadarFromXml($xml);
 
         $out = $radar->toArray();
 
-        self::assertSame(-0.10, $out['GroundVehicleSensitivityAddition']);
+        self::assertNull($out['GroundVehicleSensitivityAddition']);
+        self::assertSame([
+            'IR' => null,
+            'CS' => null,
+            'EM' => null,
+            'RS' => null,
+            'dB' => null,
+        ], $out['GroundVehicleDetectionSensitivity']);
     }
 
     private function buildRadarFromXml(string $xml): Radar

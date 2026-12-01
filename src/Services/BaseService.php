@@ -91,13 +91,8 @@ abstract class BaseService
         }
 
         if (empty(self::$classToUuidMap)) {
-            $rawClassToUuidMap = json_decode(file_get_contents($this->classToUuidMapPath), true, 512, JSON_THROW_ON_ERROR);
-
-            self::$classToUuidMap = [];
-
-            foreach ($rawClassToUuidMap as $className => $uuid) {
-                self::$classToUuidMap[(string) $className] = $uuid;
-            }
+            $classToUuidMap = json_decode(file_get_contents($this->classToUuidMapPath), true, 512, JSON_THROW_ON_ERROR);
+            self::$classToUuidMap = is_array($classToUuidMap) ? $classToUuidMap : [];
         }
 
         if (! self::$entityMetadataMapLoaded) {

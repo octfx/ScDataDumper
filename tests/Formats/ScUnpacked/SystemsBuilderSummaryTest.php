@@ -315,7 +315,7 @@ final class SystemsBuilderSummaryTest extends TestCase
             'Weapons.Summary must be null when Weaponry only contains Turrets (which is stripped)');
     }
 
-    public function test_armors_summary_stays_null_for_now(): void
+    public function test_armors_has_no_ports_or_summary_without_armor(): void
     {
         $builder = new SystemsBuilder;
         $result = $builder->build(
@@ -323,8 +323,8 @@ final class SystemsBuilderSummaryTest extends TestCase
             $this->fullCalculatedData(),
         );
 
-        self::assertNull($result['Armors']['Summary'],
-            'Armors.Summary must remain null -- armor summary comes from legacyPortSummary or installed item data, not calculatedData');
+        self::assertSame([], $result['Armors']['Ports']);
+        self::assertNull($result['Armors']['Summary']);
     }
 
     public function test_non_calculator_systems_stay_null_with_full_data(): void

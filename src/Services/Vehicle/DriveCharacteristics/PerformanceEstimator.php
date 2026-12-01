@@ -175,7 +175,8 @@ final readonly class PerformanceEstimator
         if ($metrics['ReverseSpeedMs'] === null) {
             $reverseRatio = $physicalWheeled['PhysicsParams']['Gears']['Reverse'] ?? null;
             $firstRatio = $physicalWheeled['PhysicsParams']['Gears']['First'] ?? null;
-            if (is_numeric($reverseRatio) && is_numeric($firstRatio) && (float) $firstRatio > 0) {
+
+            if (is_numeric($reverseRatio) && is_numeric($firstRatio) && (float) $firstRatio > 0 && (float) $reverseRatio > 0) {
                 $baseSpeed = $metrics['TopSpeedMs'] ?? $metrics['WheelMaxSpeedMs'];
                 if ($baseSpeed !== null) {
                     $reverseSpeedMs = (float) $baseSpeed * (float) $reverseRatio / ((float) $firstRatio + (float) $reverseRatio);

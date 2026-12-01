@@ -78,7 +78,7 @@ final class ItemService extends BaseService
     public function getByClassNamePrefix(string $prefix): Generator
     {
         foreach ($this->entityPaths as $className => $path) {
-            if (str_starts_with(strtolower($className), strtolower($prefix))) {
+            if (str_starts_with(strtolower((string) $className), strtolower($prefix))) {
                 yield $this->load($path);
             }
         }
@@ -125,7 +125,7 @@ final class ItemService extends BaseService
 
     public function getUuidByClassName(?string $className): ?string
     {
-        if ($className === null || empty($className)) {
+        if ($className === null || $className === '') {
             return null;
         }
 

@@ -12,6 +12,8 @@ final class InventoryContainerService extends BaseService
 {
     private array $inventoryContainerPaths;
 
+    private array $inventoryContainerFallbackPaths;
+
     /**
      * @throws JsonException
      */
@@ -22,13 +24,13 @@ final class InventoryContainerService extends BaseService
         $classes = array_filter($classes, static fn ($type) => in_array($type, ['InventoryContainer', 'CargoGrid'], true));
 
         $items = json_decode(file_get_contents($this->classToPathMapPath), true, 512, JSON_THROW_ON_ERROR);
-        $inventoryContainers = $items['InventoryContainer'] ?? [];
+        $this->inventoryContainerFallbackPaths = $items['InventoryContainer'] ?? [];
         $cargoGrids = $items['CargoGrid'] ?? [];
 
-        $this->inventoryContainerPaths = array_merge(
-            $inventoryContainers,
+        $this->inventoryContainerPaths = array_replace(
+            $this->inventoryContainerFallbackPaths,
             $cargoGrids,
-            array_intersect_key($inventoryContainers, $classes),
+            array_intersect_key($this->inventoryContainerFallbackPaths, $classes),
             array_intersect_key($cargoGrids, $classes)
         );
     }
@@ -70,12 +72,12 @@ final class InventoryContainerService extends BaseService
         }
 
         try {
-            $allPaths = json_decode(file_get_contents($this->classToPathMapPath), true, 512, JSON_THROW_ON_ERROR);
-            $path = $allPaths['InventoryContainer'][$className] ?? null;
+            $path = $this->inventoryContainerFallbackPaths[$className] ?? null;
+
             if ($path && $this->isInventoryContainerFile($path)) {
                 return $this->load($path);
             }
-        } catch (RuntimeException|JsonException) {
+        } catch (RuntimeException) {
             return null;
         }
 

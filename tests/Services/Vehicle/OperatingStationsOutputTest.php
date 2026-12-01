@@ -519,8 +519,10 @@ final class OperatingStationsOutputTest extends ScDataTestCase
             self::entry('pilot_controller', 'WeaponController.UNDEFINED'), self::entry('front_controller', 'WeaponController.UNDEFINED'), self::entry('rear_controller', 'WeaponController.UNDEFINED'),
             self::entry('wing_right', 'Turret.GunTurret') + ['Loadout' => [self::entry('gun', 'WeaponGun.Gun')]],
             self::entry('wing_left', 'Turret.GunTurret') + ['Loadout' => [self::entry('gun', 'WeaponGun.Gun')]]];
+        $wingIds = ['loadout.4', 'loadout.5'];
         $positions = $this->positions($parts, $loadout, false);
-        self::assertCount(2, $positions);
+
+        self::assertSame($wingIds, array_column($positions, 'PortId'));
 
         foreach ($positions as $position) {
             self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $position['OperatingStations'] ?? []);
@@ -529,7 +531,11 @@ final class OperatingStationsOutputTest extends ScDataTestCase
         $rivalSeat = '<Part name="crew"><ItemPort><ControllerDef controllableTags="front_seat"><UserDef><PriorityGroups><PriorityGroup itemType="WeaponController" defaultPriority="no_control"><tags tag="weapon_controller_pilot"><Priority value="exclusive_control"/></tags></PriorityGroup></PriorityGroups></UserDef></ControllerDef></ItemPort></Part>';
         $neutral = $parts.'<Part name="crew"><ItemPort><ControllerDef controllableTags="crewSeat"/></ItemPort></Part>';
 
-        foreach ($this->positions($neutral, [...$loadout, self::entry('crew', 'Seat.Operator') + ['UUID' => $seat]], false) as $position) {
+        $positions = $this->positions($neutral, [...$loadout, self::entry('crew', 'Seat.Operator') + ['UUID' => $seat]], false);
+
+        self::assertSame($wingIds, array_column($positions, 'PortId'), 'neutral crew seat');
+
+        foreach ($positions as $position) {
             self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $position['OperatingStations'] ?? []);
         }
 
@@ -541,7 +547,8 @@ final class OperatingStationsOutputTest extends ScDataTestCase
             [$malformedHolder, $loadout],
         ] as $case => [$xml, $entries]) {
             $positions = $this->positions($xml, $entries, false);
-            self::assertNotEmpty($positions, 'redeemer mutation rejection case '.$case);
+
+            self::assertSame($wingIds, array_column($positions, 'PortId'), 'redeemer mutation rejection case '.$case);
 
             foreach ($positions as $position) {
                 self::assertArrayNotHasKey('OperatingStations', $position, 'redeemer mutation rejection case '.$case);
@@ -558,39 +565,52 @@ final class OperatingStationsOutputTest extends ScDataTestCase
             [$parts.$rivalSeat, [...$loadout, self::entry('crew', 'Seat.Operator') + ['UUID' => $seat]]],
         ] as $case => [$xml, $entries]) {
             $positions = $this->positions($xml, $entries, false);
-            self::assertNotEmpty($positions, 'redeemer rejection case '.$case);
+
+            self::assertSame($wingIds, array_column($positions, 'PortId'), 'redeemer rejection case '.$case);
 
             foreach ($positions as $position) {
                 self::assertArrayNotHasKey('OperatingStations', $position, 'redeemer rejection case '.$case);
             }
         }
 
-        foreach ($this->positions($parts, [...$loadout, $loadout[4]], false) as $position) {
+        $positions = $this->positions($parts, [...$loadout, $loadout[4]], false);
+
+        self::assertSame([...$wingIds, 'loadout.6'], array_column($positions, 'PortId'), 'duplicate wing hardpoint');
+
+        foreach ($positions as $position) {
             self::assertArrayNotHasKey('OperatingStations', $position);
         }
 
         $gunless = $loadout;
         unset($gunless[4]['Loadout']);
         $positions = $this->positions($parts, $gunless, false);
+
+        self::assertSame($wingIds, array_column($positions, 'PortId'), 'gunless wing');
         self::assertArrayNotHasKey('OperatingStations', $positions[0]);
         self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $positions[1]['OperatingStations'] ?? []);
 
         $direct = str_replace('<Part name="wing_right"><ItemPort defaultWeaponGroup="1">', '<Part name="wing_right"><ItemPort defaultWeaponGroup="1"><Controllers><Controller port="missing" active="1"/></Controllers>', $parts);
         $positions = $this->positions($direct, $loadout, false);
+
+        self::assertSame($wingIds, array_column($positions, 'PortId'), 'unresolved direct binding');
         self::assertArrayNotHasKey('OperatingStations', $positions[0]);
         self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $positions[1]['OperatingStations'] ?? []);
         $pdc = $loadout;
         $pdc[4]['Type'] = 'Turret.PDCTurret';
         $positions = $this->positions($parts, $pdc, false);
-        self::assertNotEmpty($positions);
+
+        self::assertSame($wingIds, array_column($positions, 'PortId'), 'PDC on one wing');
         self::assertArrayNotHasKey('OperatingStations', $positions[0]);
         self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $positions[1]['OperatingStations'] ?? []);
         $disabled = '00000000-0000-0000-0000-0000000000r2';
         $this->writeCacheFiles(uuidToPathMap: [$disabled => $this->writeFile('seat-disabled.xml', self::seatRecord($disabled, false))]);
         $seated = $loadout;
         $seated[0]['UUID'] = $disabled;
+        $positions = $this->positions($parts, $seated, false);
 
-        foreach ($this->positions($parts, $seated, false) as $position) {
+        self::assertSame($wingIds, array_column($positions, 'PortId'), 'disabled pilot seat');
+
+        foreach ($positions as $position) {
             self::assertArrayNotHasKey('OperatingStations', $position);
         }
     }
