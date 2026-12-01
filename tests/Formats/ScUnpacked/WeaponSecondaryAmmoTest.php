@@ -201,6 +201,23 @@ final class WeaponSecondaryAmmoTest extends ScDataTestCase
         self::assertSame(['Slug', 'Single'], $names);
     }
 
+    public function test_volt_prism_summary_uses_default_even_when_conditional_mode_has_rpm(): void
+    {
+        $this->writeAmmoFixtures();
+        $this->initializeMinimalItemServices(['FireMode_Single' => '[SEMI]']);
+
+        $result = (new Weapon($this->loadWeapon($this->writeVoltStyleWeapon())))->toArray();
+
+        self::assertNotNull($result);
+        self::assertSame(['Slug', 'Single'], array_column($result['Modes'], 'Name'));
+        self::assertSame(200.0, $result['RateOfFire']);
+        self::assertSame('Single', $result['FireMode']);
+        self::assertSame(8.0, $result['PelletsPerShot']);
+        self::assertSame(46.0, $result['Damage']['AlphaTotal']);
+        self::assertSame(295.2, $result['Damage']['DpsTotal']);
+        self::assertSame(920.0, $result['Damage']['MaxPerMag']);
+    }
+
     public function test_wrapped_secondary_mode_uses_secondary_ammo(): void
     {
         $this->writeAmmoFixtures();
@@ -274,6 +291,19 @@ final class WeaponSecondaryAmmoTest extends ScDataTestCase
         self::assertEquals(400, $modes['Single']['DamagePerShot']);
         self::assertEquals(400, $modes['Single']['AlphaEnergy']);
         self::assertEquals(0, $modes['Single']['AlphaPhysical']);
+    }
+
+    public function test_flat_weapon_summary_keeps_first_mode(): void
+    {
+        $this->writeAmmoFixtures();
+        $this->initializeMinimalItemServices(['FireMode_Single' => '[SEMI]']);
+
+        $result = (new Weapon($this->loadWeapon($this->writeHdgwStyleWeapon())))->toArray();
+
+        self::assertNotNull($result);
+        self::assertSame(['Slug', 'Single'], array_column($result['Modes'], 'Name'));
+        self::assertSame('Slug', $result['FireMode']);
+        self::assertSame(8.1, $result['Damage']['DpsTotal']);
     }
 
     public function test_std_item_exposes_primary_and_secondary_ammunition(): void
