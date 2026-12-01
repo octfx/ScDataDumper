@@ -225,6 +225,198 @@ final class LoadContractsCommandTest extends ScDataTestCase
         }
     }
 
+    #[TestWith([1, 1, 1], 'single cargo slot')]
+    #[TestWith([1, 0, 1], 'authored zero minimum')]
+    #[TestWith([1, null, 1], 'absent minimum')]
+    #[TestWith([1, 0, 0], 'both bounds are zero')]
+    #[TestWith([3, 1, 1], 'three cargo slots')]
+    public function test_generated_hauling_orders_use_effective_cargo_slots(int $slotCount, ?int $minItems, int $maxItems): void
+    {
+        $entryUuid = 'ee000000-0000-0000-0000-000000000041';
+        $templateUuid = 'ee000000-0000-0000-0000-000000000042';
+        $root = 'Game2/libs/foundry/records/';
+        $cargo = array_slice([
+            ['UUID' => 'ee000000-0000-0000-0000-000000000051', 'Name' => 'MedGel'],
+            ['UUID' => 'ee000000-0000-0000-0000-000000000052', 'Name' => 'Medical Supplies'],
+            ['UUID' => 'ee000000-0000-0000-0000-000000000053', 'Name' => 'Processed Food'],
+        ], 0, $slotCount);
+
+        $references = [];
+        $defaults = '';
+        $overrides = '';
+        $minAttribute = $minItems === null ? '' : ' minItemsToFind="'.$minItems.'"';
+
+        foreach ($cargo as $index => ['UUID' => $entityUuid, 'Name' => $name]) {
+            $slot = $index + 1;
+            $itemUuid = 'ee000000-0000-0000-0000-00000000006'.$slot;
+            $references[$itemUuid] = $this->writeFile($root.'missions/cargo'.$slot.'.xml', <<<XML
+                <MissionItem.Cargo{$slot} __type="MissionItem" __ref="{$itemUuid}" entityClass="{$entityUuid}" />
+                XML);
+            $references[$entityUuid] = $this->writeFile($root.'entities/scitem/cargo'.$slot.'.xml', <<<XML
+                <EntityClassDefinition.Cargo{$slot} __type="EntityClassDefinition" __ref="{$entityUuid}">
+                    <Components><SAttachableComponentParams><AttachDef><Localization Name="{$name}" /></AttachDef></SAttachableComponentParams></Components>
+                </EntityClassDefinition.Cargo{$slot}>
+                XML);
+            $defaults .= <<<XML
+                <MissionProperty missionVariableName="Item{$slot}">
+                    <value><MissionPropertyValue_MissionItem minItemsToFind="1" maxItemsToFind="1" /></value>
+                </MissionProperty>
+                XML;
+            $overrides = <<<XML
+                <MissionProperty missionVariableName="Item{$slot}">
+                    <value><MissionPropertyValue_MissionItem{$minAttribute} maxItemsToFind="{$maxItems}">
+                        <matchConditions><DataSetMatchCondition_SpecificItemsDef><items>
+                            <Reference value="{$itemUuid}" />
+                        </items></DataSetMatchCondition_SpecificItemsDef></matchConditions>
+                    </MissionPropertyValue_MissionItem></value>
+                </MissionProperty>
+                XML
+                .$overrides;
+        }
+
+        $references[$templateUuid] = $this->writeFile($root.'contracts/contracttemplates/test_cargo.xml', <<<XML
+            <ContractTemplate.TestCargo __type="ContractTemplate" __ref="{$templateUuid}">
+                <contractProperties>{$defaults}</contractProperties>
+                <objectiveTokens><ObjectiveToken><properties>
+                    <ObjectiveProperty_Referenced missionVariableName="PickupLocation" />
+                    <ObjectiveProperty_Referenced missionVariableName="DropoffLocation" />
+                    <ObjectiveProperty_Referenced missionVariableName="CargoOrders" />
+                </properties><objectiveHandler><ObjectiveHandler_Hauling><haulingOrders>
+                    <HaulingOrder_Property>
+                        <pickUpLocation value="ObjectiveProperty_Referenced[0636]" />
+                        <dropOffLocation value="ObjectiveProperty_Referenced[0637]" />
+                        <haulingOrdersProperty value="ObjectiveProperty_Referenced[0638]" />
+                    </HaulingOrder_Property>
+                </haulingOrders></ObjectiveHandler_Hauling></objectiveHandler></ObjectiveToken></objectiveTokens>
+            </ContractTemplate.TestCargo>
+            XML);
+
+        $extraOrders = $slotCount === 3 ? <<<'XML'
+            <HaulingOrderContent_MissionItem minAmount="3" maxAmount="4"><item value="MissionProperty[15E2]" /></HaulingOrderContent_MissionItem>
+            <HaulingOrderContent_MissionItem minAmount="1" maxAmount="1"><item value="MissionProperty[15E1]" /></HaulingOrderContent_MissionItem>
+            XML : '';
+        $otherSearch = $slotCount === 3 ? <<<'XML'
+            <MissionProperty missionVariableName="OtherSearch">
+                <value><MissionPropertyValue_MissionItem minItemsToFind="9" maxItemsToFind="9" /></value>
+            </MissionProperty>
+            XML : '';
+
+        $this->writeContractGenerator(<<<XML
+            <Contract id="{$entryUuid}" template="{$templateUuid}">
+                <paramOverrides><propertyOverrides>{$overrides}
+                    <MissionProperty missionVariableName="CargoOrders">
+                        <value><MissionPropertyValue_HaulingOrders><haulingOrderContent>
+                            <HaulingOrderContent_MissionItem minAmount="2" maxAmount="0"><item value="MissionProperty[15E0]" /></HaulingOrderContent_MissionItem>
+                            {$extraOrders}
+                        </haulingOrderContent></MissionPropertyValue_HaulingOrders></value>
+                    </MissionProperty>
+                    {$otherSearch}
+                </propertyOverrides></paramOverrides>
+            </Contract>
+            XML, $references);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$entryUuid.'.json');
+        $orders = $contract['HaulingOrders'];
+        $expectedOrder = $slotCount === 3 ? [$cargo[0], $cargo[2], $cargo[1]] : [$cargo[0]];
+        $pools = array_fill(0, $slotCount, ['PickupLocation', 'DropoffLocation']);
+
+        self::assertSame($expectedOrder, array_map(static fn (array $order): array => array_intersect_key($order, $cargo[0]), $orders));
+        self::assertSame($slotCount === 3 ? [2, 3, 1] : [2], array_column($orders, 'MinAmount'));
+        self::assertSame($slotCount === 3 ? [0, 4, 1] : [0], array_column($orders, 'MaxAmount'));
+        self::assertSame($pools, array_map(static fn (array $order): array => [$order['PickupPool'], $order['DropoffPool']], $orders));
+        self::assertSame([
+            ...($minItems === null ? [] : ['MinItems' => $minItems * $slotCount]),
+            'MaxItems' => $maxItems * $slotCount,
+            'Items' => $cargo,
+        ], $contract['ItemCounts']);
+    }
+
+    public function test_generated_hauling_order_keeps_candidates_on_the_referenced_slot(): void
+    {
+        $entryUuid = 'ee000000-0000-0000-0000-000000000071';
+        $templateUuid = 'ee000000-0000-0000-0000-000000000072';
+        $root = 'Game2/libs/foundry/records/';
+        $cargo = [
+            'ee000000-0000-0000-0000-000000000074' => ['UUID' => 'ee000000-0000-0000-0000-000000000076', 'Name' => 'Food'],
+            'ee000000-0000-0000-0000-000000000073' => ['UUID' => 'ee000000-0000-0000-0000-000000000075', 'Name' => 'Medicine'],
+        ];
+        $references = [];
+        $candidates = '';
+
+        foreach ($cargo as $itemUuid => ['UUID' => $entityUuid, 'Name' => $name]) {
+            $references[$itemUuid] = $this->writeFile($root.'missions/'.$itemUuid.'.xml', <<<XML
+                <MissionItem.{$name} __type="MissionItem" __ref="{$itemUuid}" entityClass="{$entityUuid}" />
+                XML);
+            $references[$entityUuid] = $this->writeFile($root.'entities/scitem/'.$entityUuid.'.xml', <<<XML
+                <EntityClassDefinition.{$name} __type="EntityClassDefinition" __ref="{$entityUuid}">
+                    <Components><SAttachableComponentParams><AttachDef><Localization Name="{$name}" /></AttachDef></SAttachableComponentParams></Components>
+                </EntityClassDefinition.{$name}>
+                XML);
+            $candidates .= '<Reference value="'.$itemUuid.'" />';
+        }
+
+        $fallbackUuid = 'ee000000-0000-0000-0000-000000000077';
+        $references[$templateUuid] = $this->writeFile($root.'contracts/contracttemplates/test_cargo_candidates.xml', <<<XML
+            <ContractTemplate.TestCargoCandidates __type="ContractTemplate" __ref="{$templateUuid}">
+                <contractProperties><MissionProperty missionVariableName="Item1">
+                    <value><MissionPropertyValue_MissionItem minItemsToFind="1" maxItemsToFind="1" /></value>
+                </MissionProperty></contractProperties>
+                <objectiveTokens><ObjectiveToken><properties>
+                    <ObjectiveProperty_Referenced missionVariableName="PickupLocation" />
+                    <ObjectiveProperty_Referenced missionVariableName="DropoffLocation" />
+                    <ObjectiveProperty_Referenced missionVariableName="CargoOrders" />
+                </properties><objectiveHandler><ObjectiveHandler_Hauling><haulingOrders>
+                    <HaulingOrder_Property>
+                        <pickUpLocation value="ObjectiveProperty_Referenced[0636]" />
+                        <dropOffLocation value="ObjectiveProperty_Referenced[0637]" />
+                        <haulingOrdersProperty value="ObjectiveProperty_Referenced[0638]" />
+                    </HaulingOrder_Property>
+                </haulingOrders></ObjectiveHandler_Hauling></objectiveHandler></ObjectiveToken></objectiveTokens>
+            </ContractTemplate.TestCargoCandidates>
+            XML);
+
+        $this->writeContractGenerator(<<<XML
+            <Contract id="{$entryUuid}" template="{$templateUuid}">
+                <paramOverrides><propertyOverrides>
+                    <MissionProperty missionVariableName="Item1">
+                        <value><MissionPropertyValue_MissionItem minItemsToFind="1" maxItemsToFind="1">
+                            <matchConditions><DataSetMatchCondition_SpecificItemsDef><items>
+                                {$candidates}<Reference value="{$fallbackUuid}" />
+                            </items></DataSetMatchCondition_SpecificItemsDef></matchConditions>
+                        </MissionPropertyValue_MissionItem></value>
+                    </MissionProperty>
+                    <MissionProperty missionVariableName="CargoOrders">
+                        <value><MissionPropertyValue_HaulingOrders><haulingOrderContent>
+                            <HaulingOrderContent_MissionItem minAmount="5" maxAmount="0"><item value="MissionProperty[2D67]" /></HaulingOrderContent_MissionItem>
+                        </haulingOrderContent></MissionPropertyValue_HaulingOrders></value>
+                    </MissionProperty>
+                </propertyOverrides></paramOverrides>
+            </Contract>
+            XML, $references);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'unused=Unused');
+
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$entryUuid.'.json');
+        $orders = $contract['HaulingOrders'];
+        $resolvedCargo = array_values($cargo);
+
+        self::assertCount(1, $orders);
+        self::assertArrayNotHasKey('UUID', $orders[0]);
+        self::assertArrayNotHasKey('Name', $orders[0]);
+        self::assertSame([...$resolvedCargo, ['UUID' => $fallbackUuid]], $orders[0]['Items']);
+        self::assertSame(5, $orders[0]['MinAmount']);
+        self::assertSame(0, $orders[0]['MaxAmount']);
+        self::assertSame('PickupLocation', $orders[0]['PickupPool']);
+        self::assertSame('DropoffLocation', $orders[0]['DropoffPool']);
+        self::assertSame(['MinItems' => 1, 'MaxItems' => 1, 'Items' => $resolvedCargo], $contract['ItemCounts']);
+    }
+
     private function writeContractGenerator(string $contracts, array $references, string $handlerPrerequisites = ''): void
     {
         $uuid = 'ee000000-0000-0000-0000-000000000002';

@@ -10,14 +10,14 @@ class MissionItemValue extends RootDocument
 {
     use HasTagSearchTerms;
 
-    public function getMinItemsToFind(): int
+    public function getMinItemsToFind(): ?int
     {
-        return (int) ($this->get('@minItemsToFind') ?? 0);
+        return $this->getInt('@minItemsToFind');
     }
 
-    public function getMaxItemsToFind(): int
+    public function getMaxItemsToFind(): ?int
     {
-        return (int) ($this->get('@maxItemsToFind') ?? 0);
+        return $this->getInt('@maxItemsToFind');
     }
 
     /**

@@ -41,6 +41,8 @@ final class Contract extends BaseFormat
     use BuildsMissionItemHaulingOrders;
     use FormatsMissionBrokerEntries;
 
+    private ?array $haulingCargoSlots = null;
+
     /**
      * @param  array<string, list<array{uuid: string, title: ?string, debug_name: ?string}>>  $chainIndex
      */
@@ -196,7 +198,7 @@ final class Contract extends BaseFormat
             $haulingOrders = $this->buildTemplateObjectiveHaulingOrders();
         }
 
-        if ($itemCounts !== null) {
+        if ($itemCounts !== null && $this->getHaulingCargoSlots() === []) {
             $haulingOrders = $this->enrichMissionItemHaulingOrdersFromItemCounts($haulingOrders, $itemCounts);
 
             if ($haulingOrders === []) {
@@ -819,7 +821,7 @@ final class Contract extends BaseFormat
     private function buildHaulingOrders(): array
     {
         $handlerProperties = $this->getAllOverrides();
-        $baseOffset = $this->computeHandlerPropertyBaseOffset($handlerProperties);
+        $cargoSlots = $this->getHaulingCargoSlots($handlerProperties);
         $routing = $this->buildHaulingOrderRoutingMap($handlerProperties);
 
         $orders = [];
@@ -835,7 +837,7 @@ final class Contract extends BaseFormat
             $binding = $variableName !== null ? ($routing[$variableName] ?? null) : null;
 
             foreach ($value->toArray() as $order) {
-                foreach ($this->resolveMissionItemRef($order, $handlerProperties, $baseOffset) as $resolved) {
+                foreach ($this->resolveMissionItemRef($order, $cargoSlots) as $resolved) {
                     if ($binding !== null) {
                         if ($binding['pickup'] !== null) {
                             $resolved['pickup_pool'] = $binding['pickup'];
@@ -1340,37 +1342,80 @@ final class Contract extends BaseFormat
         return $items;
     }
 
-    /**
-     * @param  list<MissionPropertyOverride>  $handlerProperties
-     */
-    private function computeHandlerPropertyBaseOffset(array $handlerProperties): ?int
+    private function getHaulingCargoSlots(?array $properties = null): array
     {
-        $refs = [];
+        if ($this->haulingCargoSlots !== null) {
+            return $this->haulingCargoSlots;
+        }
 
-        foreach ($handlerProperties as $override) {
-            $value = $override->getValue();
+        $properties ??= $this->getAllOverrides();
+        $baseOffset = $this->computeHandlerPropertyBaseOffset($properties);
+
+        if ($baseOffset === null) {
+            return $this->haulingCargoSlots = [];
+        }
+
+        $effective = [];
+
+        foreach ($properties as $property) {
+            $name = $property->getMissionVariableName();
+
+            if ($name !== null) {
+                $effective[$name] = $property;
+            }
+        }
+
+        $slots = [];
+
+        foreach ($this->getHaulingCargoReferences($properties) as $reference) {
+            $slot = $properties[$reference - $baseOffset];
+            $slots[$reference] = $effective[$slot->getMissionVariableName()] ?? $slot;
+        }
+
+        ksort($slots);
+
+        return $this->haulingCargoSlots = $slots;
+    }
+
+    private function getHaulingCargoReferences(array $properties): array
+    {
+        $references = [];
+
+        foreach ($properties as $property) {
+            $value = $property->getValue();
 
             if ($value instanceof HaulingOrdersValue) {
                 foreach ($value->getOrders() as $order) {
-                    if ($order['missionItem'] !== null) {
-                        $refs[] = $order['missionItem'];
+                    $reference = $this->parseMissionPropertyReference($order['missionItem']);
+
+                    if ($reference !== null) {
+                        $references[] = $reference;
                     }
                 }
             }
         }
 
-        if ($refs === []) {
+        return $references;
+    }
+
+    private function parseMissionPropertyReference(?string $reference): ?int
+    {
+        if ($reference === null || ! preg_match('/^MissionProperty\[([0-9A-Fa-f]+)\]$/', $reference, $matches)) {
+            return null;
+        }
+
+        return hexdec($matches[1]);
+    }
+
+    private function computeHandlerPropertyBaseOffset(array $handlerProperties): ?int
+    {
+        $hexValues = $this->getHaulingCargoReferences($handlerProperties);
+
+        if ($hexValues === []) {
             return null;
         }
 
         $propCount = count($handlerProperties);
-
-        $hexValues = array_map(static function (string $ref): int {
-            preg_match('/MissionProperty\[([0-9A-Fa-f]+)\]/', $ref, $m);
-
-            return hexdec($m[1]);
-        }, $refs);
-
         $minHex = min($hexValues);
         $missionItemIndices = [];
 
@@ -1407,31 +1452,17 @@ final class Contract extends BaseFormat
         return null;
     }
 
-    /**
-     * @param  list<MissionPropertyOverride>  $fileProperties
-     * @return list<array>
-     */
-    private function resolveMissionItemRef(array $order, array $fileProperties, ?int $baseOffset): array
+    private function resolveMissionItemRef(array $order, array $cargoSlots): array
     {
-        $ref = $order['mission_item_ref'] ?? null;
+        $reference = $this->parseMissionPropertyReference($order['mission_item_ref'] ?? null);
 
-        if ($ref === null || ! preg_match('/^MissionProperty\[([0-9A-Fa-f]+)\]$/', $ref, $matches)) {
+        if ($reference === null) {
             return [$order];
         }
 
         unset($order['mission_item_ref']);
 
-        if ($baseOffset === null) {
-            return [$order];
-        }
-
-        $localIndex = hexdec($matches[1]) - $baseOffset;
-
-        if ($localIndex < 0 || ! isset($fileProperties[$localIndex])) {
-            return [$order];
-        }
-
-        $value = $fileProperties[$localIndex]->getValue();
+        $value = ($cargoSlots[$reference] ?? null)?->getValue();
 
         if (! ($value instanceof MissionItemValue)) {
             return [$order];
@@ -1454,17 +1485,17 @@ final class Contract extends BaseFormat
             return [$order];
         }
 
-        $results = [];
+        $order['items'] = [];
 
         foreach ($itemUuids as $uuid) {
             $resolvedUuid = $lookup->resolveMissionItemEntityClass($uuid) ?? $uuid;
-            $entry = $order;
-            $entry['uuid'] = $resolvedUuid;
-            $entry['name'] = $itemService->getByReference($resolvedUuid)?->getDisplayName();
-            $results[] = $entry;
+            $order['items'][] = [
+                'uuid' => $resolvedUuid,
+                'name' => $itemService->getByReference($resolvedUuid)?->getDisplayName(),
+            ];
         }
 
-        return $results;
+        return [$order];
     }
 
     private function resolveMissionItemDisplayName(string $missionItemUuid, ItemService $itemService, FoundryLookupService $lookup): ?string
@@ -2098,10 +2129,14 @@ final class Contract extends BaseFormat
 
     private function buildMissionItemCounts(): ?array
     {
-        $allItems = [];
+        $cargoSlots = $this->getHaulingCargoSlots();
+        $hasCargoSlots = $cargoSlots !== [];
+        $overrides = $hasCargoSlots ? $cargoSlots : $this->getAllOverrides();
+        $counts = [];
         $allTagTerms = [];
+        $countedSlots = [];
 
-        foreach ($this->getAllOverrides() as $override) {
+        foreach ($overrides as $override) {
             $value = $override->getValue();
 
             if (! ($value instanceof MissionItemValue)) {
@@ -2110,20 +2145,35 @@ final class Contract extends BaseFormat
 
             $min = $value->getMinItemsToFind();
             $max = $value->getMaxItemsToFind();
+            $includeMin = $hasCargoSlots ? $min !== null : $min > 0;
+            $includeMax = $hasCargoSlots ? $max !== null : $max > 0;
 
-            if ($min <= 0 && $max <= 0) {
+            if (! $includeMin && ! $includeMax) {
                 continue;
             }
 
-            $result = array_filter([
-                'min_items' => $min > 0 ? $min : null,
-                'max_items' => $max > 0 ? $max : null,
-            ], static fn ($v) => $v !== null);
+            $slotName = $override->getMissionVariableName();
+
+            if ($hasCargoSlots && $slotName !== null) {
+                if (isset($countedSlots[$slotName])) {
+                    continue;
+                }
+
+                $countedSlots[$slotName] = true;
+            }
+
+            if ($includeMin) {
+                $counts['min_items'] = $min + ($hasCargoSlots ? ($counts['min_items'] ?? 0) : 0);
+            }
+
+            if ($includeMax) {
+                $counts['max_items'] = $max + ($hasCargoSlots ? ($counts['max_items'] ?? 0) : 0);
+            }
 
             $specificItems = $this->resolveSpecificItems($value);
 
             if ($specificItems !== []) {
-                $result['items'] = $specificItems;
+                $counts['items'] = $hasCargoSlots ? [...($counts['items'] ?? []), ...$specificItems] : $specificItems;
             }
 
             $tagTerms = $value->getTagSearchTerms();
@@ -2131,21 +2181,13 @@ final class Contract extends BaseFormat
             if ($tagTerms !== []) {
                 $allTagTerms = $tagTerms;
             }
-
-            $allItems[] = $result;
         }
-
-        if ($allItems === []) {
-            return null;
-        }
-
-        $merged = array_merge(...$allItems);
 
         if ($allTagTerms !== []) {
-            $merged['tag_search_terms'] = ServiceFactory::getTagDatabaseService()->resolveTagSearchTermsNames($allTagTerms);
+            $counts['tag_search_terms'] = ServiceFactory::getTagDatabaseService()->resolveTagSearchTermsNames($allTagTerms);
         }
 
-        return $merged !== [] ? $merged : null;
+        return $counts !== [] ? $counts : null;
     }
 
     /**
