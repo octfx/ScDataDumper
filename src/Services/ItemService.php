@@ -41,11 +41,6 @@ final class ItemService extends BaseService
     {
         $items = json_decode(file_get_contents($this->classToPathMapPath), true, 512, JSON_THROW_ON_ERROR)['EntityClassDefinition'] ?? [];
 
-        // $items = array_filter($items, static fn ($path) => ! str_contains($path, 'entities'.DIRECTORY_SEPARATOR.'spaceships') && ! str_contains($path, 'entities'.DIRECTORY_SEPARATOR.'groundvehicles'));
-
-        // Testing
-        // $items = array_filter($items, static fn ($path) => str_contains($path, 'rsi_bengal_scitem_remote_turret_main_gun'));
-
         $this->entityPaths = $items;
         $this->caseInsensitiveEntityPaths = null;
     }
@@ -128,12 +123,6 @@ final class ItemService extends BaseService
         return $paths;
     }
 
-    /**
-     * Get item UUID by class name using the cache map
-     *
-     * @param  string|null  $className  The entity class name
-     * @return string|null The UUID if found, null otherwise
-     */
     public function getUuidByClassName(?string $className): ?string
     {
         if ($className === null || empty($className)) {
@@ -177,12 +166,10 @@ final class ItemService extends BaseService
         foreach ($this->iterator() as $item) {
             $itemTags = array_map('strtolower', $item->getEntityTagReferences());
 
-            // Item must have at least one positive tag
             if (empty(array_intersect($expandedPositive, $itemTags))) {
                 continue;
             }
 
-            // Item must not have any negative tag
             if (! empty(array_intersect($expandedNegative, $itemTags))) {
                 continue;
             }

@@ -7,12 +7,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 use Illuminate\Support\Arr;
 use Octfx\ScDataDumper\Helper\VehicleWrapper;
 
-/**
- * Aggregates emission, power, and cooling data for vehicles
- *
- * Calculates IR and EM emissions with separate scenarios for shields up vs quantum drive active,
- * along with power segment usage and cooling capacity/usage metrics.
- */
 final readonly class EmissionAggregator implements VehicleDataCalculator
 {
     public function __construct(
@@ -57,13 +51,11 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
             ];
         }
 
-        // Emission accumulators
         $irTotal = 0.0;
 
         $itemCounts = [];
         $emGroups = [];
 
-        // Power and cooling segment usage
         $powerSegmentsUsage = [];
         $coolerSegmentsUsage = [];
 
@@ -79,7 +71,6 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
         $armorIrMultiplier = 1.0;
         $armorEmMultiplier = 1.0;
 
-        // For budgeting
         $shieldPowerMinTotal = 0.0;
         $shieldCoolantMinTotal = 0.0;
         $shieldCoolantMaxTotal = 0.0;
@@ -94,7 +85,6 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
 
             $itemType = $item['type'];
 
-            // Skip docked vehicle entities, including them inflates the parent's EM/IR signature.
             if (str_starts_with($itemType, 'NOITEM_Vehicle')) {
                 continue;
             }
@@ -128,7 +118,6 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
             }
 
             if (is_array($resourceNetwork)) {
-                // EM Aggregation
                 if ($isQuantum) {
                     $emGroups[$itemType] += Arr::get($stdItem, 'Emission.Em.Maximum', 0.0);
                     $itemCounts[$itemType]++;
@@ -145,7 +134,6 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
                     $emGroups[$itemType] += Arr::get($stdItem, 'Emission.Em.Maximum', 0.0);
                     $itemCounts[$itemType]++;
 
-                    // per-plant segments and size for multi-plant calculation
                     $genSegments = (float) Arr::get($resourceNetwork, 'Generation.Power', 0.0);
                     $plantSize = Arr::get($entry, 'Item.size');
                     if ($genSegments > 0) {
@@ -155,7 +143,6 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
                     $emGroups[$itemType] += Arr::get($stdItem, 'Emission.Em.Maximum', 0.0);
                 }
 
-                // Cooler and Power Usage
                 if ($isQuantum) {
                     $coolerSegmentsUsage[$itemType] += Arr::get($resourceNetwork, 'Usage.Coolant.Maximum', 0.0);
                     $coolerSegmentsUsage[$itemType] += Arr::get($resourceNetwork, 'Usage.Power.Maximum', 0.0);
@@ -206,9 +193,8 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
         }
 
         $powerSegmentsUsage['WeaponGun'] = min($weaponPoolMax ?? $powerSegmentsUsage['WeaponGun'] ?? 0, $powerSegmentsUsage['WeaponGun'] ?? 0);
-        $coolerSegmentsUsage['WeaponGun'] = 0; // min($weaponPoolMax ?? $coolerSegmentsUsage['weapons'], $coolerSegmentsUsage['weapons']);
+        $coolerSegmentsUsage['WeaponGun'] = 0;
 
-        // Scale weapon EM by pool limit ratio
         if ($weaponPoolMax !== null && $weaponPowerSegmentsUncapped > $weaponPoolMax) {
             $emGroups['WeaponGun'] *= ($weaponPoolMax / $weaponPowerSegmentsUncapped);
         }
@@ -216,14 +202,12 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
         $powerSegmentsUsage = collect($powerSegmentsUsage)->filter(fn ($value, $key) => ! str_contains($key, 'Thruster'));
         $coolerSegmentsUsage = collect($coolerSegmentsUsage)->filter(fn ($value, $key) => ! str_contains($key, 'Thruster'));
 
-        // Cooling usage base values (before adding power usage)
         $coolerSegmentsUsageShieldsBase = $coolerSegmentsUsage->filter(fn ($value, $key) => $key !== 'QuantumDrive')->sum();
         $coolerSegmentsUsageQuantumBase = $coolerSegmentsUsage->filter(fn ($value, $key) => $key !== 'Shield')->sum();
 
         $powerSegmentsUsageShields = $powerSegmentsUsage->filter(fn ($value, $key) => $key !== 'QuantumDrive')->sum();
         $powerSegmentsUsageQuantum = $powerSegmentsUsage->filter(fn ($value, $key) => $key !== 'Shield')->sum();
 
-        // Total cooling load includes base coolant usage plus power usage
         $coolerSegmentsUsageShieldsTotal = $coolerSegmentsUsageShieldsBase + $powerSegmentsUsageShields;
         $coolerSegmentsUsageQuantumTotal = $coolerSegmentsUsageQuantumBase + $powerSegmentsUsageQuantum;
 
@@ -231,7 +215,6 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
             ? ($powerGeneratorEM / $availablePowerSegments)
             : 0.0;
 
-        // Cooling load
         $coolingUsageShieldsPct = ($coolantGenerationSegments > 0) ? (($coolerSegmentsUsageShieldsTotal) / $coolantGenerationSegments) : 0.0;
         $coolingUsageQuantumPct = ($coolantGenerationSegments > 0) ? (($coolerSegmentsUsageQuantumTotal) / $coolantGenerationSegments) : 0.0;
 
@@ -248,7 +231,6 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
         $emGroupsShields = $emGroups->filter(fn ($value, $key) => $key !== 'QuantumDrive' && $value > 0)->map(fn ($v) => round($v));
         $emGroupsQuantum = $emGroups->filter(fn ($value, $key) => $key !== 'Shield' && $value > 0)->map(fn ($v) => round($v));
 
-        // WIP Power budget
         $powerBudgeting = null;
 
         if ($availablePowerSegments !== null && $availablePowerSegments > 0) {
@@ -545,13 +527,6 @@ final readonly class EmissionAggregator implements VehicleDataCalculator
         return $over - $delta;
     }
 
-    /**
-     * Budgeted shield coolant:
-     * Uses Usage.Coolant.Minimum scaled by the *shield power budget*.
-     *
-     * Current implementation assumes coolant scales linearly from the minimum based on how much
-     * shield power you have allocated, and clamps to the observed MAX coolant usage
-     */
     private function budgetedShieldCoolantUsage(
         float $budgetedShieldPower,
         float $shieldPowerMinTotal,

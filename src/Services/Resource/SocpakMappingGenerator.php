@@ -486,9 +486,6 @@ final class SocpakMappingGenerator extends BaseService
         }
     }
 
-    /**
-     * @param  DOMElement  $node  A <Child> element
-     */
     private function resolveChildClassName(DOMElement $node, ?string $parentClassName, bool $pinned): ?string
     {
         if ($pinned) {
@@ -590,12 +587,6 @@ final class SocpakMappingGenerator extends BaseService
         return isset($this->getHppUuidSet()[$uuid]);
     }
 
-    /**
-     * Extract the raw bytes of a `.soc` entry and parse the HPP UUID from it.
-     *
-     * @param  string  $socpakPath  Absolute path to the .socpak (zip) file
-     * @return string|null Lowercased UUID or null if not found
-     */
     private function extractHppUuid(string $socpakPath): ?string
     {
         $zip = new ZipArchive;

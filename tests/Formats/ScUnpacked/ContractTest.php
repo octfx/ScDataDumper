@@ -37,9 +37,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_faction_unifies_to_manufacturer_canonical_name_and_uuid(): void
     {
-        // "Crusader Industries" is both a faction and a manufacturer. The faction
-        // entity has its own uuid; the override must collapse to the manufacturer
-        // primary uuid while keeping the canonical name.
         $this->useWikiManufacturers(['CRUS' => 'Crusader Industries']);
 
         $crus = $this->writeFile(
@@ -69,8 +66,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_faction_passes_through_when_not_a_manufacturer(): void
     {
-        // ~32 factions (XenoThreat, BHG, Covalex, ...) are not manufacturers;
-        // they must pass through untouched.
         $this->writeCacheFiles();
         $this->bootServices();
 
@@ -87,8 +82,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_faction_override_keeps_fallback_uuid_when_manufacturer_has_no_xml(): void
     {
-        // Manufacturer name matches but no XML record (codeToUuid misses) ->
-        // canonical name wins, faction entity uuid is kept (never nulled).
         $this->writeCacheFiles();
         $this->bootServices();
 
@@ -105,7 +98,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_mission_giver_unifies_to_manufacturer_canonical_name(): void
     {
-        // Shubin Interstellar is both a contractor org and a manufacturer.
         $this->writeCacheFiles();
         $this->bootServices();
 
@@ -116,7 +108,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_mission_giver_passes_through_when_not_a_manufacturer(): void
     {
-        // HeadHunters is an org, not a manufacturer; name is untouched.
         $this->writeCacheFiles();
         $this->bootServices();
 
@@ -282,8 +273,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_template_objective_hauling_orders_used_as_fallback(): void
     {
-        // Orders declared on the template's ObjectiveHandler_Hauling objective (the
-        // TheCollector_Vehicle_Polaris shape), not as property overrides.
 
         $itemPath = $this->writeFile(
             'Data/Libs/Foundry/Records/entities/scitem/test_component.xml',
@@ -310,8 +299,6 @@ final class ContractTest extends ScDataTestCase
 
         $this->bootServices();
 
-        // Entry references the template and defines NO hauling property overrides, so
-        // buildHaulingOrders() returns [] and the template-objective fallback applies.
         $handlerXml = '<ContractGeneratorHandler_Recovery debugName="Handler"><contractParams /><contracts><Contract id="e1" debugName="TestEntry" template="cccc0000-0000-0000-0000-000000000030"><paramOverrides /><generationParams><ContractGenerationParams_Legacy maxInstances="1" maxInstancesPerPlayer="1" respawnTime="0" respawnTimeVariation="0" /></generationParams><contractResults contractBuyInAmount="0" timeToComplete="-1" /></Contract></contracts></ContractGeneratorHandler_Recovery>';
 
         $dom = new DOMDocument;
@@ -322,23 +309,18 @@ final class ContractTest extends ScDataTestCase
         $record = new ContractGeneratorRecord;
         $contract = new Contract($entry, $handler, $record);
 
-        // Property-override path is empty; fallback should read the template objective.
         self::assertSame([], $this->invokeMethod($contract, 'buildHaulingOrders'));
 
         $orders = $this->invokeMethod($contract, 'buildTemplateObjectiveHaulingOrders');
 
-        // HaulingOrder_Property is skipped: its cargo lives in a property override emitted
-        // by buildHaulingOrders(), so by the time this fallback runs it would be hollow.
         self::assertCount(2, $orders);
 
-        // HaulingOrder_EntityClass -> resolved via ItemService with display name.
         self::assertSame('Entity', $orders[0]['kind']);
         self::assertSame('aaaa0000-0000-0000-0000-000000000010', $orders[0]['uuid']);
         self::assertSame('Test Component', $orders[0]['name']);
         self::assertSame(15, $orders[0]['min_amount']);
         self::assertSame(15, $orders[0]['max_amount']);
 
-        // HaulingOrder_Resource -> resolved via ResourceType with SCU/container fields.
         self::assertSame('Resource', $orders[1]['kind']);
         self::assertSame('bbbb0000-0000-0000-0000-000000000020', $orders[1]['uuid']);
         self::assertSame('Test Carbon', $orders[1]['name']);
@@ -349,19 +331,12 @@ final class ContractTest extends ScDataTestCase
 
     public function test_template_mission_item_order_resolves_via_entry_override(): void
     {
-        // HaulingOrder_MissionItem in the template references a mission variable by
-        // ObjectiveProperty_Referenced[hex]; the entry overrides that variable with concrete
-        // specificItems. Mirrors the courier_5boxes shape (e.g. CFP_Pyro 5box single courier),
-        // where buildHaulingOrders() returns [] (no HaulingOrders property override) but the
-        // template-objective fallback must still resolve the delivered boxes.
 
         $itemPath = $this->writeFile(
             'Data/Libs/Foundry/Records/entities/scitem/test_box.xml',
             '<EntityClassDefinition.TestBox __type="EntityClassDefinition" __ref="aaaa0000-0000-0000-0000-000000000100" __path="libs/foundry/records/entities/scitem/test_box.xml"><Components><SAttachableComponentParams><AttachDef><Localization><English Name="Test Box" /></Localization></AttachDef></SAttachableComponentParams></Components><entityClass entityClass="aaaa0000-0000-0000-0000-000000000100" /></EntityClassDefinition.TestBox>'
         );
 
-        // Template: one HaulingOrder_MissionItem whose <item> ref decodes to var "Item1".
-        // ObjectiveProperty base = 0x1000; item ref = 0x1002 -> idx 2.
         $templatePath = $this->writeFile(
             'Data/Libs/Foundry/Records/contracts/contracttemplates/test_missionitem_haul.xml',
             '<ContractTemplate.TestMI __type="ContractTemplate" __ref="cccc0000-0000-0000-0000-000000000200" __path="libs/foundry/records/contracts/contracttemplates/test_missionitem_haul.xml"><objectiveTokens><ObjectiveToken id="dddd0000-0000-0000-0000-000000000300" debugName="Delivery"><properties><ObjectiveProperty_Referenced missionVariableName="PickupLocation_BP"><property value="MissionProperty[2000]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="DropoffLocation_BP"><property value="MissionProperty[2001]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="Item1"><property value="MissionProperty[2002]" /></ObjectiveProperty_Referenced></properties><objectiveHandler><ObjectiveHandler_Hauling><haulingOrders><HaulingOrder_MissionItem minAmount="1" maxAmount="0"><pickUpLocation value="ObjectiveProperty_Referenced[1000]" /><dropOffLocation value="ObjectiveProperty_Referenced[1001]" /><item value="ObjectiveProperty_Referenced[1002]" /></HaulingOrder_MissionItem></haulingOrders></ObjectiveHandler_Hauling></objectiveHandler></ObjectiveToken></objectiveTokens></ContractTemplate.TestMI>'
@@ -376,7 +351,6 @@ final class ContractTest extends ScDataTestCase
 
         $this->bootServices();
 
-        // Entry overrides Item1 with a concrete specificItems set (the box to deliver).
         $handlerXml = '<ContractGeneratorHandler_Recovery debugName="Handler"><contractParams><propertyOverrides><MissionProperty missionVariableName="Item1"><value><MissionPropertyValue_MissionItem minItemsToFind="1" maxItemsToFind="1"><matchConditions><DataSetMatchCondition_SpecificItemsDef><items><Reference value="aaaa0000-0000-0000-0000-000000000100" /></items></DataSetMatchCondition_SpecificItemsDef></matchConditions></MissionPropertyValue_MissionItem></value></MissionProperty></propertyOverrides></contractParams><contracts><Contract id="e1" debugName="TestCourier" template="cccc0000-0000-0000-0000-000000000200"><paramOverrides /><generationParams><ContractGenerationParams_Legacy maxInstances="1" maxInstancesPerPlayer="1" respawnTime="0" respawnTimeVariation="0" /></generationParams><contractResults contractBuyInAmount="0" timeToComplete="-1" /></Contract></contracts></ContractGeneratorHandler_Recovery>';
 
         $dom = new DOMDocument;
@@ -389,7 +363,6 @@ final class ContractTest extends ScDataTestCase
 
         $orders = $this->invokeMethod($contract, 'buildTemplateObjectiveHaulingOrders');
 
-        // The HaulingOrder_MissionItem resolves through Item1 to the concrete box.
         self::assertCount(1, $orders);
         self::assertSame('MissionItem', $orders[0]['kind']);
         self::assertSame('aaaa0000-0000-0000-0000-000000000100', $orders[0]['uuid']);
@@ -399,26 +372,12 @@ final class ContractTest extends ScDataTestCase
 
     public function test_template_mission_item_order_scoped_to_hauling_token_in_multi_objective_template(): void
     {
-        // Regression for a multi-ObjectiveToken template: the hauling node lives in ONE
-        // ObjectiveToken, but the old code fetched ObjectiveProperty_Referenced from the
-        // template root, concatenating properties across ALL tokens. With a non-hauling
-        // token placed BEFORE the hauling token in document order, the decoded index
-        // landed on the wrong token's property -> wrong missionVariableName -> silent drop.
-        //
-        // Real-world shape: eliminateall_courier.xml (EliminateAll token has 12 properties,
-        // Courier token has the HaulingOrder_MissionItem). Here we use a minimal 2-token
-        // template where the hauling token's properties are NOT at template-wide position 0.
 
         $itemPath = $this->writeFile(
             'Data/Libs/Foundry/Records/entities/scitem/test_crate.xml',
             '<EntityClassDefinition.TestCrate __type="EntityClassDefinition" __ref="aaaa0000-0000-0000-0000-000000000210" __path="libs/foundry/records/entities/scitem/test_crate.xml"><Components><SAttachableComponentParams><AttachDef><Localization><English Name="Test Crate" /></Localization></AttachDef></SAttachableComponentParams></Components><entityClass entityClass="aaaa0000-0000-0000-0000-000000000210" /></EntityClassDefinition.TestCrate>'
         );
 
-        // Token 1 (Combat) has 3 ObjectiveProperty_Referenced entries at template-wide
-        // positions 0-2. Token 2 (Delivery/Hauling) has its properties at positions 3-5.
-        // The hauling node's item ref decodes to idx 2, which -- scoped correctly -- hits
-        // DeliverItem (position 2 within the Delivery token), NOT CombatReward (position 2
-        // in the template-wide concatenation).
         $templatePath = $this->writeFile(
             'Data/Libs/Foundry/Records/contracts/contracttemplates/test_multi_token_haul.xml',
             '<ContractTemplate.TestMultiToken __type="ContractTemplate" __ref="cccc0000-0000-0000-0000-000000000600" __path="libs/foundry/records/contracts/contracttemplates/test_multi_token_haul.xml"><objectiveTokens><ObjectiveToken id="combat_token_id" debugName="Combat"><properties><ObjectiveProperty_Referenced missionVariableName="CombatTarget"><property value="MissionProperty[6000]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="CombatZone"><property value="MissionProperty[6001]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="CombatReward"><property value="MissionProperty[6002]" /></ObjectiveProperty_Referenced></properties><objectiveHandler><ObjectiveHandler_Kill /></objectiveHandler></ObjectiveToken><ObjectiveToken id="delivery_token_id" debugName="Delivery"><properties><ObjectiveProperty_Referenced missionVariableName="PickupLocation"><property value="MissionProperty[5000]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="DropoffLocation"><property value="MissionProperty[5001]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="DeliverItem"><property value="MissionProperty[5002]" /></ObjectiveProperty_Referenced></properties><objectiveHandler><ObjectiveHandler_Hauling><haulingOrders><HaulingOrder_MissionItem minAmount="2" maxAmount="0"><pickUpLocation value="ObjectiveProperty_Referenced[1000]" /><dropOffLocation value="ObjectiveProperty_Referenced[1001]" /><item value="ObjectiveProperty_Referenced[1002]" /></HaulingOrder_MissionItem></haulingOrders></ObjectiveHandler_Hauling></objectiveHandler></ObjectiveToken></objectiveTokens></ContractTemplate.TestMultiToken>'
@@ -433,9 +392,6 @@ final class ContractTest extends ScDataTestCase
 
         $this->bootServices();
 
-        // Entry overrides DeliverItem (the Delivery token's variable) with a concrete crate.
-        // Pre-fix: the resolver reads CombatReward (wrong token), finds no override, and
-        // silently drops the order. Post-fix: it reads DeliverItem and resolves correctly.
         $handlerXml = '<ContractGeneratorHandler_Recovery debugName="Handler"><contractParams><propertyOverrides><MissionProperty missionVariableName="DeliverItem"><value><MissionPropertyValue_MissionItem minItemsToFind="1" maxItemsToFind="1"><matchConditions><DataSetMatchCondition_SpecificItemsDef><items><Reference value="aaaa0000-0000-0000-0000-000000000210" /></items></DataSetMatchCondition_SpecificItemsDef></matchConditions></MissionPropertyValue_MissionItem></value></MissionProperty></propertyOverrides></contractParams><contracts><Contract id="e1" debugName="TestMultiTokenCourier" template="cccc0000-0000-0000-0000-000000000600"><paramOverrides /><generationParams><ContractGenerationParams_Legacy maxInstances="1" maxInstancesPerPlayer="1" respawnTime="0" respawnTimeVariation="0" /></generationParams><contractResults contractBuyInAmount="0" timeToComplete="-1" /></Contract></contracts></ContractGeneratorHandler_Recovery>';
 
         $dom = new DOMDocument;
@@ -448,8 +404,6 @@ final class ContractTest extends ScDataTestCase
 
         $orders = $this->invokeMethod($contract, 'buildTemplateObjectiveHaulingOrders');
 
-        // Pre-fix this returned [] (CombatReward has no override -> silent drop).
-        // Post-fix the Delivery token's DeliverItem resolves to the crate.
         self::assertCount(1, $orders);
         self::assertSame('MissionItem', $orders[0]['kind']);
         self::assertSame('aaaa0000-0000-0000-0000-000000000210', $orders[0]['uuid']);
@@ -459,11 +413,7 @@ final class ContractTest extends ScDataTestCase
 
     public function test_template_mission_item_order_emits_tag_terms_when_no_specific_items(): void
     {
-        // Tag-based MissionItem (e.g. CFP courier: "deliver any size 1/2 weapon"). The entry
-        // override has no specificItems, only a DataSetMatchCondition_TagSearch, so the order
-        // must carry tag_search_terms instead of being dropped (which would hide the hauling).
 
-        // Two tags the entry will search for. writeExtractedTagFiles makes them resolvable to names.
         $tag1 = ['name' => '2H', 'uuid' => 'eeee0000-0000-0000-0000-000000000001'];
         $tag2 = ['name' => '1H', 'uuid' => 'eeee0000-0000-0000-0000-000000000002'];
 
@@ -478,13 +428,11 @@ final class ContractTest extends ScDataTestCase
             ],
         );
 
-        // Register the tags so TagDatabaseService can resolve UUID -> name.
         $this->initializeMinimalItemServices(tags: [$tag1, $tag2]);
         $foundryService = new FoundryLookupService($this->tempDir);
         $foundryService->initialize();
         $this->addServiceToFactory('FoundryLookupService', $foundryService);
 
-        // Entry overrides Item1 with a TagSearch (no specificItems).
         $handlerXml = '<ContractGeneratorHandler_Recovery debugName="Handler"><contractParams><propertyOverrides><MissionProperty missionVariableName="Item1"><value><MissionPropertyValue_MissionItem minItemsToFind="1" maxItemsToFind="1"><matchConditions><DataSetMatchCondition_TagSearch tagType="General"><tagSearch><TagSearchTerm><positiveTags><Reference value="eeee0000-0000-0000-0000-000000000001" /><Reference value="eeee0000-0000-0000-0000-000000000002" /></positiveTags></TagSearchTerm></tagSearch></DataSetMatchCondition_TagSearch></matchConditions></MissionPropertyValue_MissionItem></value></MissionProperty></propertyOverrides></contractParams><contracts><Contract id="e1" debugName="TestTagCourier" template="cccc0000-0000-0000-0000-000000000400"><paramOverrides /><generationParams><ContractGenerationParams_Legacy maxInstances="1" maxInstancesPerPlayer="1" respawnTime="0" respawnTimeVariation="0" /></generationParams><contractResults contractBuyInAmount="0" timeToComplete="-1" /></Contract></contracts></ContractGeneratorHandler_Recovery>';
 
         $dom = new DOMDocument;
@@ -497,7 +445,6 @@ final class ContractTest extends ScDataTestCase
 
         $orders = $this->invokeMethod($contract, 'buildTemplateObjectiveHaulingOrders');
 
-        // Not dropped: one MissionItem order carrying the resolved tag search terms.
         self::assertCount(1, $orders);
         self::assertSame('MissionItem', $orders[0]['kind']);
         self::assertNull($orders[0]['uuid']);
@@ -511,18 +458,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_hauling_order_property_attaches_pickup_and_dropoff_pools(): void
     {
-        // HaulingOrder_Property nodes bind cargo to location POOLS: each carries
-        // pickUpLocation/dropOffLocation/haulingOrdersProperty refs that index into the
-        // template's ObjectiveProperty list, whose entries carry missionVariableName --
-        // the SAME names that become the contract's LocationPools keys (PickupLocation,
-        // DropoffLocation1, ...). The override path emits the cargo rows but drops the
-        // binding, so a 1->2 split-delivery (one pickup, two dropoffs) exports as a flat
-        // list of identical-looking rows. Resolve the refs and tag each row with its pool.
-        //
-        // The refs are absolute positions, and routing nodes reference a non-contiguous
-        // subset that does NOT start at the list head (Organization sits unreferenced at
-        // index 0), so the min-hex heuristic used elsewhere mis-decodes -- the base must be
-        // anchored on the cargo variable matching a HaulingOrdersValue override.
         $resA = $this->writeFile(
             'Data/Libs/Foundry/Records/resources/test_res_a.xml',
             '<ResourceType.ResA displayName="Resource A" __type="ResourceType" __ref="bbbb0000-0000-0000-0000-0000000000a1" __path="libs/foundry/records/resources/test_res_a.xml" />'
@@ -532,12 +467,6 @@ final class ContractTest extends ScDataTestCase
             '<ResourceType.ResB displayName="Resource B" __type="ResourceType" __ref="bbbb0000-0000-0000-0000-0000000000a2" __path="libs/foundry/records/resources/test_res_b.xml" />'
         );
 
-        // ObjectiveProperty list (6 entries). Base = 0x1000 (Organization, unreferenced).
-        //   [0] Organization        [3] PickupLocation
-        //   [1] HaulingOrderForDropoff1   [4] DropoffLocation1
-        //   [2] HaulingOrderForDropoff2   [5] DropoffLocation2
-        // Edge1: cargo[1001] pickup[1003] dropoff[1004]   Edge2: cargo[1002] pickup[1003] dropoff[1005]
-        // min(1001,1003,1004)=1001 != base 1000, so the naive min-heuristic mis-decodes.
         $templatePath = $this->writeFile(
             'Data/Libs/Foundry/Records/contracts/contracttemplates/test_routing_haul.xml',
             '<ContractTemplate.TestRoute __type="ContractTemplate" __ref="cccc0000-0000-0000-0000-000000000700" __path="libs/foundry/records/contracts/contracttemplates/test_routing_haul.xml"><objectiveTokens><ObjectiveToken id="delivery_token_id" debugName="Delivery"><properties><ObjectiveProperty_Referenced missionVariableName="Organization"><property value="MissionProperty[7000]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="HaulingOrderForDropoff1"><property value="MissionProperty[7001]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="HaulingOrderForDropoff2"><property value="MissionProperty[7002]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="PickupLocation"><property value="MissionProperty[7003]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="DropoffLocation1"><property value="MissionProperty[7004]" /></ObjectiveProperty_Referenced><ObjectiveProperty_Referenced missionVariableName="DropoffLocation2"><property value="MissionProperty[7005]" /></ObjectiveProperty_Referenced></properties><objectiveHandler><ObjectiveHandler_Hauling><haulingOrders><HaulingOrder_Property><pickUpLocation value="ObjectiveProperty_Referenced[1003]" /><dropOffLocation value="ObjectiveProperty_Referenced[1004]" /><haulingOrdersProperty value="ObjectiveProperty_Referenced[1001]" /></HaulingOrder_Property><HaulingOrder_Property><pickUpLocation value="ObjectiveProperty_Referenced[1003]" /><dropOffLocation value="ObjectiveProperty_Referenced[1005]" /><haulingOrdersProperty value="ObjectiveProperty_Referenced[1002]" /></HaulingOrder_Property></haulingOrders></ObjectiveHandler_Hauling></objectiveHandler></ObjectiveToken></objectiveTokens></ContractTemplate.TestRoute>'
@@ -553,8 +482,6 @@ final class ContractTest extends ScDataTestCase
 
         $this->bootServices();
 
-        // Two cargo overrides -- one per routing edge -- keyed by the variables the
-        // routing nodes reference. These are what buildHaulingOrders emits rows from.
         $ha = '<MissionProperty missionVariableName="HaulingOrderForDropoff1"><value><MissionPropertyValue_HaulingOrders><haulingOrderContent><HaulingOrderContent_Resource resource="bbbb0000-0000-0000-0000-0000000000a1" maxContainerSize="16" minSCU="48" /></haulingOrderContent></MissionPropertyValue_HaulingOrders></value></MissionProperty>';
         $hb = '<MissionProperty missionVariableName="HaulingOrderForDropoff2"><value><MissionPropertyValue_HaulingOrders><haulingOrderContent><HaulingOrderContent_Resource resource="bbbb0000-0000-0000-0000-0000000000a2" maxContainerSize="16" minSCU="48" /></haulingOrderContent></MissionPropertyValue_HaulingOrders></value></MissionProperty>';
         $handlerXml = "<ContractGeneratorHandler_Recovery debugName=\"Handler\"><contractParams><propertyOverrides>{$ha}{$hb}</propertyOverrides></contractParams><contracts><Contract id=\"e1\" debugName=\"TestRoute\" template=\"cccc0000-0000-0000-0000-000000000700\"><paramOverrides /><generationParams><ContractGenerationParams_Legacy maxInstances=\"1\" maxInstancesPerPlayer=\"1\" respawnTime=\"0\" respawnTimeVariation=\"0\" /></generationParams><contractResults contractBuyInAmount=\"0\" timeToComplete=\"-1\" /></Contract></contracts></ContractGeneratorHandler_Recovery>";
@@ -567,7 +494,6 @@ final class ContractTest extends ScDataTestCase
         $contract = new Contract($entry, $handler, new ContractGeneratorRecord);
         $orders = $this->invokeMethod($contract, 'buildHaulingOrders');
 
-        // One row per cargo override; each must carry the pool binding from its edge.
         $byUuid = array_column($orders, null, 'uuid');
 
         self::assertArrayHasKey('bbbb0000-0000-0000-0000-0000000000a1', $byUuid);
@@ -581,11 +507,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_handler_level_completed_contract_tags_prerequisite_is_surfaced(): void
     {
-        // TheCollector (Wikelo) gates EVERY contract under a handler via the handler's
-        // defaultAvailability/prerequisites/ContractPrerequisite_CompletedContractTags (a
-        // shared chain gate). Pre-fix buildTagPrerequisites read the entry container only,
-        // so contracts with no entry-level chain prereq exported Prerequisites: [] despite
-        // a real handler-level gate (e.g. eda899b9 -> tag 87e124b5).
         $tag1 = ['name' => 'CollectorChain', 'uuid' => 'eeee0000-0000-0000-0000-000000000001'];
         $this->writeCacheFiles();
         $this->initializeMinimalItemServices(tags: [$tag1]);
@@ -608,9 +529,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_handler_and_entry_completed_contract_tags_merge_without_duplicates(): void
     {
-        // When the handler and the entry both gate on the same tag (the TheCollector shape,
-        // where the entry mirrors the handler), the merged Prerequisites must not duplicate.
-        // When they gate on different tags, both must survive (they are cumulative AND gates).
         $tagShared = ['name' => 'Shared', 'uuid' => 'eeee0000-0000-0000-0000-000000000010'];
         $tagEntryOnly = ['name' => 'EntryOnly', 'uuid' => 'eeee0000-0000-0000-0000-000000000020'];
         $this->writeCacheFiles();
@@ -626,8 +544,6 @@ final class ContractTest extends ScDataTestCase
         $contract = new Contract($entry, $handler, new ContractGeneratorRecord);
         $prerequisites = $this->invokeMethod($contract, 'buildTagPrerequisites', ServiceFactory::getTagDatabaseService());
 
-        // Handler gate {Shared} and entry gate {Shared, EntryOnly} are distinct prereq blocks
-        // (different tag sets), so both survive -- NOT deduped into one.
         self::assertCount(2, $prerequisites);
 
         $allRequiredUuids = [];
@@ -642,8 +558,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_handler_and_entry_completed_contract_tags_dedup_identical(): void
     {
-        // Identical handler+entry gates (same tags, same counts) collapse to one entry to
-        // avoid noise when an entry mirrors its handler's default gate.
         $tag = ['name' => 'Shared', 'uuid' => 'eeee0000-0000-0000-0000-000000000030'];
         $this->writeCacheFiles();
         $this->initializeMinimalItemServices(tags: [$tag]);
@@ -664,11 +578,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_notify_on_available_entry_override_wins_over_handler_default(): void
     {
-        // Same shape as the reputation bug: NotifyOnAvailable is readable from both the
-        // entry (paramOverrides boolParam) and the handler (defaultAvailability attr +
-        // contractParams boolParam), but buildProperties read the handler default only.
-        // Four unaffiliated counter-offer contracts (866fb0fd ...) set the entry override
-        // to 1 while the handler default is 0, and exported null.
         $this->writeCacheFiles();
         $this->initializeMinimalItemServices();
 
@@ -687,9 +596,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_notify_on_available_handler_contract_params_override_beats_default(): void
     {
-        // The handler's own contractParams/boolParamOverrides override must beat its
-        // defaultAvailability attr when no entry override is present. Pre-fix the handler
-        // method read defaultAvailability only, dropping the contractParams override.
         $this->writeCacheFiles();
         $this->initializeMinimalItemServices();
 
@@ -708,7 +614,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_notify_on_available_falls_back_to_handler_default(): void
     {
-        // No overrides anywhere -> the handler defaultAvailability attr is the source.
         $this->writeCacheFiles();
         $this->initializeMinimalItemServices();
 
@@ -727,10 +632,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_location_prerequisite_surfaces_specific_poi(): void
     {
-        // ContractPrerequisite_Location (@locationAvailable) gates a contract to a SPECIFIC
-        // POI/system (a StarMapObject), distinct from Locality (a region/set of POIs).
-        // Pre-fix buildLocalityPrerequisites filtered type==='Locality' only, so all 453
-        // Location prereqs vanished (e.g. Klescher 1464ed09 -> Aberdeen prison POI).
         $poi = $this->writeStarmapObject('55555555-0000-0000-0000-000000000001', '@Stanton1b_Aberdeen_Prison', 'AberdeenPrison');
 
         $this->writeCacheFiles(uuidToPathMap: [strtolower('55555555-0000-0000-0000-000000000001') => $poi]);
@@ -757,8 +658,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_location_prerequisite_merges_entry_and_handler_and_dedups(): void
     {
-        // Location prereqs on BOTH the handler defaultAvailability and the entry
-        // additionalPrerequisites must both surface (and dedup when identical).
         $poi1 = $this->writeStarmapObject('55555555-0000-0000-0000-000000000010', '@LocA', 'LocA');
         $poi2 = $this->writeStarmapObject('55555555-0000-0000-0000-000000000020', '@LocB', 'LocB');
 
@@ -771,7 +670,6 @@ final class ContractTest extends ScDataTestCase
         $foundryService->initialize();
         $this->addServiceToFactory('FoundryLookupService', $foundryService);
 
-        // Handler gates LocA; entry gates LocA (dup) + LocB. Expect LocA, LocB (deduped).
         $handlerXml = '<ContractGeneratorHandler_List debugName="H"><defaultAvailability><prerequisites><ContractPrerequisite_Location locationAvailable="55555555-0000-0000-0000-000000000010" /></prerequisites></defaultAvailability><contractParams /><contracts><Contract id="e1" debugName="E"><additionalPrerequisites><ContractPrerequisite_Location locationAvailable="55555555-0000-0000-0000-000000000010" /><ContractPrerequisite_Location locationAvailable="55555555-0000-0000-0000-000000000020" /></additionalPrerequisites><paramOverrides /><generationParams><ContractGenerationParams_Legacy maxInstances="1" maxInstancesPerPlayer="1" respawnTime="0" respawnTimeVariation="0" /></generationParams><contractResults contractBuyInAmount="0" timeToComplete="-1" /></Contract></contracts></ContractGeneratorHandler_List>';
 
         $dom = new DOMDocument;
@@ -789,13 +687,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_mission_result_outcome_labels_each_reputation_reward(): void
     {
-        // Every ContractResult_* carries a 5-bool <missionResults> vector gating which
-        // mission outcome (slot 0 = Success, slot 2 = Failure, all-off = unconditional)
-        // fires the reward. The dumper parsed it via an orphaned getter and emitted nothing,
-        // so a failure-only reputation penalty was indistinguishable from a success reward,
-        // and an unconditional reward was indistinguishable from a success-only one. The
-        // sign heuristic (<0 => Lost) happens to align for LegacyReputation but is not the
-        // real gate and cannot express 'unconditional' at all.
         $chain = $this->writeReputationChain([
             'factionUuid' => '41000000-0000-0000-0000-000000000001',
             'factionRepUuid' => '41000000-0000-0000-0000-000000000002',
@@ -813,7 +704,6 @@ final class ContractTest extends ScDataTestCase
             'maxReputation' => 1000,
         ]);
 
-        // Three reputation reward tiers, one per outcome slot we exercise.
         $rewardSuccess = $this->writeReputationReward('41100000-0000-0000-0000-000000000001', 500, '+T_success');
         $rewardFailure = $this->writeReputationReward('41100000-0000-0000-0000-000000000002', -250, '-T_fail');
         $rewardUncond = $this->writeReputationReward('41100000-0000-0000-0000-000000000003', 50, '+T_uncond');
@@ -858,28 +748,18 @@ final class ContractTest extends ScDataTestCase
             $byAmount[$l['amount']] = $l;
         }
 
-        // Success-only reward: outcome is the default and is omitted (anti-noise).
         self::assertArrayHasKey(500, $byAmount);
         self::assertArrayNotHasKey('outcome', $byAmount[500], 'Success outcome must be omitted as the default');
 
-        // Failure-only reward: labelled, regardless of sign.
         self::assertArrayHasKey(-250, $byAmount);
         self::assertSame('failure', $byAmount[-250]['outcome']);
 
-        // Unconditional reward: distinguishable from a success reward -- the one thing the
-        // sign heuristic could never express.
         self::assertArrayHasKey(50, $byAmount);
         self::assertSame('unconditional', $byAmount[50]['outcome']);
     }
 
     public function test_subcontract_localities_merge_into_availability_locations(): void
     {
-        // A SubContract (nested under <Contract>/<CareerContract>) is a location-specific
-        // variant: it carries its own additionalPrerequisites gating where that variant
-        // is offered. The dumper read only the parent entry's direct additionalPrerequisites,
-        // so a Shubin mining career contract exporting as 'Stanton1 (Hurston) only' would
-        // actually be offered at Stanton2/3/4 too -- the subcontract gates vanish. Merge
-        // the subcontract localities into the parent's availability_locations.
         $locStanton1 = $this->writeMissionLocality('42000000-0000-0000-0000-000000000001', 'Stanton1');
         $locStanton2 = $this->writeMissionLocality('42000000-0000-0000-0000-000000000002', 'Stanton2');
         $locStanton3 = $this->writeMissionLocality('42000000-0000-0000-0000-000000000003', 'Stanton3');
@@ -912,17 +792,11 @@ final class ContractTest extends ScDataTestCase
         $names = array_column($requirements['availability_locations'], 'name');
         sort($names);
 
-        // Parent (Stanton1) + both subcontract variants (Stanton2, Stanton3) must all surface.
         self::assertSame(['Stanton1', 'Stanton2', 'Stanton3'], $names);
     }
 
     public function test_entry_level_reputation_prerequisite_is_surfaced(): void
     {
-        // TheCollector (Wikelo) contracts put their reputation gate on the contract
-        // ENTRY under additionalPrerequisites/ContractPrerequisite_Reputation, not on
-        // the handler's defaultAvailability/prerequisites. Pre-fix the dumper only read
-        // the handler path, so ReputationPrerequisite came out null for both Wikelo
-        // collector contracts (77fa8882 / 3c839c32).
         $chain = $this->writeReputationChain([
             'factionUuid' => '40000000-0000-0000-0000-000000000001',
             'factionRepUuid' => '40000000-0000-0000-0000-000000000002',
@@ -1084,8 +958,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_entry_reputation_prerequisite_overrides_handler_level(): void
     {
-        // When both the handler and the entry declare a reputation prerequisite, the
-        // entry is the more specific (per-contract) gate and must win.
         $entry = $this->writeReputationChain([
             'factionUuid' => '40000000-0000-0000-0000-000000000011',
             'factionRepUuid' => '40000000-0000-0000-0000-000000000012',
@@ -1150,10 +1022,6 @@ final class ContractTest extends ScDataTestCase
         self::assertSame(10, $rep['min_standing']['min_reputation']);
     }
 
-    /**
-     * Write a minimal StarMapObject record (a specific POI / system) used as a
-     * ContractPrerequisite_Location @locationAvailable target.
-     */
     private function writeStarmapObject(string $uuid, string $nameKey, string $className = 'TestPOI'): string
     {
         return $this->writeFile(
@@ -1162,11 +1030,6 @@ final class ContractTest extends ScDataTestCase
         );
     }
 
-    /**
-     * Write a minimal MissionLocality record (a region/set, e.g. Stanton1=Hurston system) used
-     * as a ContractPrerequisite_Locality @localityAvailable target. className is the part after
-     * '.' in the element name -> getClassName() returns it as the locality name.
-     */
     private function writeMissionLocality(string $uuid, string $className): string
     {
         return $this->writeFile(
@@ -1175,11 +1038,6 @@ final class ContractTest extends ScDataTestCase
         );
     }
 
-    /**
-     * Write a reputation reward-amount record (the +T/-T tier a ContractResult_LegacyReputation
-     * points at via @reward). Resolved by FoundryLookupService::getReputationRewardByReference,
-     * which path-matches under /records/reputation/rewards/missionrewards_reputation/.
-     */
     private function writeReputationReward(string $uuid, int $amount, string $editorName): string
     {
         return $this->writeFile(
@@ -1343,10 +1201,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_faction_name_resolves_through_uninitialized_sentinel(): void
     {
-        // Some Faction records carry name="@LOC_UNINITIALIZED" as a placeholder;
-        // the real display name lives on the inner FactionReputation's displayName.
-        // The dumper emitted "<= UNINITIALIZED =>" instead of falling through to the
-        // FactionReputation name (e.g. "Vaughn").
         $factionUuid = '42000000-0000-0000-0000-000000000001';
         $factionRepUuid = '42000000-0000-0000-0000-000000000002';
         $scopeUuid = '42000000-0000-0000-0000-000000000003';
@@ -1421,8 +1275,6 @@ final class ContractTest extends ScDataTestCase
 
     public function test_rent_ship_modifiers_from_entry_and_template(): void
     {
-        // Entry paramOverrides/modifierOverrides + template modifiers/MissionModifier_RequestRentShip
-        // are both surfaced, with item names resolved.
         $shipPath = $this->writeFile(
             'Data/Libs/Foundry/Records/entities/spaceships/rental_ship.xml',
             '<EntityClassDefinition.RentalShip __type="EntityClassDefinition" __ref="f68ee841-88d1-46f3-a1e2-5dc71d9d5d97" __path="libs/foundry/records/entities/spaceships/rental_ship.xml"><Components><VehicleComponentParams vehicleName="@vehicle_NamePROSPECTOR" /></Components></EntityClassDefinition.RentalShip>'
@@ -1517,10 +1369,8 @@ final class ContractTest extends ScDataTestCase
         self::assertCount(1, $tokens);
         $token = $tokens[0];
 
-        // Gap 7: missionPhaseIdentifierTag
         self::assertSame('75dd7a80-2da1-4513-b92d-abe1811ebf26', $token['phase_identifier_tag']);
 
-        // Gap 4: ObjectiveHandler_MeetAndTalk
         self::assertSame('ObjectiveHandler_MeetAndTalk', $token['handler_type']);
         self::assertNotNull($token['meet_and_talk']);
         self::assertSame(30.0, $token['meet_and_talk']['travel_radius_km']);

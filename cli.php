@@ -1,8 +1,6 @@
 #!/usr/bin/env php
 <?php
 
-// application.php
-
 require __DIR__.'/vendor/autoload.php';
 
 use Octfx\ScDataDumper\Commands\GenerateCache;

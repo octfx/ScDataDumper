@@ -9,12 +9,6 @@ use Octfx\ScDataDumper\Formats\ScUnpacked\Item;
 use Octfx\ScDataDumper\Formats\ScUnpacked\Weapon;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * Volt shotgun / HDGW rifle pattern: magazine carries primary + secondary ammo
- * records, fire actions select between them via SProjectileLauncher@projectileType.
- * Volt wraps the actions in SWeaponActionDynamicConditionParams, HDGW lists them
- * at the top level of <fireActions>.
- */
 final class WeaponSecondaryAmmoTest extends ScDataTestCase
 {
     private const string PRIMARY_AMMO_UUID = 'aaaaaaaa-0000-0000-0000-000000000001';
@@ -25,11 +19,6 @@ final class WeaponSecondaryAmmoTest extends ScDataTestCase
 
     private const string WEAPON_UUID = 'aaaaaaaa-0000-0000-0000-000000000004';
 
-    /**
-     * Volt-style weapon: fire actions wrapped in SWeaponActionDynamicConditionParams.
-     * Slug (Secondary, 1 pellet, 50 Energy) as conditional action,
-     * Single (Primary, 8 pellets, 5.75 Energy) as default action.
-     */
     private function writeVoltStyleWeapon(): string
     {
         return $this->writeFile(
@@ -83,9 +72,6 @@ final class WeaponSecondaryAmmoTest extends ScDataTestCase
         );
     }
 
-    /**
-     * HDGW-style weapon: fire actions at the top level, the pellet mode uses Secondary.
-     */
     private function writeHdgwStyleWeapon(): string
     {
         return $this->writeFile(
@@ -203,10 +189,6 @@ final class WeaponSecondaryAmmoTest extends ScDataTestCase
         return $item;
     }
 
-    // ------------------------------------------------------------------ //
-    //  Dynamic condition wrapper (Volt pattern)                          //
-    // ------------------------------------------------------------------ //
-
     public function test_wrapped_fire_actions_emit_modes(): void
     {
         $this->writeAmmoFixtures();
@@ -228,17 +210,13 @@ final class WeaponSecondaryAmmoTest extends ScDataTestCase
 
         $modes = array_column($result['Modes'], null, 'Name');
 
-        // Slug: 1 pellet * 50 Energy secondary ammo
         self::assertEquals(50, $modes['Slug']['DamagePerShot']);
         self::assertEquals(50, $modes['Slug']['AlphaEnergy']);
         self::assertEquals(0, $modes['Slug']['AlphaPhysical']);
-        // 50 * 200/60 = 166.7
         self::assertEqualsWithDelta(166.7, $modes['Slug']['DamagePerSecond'], 0.01);
 
-        // Single: 8 pellets * 5.75 Energy primary ammo = 46
         self::assertEquals(46, $modes['Single']['DamagePerShot']);
         self::assertEquals(46, $modes['Single']['AlphaEnergy']);
-        // 46 * 385/60 = 295.17
         self::assertEqualsWithDelta(295.2, $modes['Single']['DamagePerSecond'], 0.01);
     }
 
@@ -247,7 +225,6 @@ final class WeaponSecondaryAmmoTest extends ScDataTestCase
         $this->writeAmmoFixtures();
         $this->initializeMinimalItemServices(['FireMode_Single' => '[SEMI]']);
 
-        // Volt LMG pattern: wrapper carries no conditionalWeaponActions at all
         $path = $this->writeFile(
             'records/entities/scitem/weapons/test_wrapped_default_only.xml',
             <<<'XML'
@@ -282,10 +259,6 @@ final class WeaponSecondaryAmmoTest extends ScDataTestCase
         self::assertEquals(5.75, $result['Modes'][0]['DamagePerShot']);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Flat fire actions with Secondary pellet mode (HDGW pattern)        //
-    // ------------------------------------------------------------------ //
-
     public function test_flat_secondary_mode_uses_secondary_ammo(): void
     {
         $this->writeAmmoFixtures();
@@ -295,19 +268,13 @@ final class WeaponSecondaryAmmoTest extends ScDataTestCase
 
         $modes = array_column($result['Modes'], null, 'Name');
 
-        // Slug: primary ammo, 1 pellet, 5.75
         self::assertEquals(5.75, $modes['Slug']['DamagePerShot']);
         self::assertEquals(5.75, $modes['Slug']['AlphaEnergy']);
 
-        // Single: secondary ammo, 8 pellets * 50 = 400
         self::assertEquals(400, $modes['Single']['DamagePerShot']);
         self::assertEquals(400, $modes['Single']['AlphaEnergy']);
         self::assertEquals(0, $modes['Single']['AlphaPhysical']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  stdItem.Ammunition / stdItem.SecondaryAmmunition                  //
-    // ------------------------------------------------------------------ //
 
     public function test_std_item_exposes_primary_and_secondary_ammunition(): void
     {

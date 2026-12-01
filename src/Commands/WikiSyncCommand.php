@@ -15,11 +15,6 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-/**
- * Syncs SCWAPI override tables (items, vehicles) and the manufacturer master
- * list from starcitizen.tools into import/. A missing page degrades to empty
- * overrides -- consumers already treat a missing override file as additive.
- */
 #[AsCommand(
     name: 'wiki:sync',
     description: 'Download SCWAPI override pages + manufacturer data into import/',
@@ -30,7 +25,6 @@ class WikiSyncCommand extends Command
 
     private const string MANUFACTURERS_PAGE = 'Module:Manufacturers/data.json';
 
-    /** @var array<string, string> page name => local output file */
     private const array TABLE_PAGES = [
         'items' => 'Star_Citizen_Wiki:SCWAPI/items',
         'vehicles' => 'Star_Citizen_Wiki:SCWAPI/vehicles',
@@ -62,7 +56,6 @@ class WikiSyncCommand extends Command
             return Command::FAILURE;
         }
 
-        // Manufacturers first: its codes validate the table rows below.
         $manufacturers = $this->syncManufacturers($importDir, $io);
         if ($manufacturers === null) {
             return Command::FAILURE;
@@ -76,9 +69,6 @@ class WikiSyncCommand extends Command
         return Command::SUCCESS;
     }
 
-    /**
-     * @param  array<string, mixed>  $validCodes
-     */
     private function syncTable(string $name, string $page, string $importDir, array $validCodes, SymfonyStyle $io): void
     {
         $wikitext = $this->fetchPageContent($page);
@@ -162,10 +152,6 @@ class WikiSyncCommand extends Command
         return $data;
     }
 
-    /**
-     * Fetches the raw wikitext (main slot) of a page. Returns null when the
-     * page does not exist.
-     */
     private function fetchPageContent(string $page): ?string
     {
         $url = sprintf(

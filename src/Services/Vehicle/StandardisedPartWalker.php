@@ -8,11 +8,6 @@ use Generator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
-/**
- * Unified walker for StandardisedParts hierarchy.
- * Yields both part-level data and installed items.
- * Replaces EquippedItemWalker and manual part recursion.
- */
 final class StandardisedPartWalker
 {
     /**
@@ -33,13 +28,11 @@ final class StandardisedPartWalker
                 $currentPath[] = $partName;
             }
 
-            // Yield the part itself
             yield [
                 'part' => $part,
                 'path' => $currentPath,
             ];
 
-            // Recurse into nested Parts
             if (! empty($part['Parts']) && is_array($part['Parts'])) {
                 yield from $this->walkParts($part['Parts'], $currentPath);
             }
@@ -65,19 +58,17 @@ final class StandardisedPartWalker
                 $currentPath[] = $partName;
             }
 
-            // Yield installed item if present with full Port metadata
             if (Arr::has($part, "{$prefix}InstalledItem")) {
                 $portName = Arr::get($part, $isItemPort ? 'PortName' : 'Port.PortName', $partName);
 
                 yield [
                     'Item' => Arr::get($part, "{$prefix}InstalledItem"),
                     'Port' => $part['Port'] ?? null,
-                    'Part' => $part, // parent part
+                    'Part' => $part,
                     'portName' => $portName,
                     'path' => $currentPath,
                 ];
 
-                // Recurse into installed item's ports
                 if (Arr::has($part, "{$prefix}InstalledItem.stdItem.Ports")) {
                     yield from $this->walkItems(
                         Arr::get($part, "{$prefix}InstalledItem.stdItem.Ports", []),
@@ -87,7 +78,6 @@ final class StandardisedPartWalker
                 }
             }
 
-            // Recurse into nested Parts
             if (! empty($part['Parts']) && is_array($part['Parts'])) {
                 yield from $this->walkItems($part['Parts'], $currentPath);
             }

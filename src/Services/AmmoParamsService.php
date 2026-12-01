@@ -23,13 +23,11 @@ final class AmmoParamsService extends BaseService
             return $item->getAmmoParams() ?? $item->getMagazine()?->getAmmoParams();
         }
 
-        // If this is a weapon that contains its own ammo, or if it is a magazine, then it will have an SCAmmoContainerComponentParams component.
         $ammoRef = $item->get('Components/SAmmoContainerComponentParams@ammoParamsRecord');
         if ($ammoRef !== null) {
             return $this->getByReference($ammoRef);
         }
 
-        // Otherwise if this is a weapon then SCItemWeaponComponentParams->ammoContainerRecord should be the reference of a magazine entity
         $magRef = $item->get('Components/SCItemWeaponComponentParams@ammoContainerRecord');
         if ($magRef === null) {
             return null;
@@ -40,7 +38,6 @@ final class AmmoParamsService extends BaseService
             return null;
         }
 
-        // And the magazine's SAmmoContainerComponentParams will tell us about the ammo
         return $this->getByReference($mag->get('Components/SAmmoContainerComponentParams@ammoParamsRecord'));
     }
 }

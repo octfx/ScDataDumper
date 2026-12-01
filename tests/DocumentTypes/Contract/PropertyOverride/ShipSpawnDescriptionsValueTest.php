@@ -8,11 +8,6 @@ use Octfx\ScDataDumper\DocumentTypes\Contract\PropertyOverride\ShipSpawnDescript
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * Covers ShipSpawnDescriptionsValue::toArray wiring combat spawns to resolved ship
- * models. Each SpawnDescription_Ship carries positive + negative TAGS; toArray must
- * read both and append the resolved ship names per row via ShipPoolResolver.
- */
 final class ShipSpawnDescriptionsValueTest extends ScDataTestCase
 {
     private const CRIMINAL = 'a45f6533-982c-45dc-97ea-0166a3560617';
@@ -34,8 +29,6 @@ final class ShipSpawnDescriptionsValueTest extends ScDataTestCase
         self::assertCount(1, $rows);
         self::assertSame('Ship', $rows[0]['spawn_kind']);
         self::assertSame('Target', $rows[0]['group_name']);
-        // Alpha carries both selection tags and no Ninetails; Beta lacks VeryEasy,
-        // Gamma carries Ninetails.
         self::assertSame(
             [['className' => 'AEGS_ALPHA', 'name' => 'Aegis Alpha']],
             $rows[0]['ships'],

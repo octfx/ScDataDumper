@@ -81,16 +81,6 @@ final class Temperature extends BaseFormat
         return $filtered === [] ? null : $filtered;
     }
 
-    /**
-     * Produces:
-     * - CoolingThreshold: ItemResourceParams.MinCoolingTemperature
-     * - IrThreshold:      SignatureParams.MinimumTemperatureForIR
-     * - Overheat:         ItemResourceParams.OverheatWarningTemperature
-     * - Max:              ItemResourceParams.OverheatTemperature
-     * - Recovery:         ItemResourceParams.OverheatRecoveryTemperature
-     *
-     * Values are returned in Celsius
-     */
     private function calculateCTemperatures(?array $signatureParams, ?array $itemResourceParams): ?array
     {
         $out = ['Unit' => 'C'];
@@ -135,11 +125,6 @@ final class Temperature extends BaseFormat
         return array_find($arr, fn ($v, $k) => is_string($k) && strcasecmp($k, $key) === 0);
     }
 
-    /**
-     * Convert either Kelvin or Celsius-ish input to Celsius:
-     * - If value > 200, assume Kelvin and convert to Celsius
-     * - Else assume it is already Celsius
-     */
     private function tempToC(mixed $value): ?float
     {
         if ($value === null || $value === '') {

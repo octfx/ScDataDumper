@@ -18,9 +18,6 @@ use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
 final class VehicleSystemsContractTest extends ScDataTestCase
 {
-    // ------------------------------------------------------------------ //
-    //  1. Port identity contract -- Loadout entries must have identity fields
-    // ------------------------------------------------------------------ //
 
     public function test_loadout_entry_has_port_id(): void
     {
@@ -42,15 +39,11 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         $this->assertArrayHasKey('Loadout', $result);
 
         foreach ($this->flattenLoadout($result['Loadout']) as $port) {
-            // ParentPortId may be absent for top-level entries (null stripped by removeNullValuesPreservingEmptyArrays)
-            // Nested entries should have it set
             if (($port['ParentPortId'] ?? null) !== null) {
-                // Nested entry -- must have the key
                 self::assertArrayHasKey('ParentPortId', $port,
                     sprintf('Nested loadout entry "%s" must have a ParentPortId field', $port['HardpointName'] ?? '(unnamed)')
                 );
             }
-            // Top-level entries: ParentPortId is null, stripped by output processing -- acceptable
         }
     }
 
@@ -87,8 +80,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         $this->assertArrayHasKey('Loadout', $result);
 
         foreach ($result['Loadout'] as $topLevelPort) {
-            // ParentPortId is null for top-level entries, which gets stripped by
-            // removeNullValuesPreservingEmptyArrays. Accept either null or absent.
             $hasKey = array_key_exists('ParentPortId', $topLevelPort);
             $value = $topLevelPort['ParentPortId'] ?? null;
             self::assertTrue(
@@ -141,7 +132,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
 
         $this->assertArrayHasKey('Loadout', $result);
 
-        // For top-level entries, Path should contain one element: their own hardpoint name
         foreach ($result['Loadout'] as $topLevelPort) {
             $path = $topLevelPort['Path'] ?? null;
             self::assertIsArray($path, 'Path must be an array');
@@ -153,10 +143,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
             );
         }
     }
-
-    // ------------------------------------------------------------------ //
-    //  2. Systems object existence
-    // ------------------------------------------------------------------ //
 
     public function test_ship_output_contains_systems_key(): void
     {
@@ -176,10 +162,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
             'Systems must be an associative array keyed by system name'
         );
     }
-
-    // ------------------------------------------------------------------ //
-    //  3. All system keys present
-    // ------------------------------------------------------------------ //
 
     public function test_systems_contains_all_required_keys(): void
     {
@@ -211,10 +193,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         );
     }
 
-    // ------------------------------------------------------------------ //
-    //  4. System bucket shape -- each system has Summary and Ports
-    // ------------------------------------------------------------------ //
-
     public function test_each_system_has_summary_key(): void
     {
         $result = $this->produceMinimalShipOutput();
@@ -223,8 +201,7 @@ final class VehicleSystemsContractTest extends ScDataTestCase
 
         foreach (VehicleSystemKeys::ALL_KEYS as $systemKey) {
             self::assertArrayHasKey($systemKey, $result['Systems']);
-            // Summary may be absent when null (stripped by removeNullValuesPreservingEmptyArrays)
-            // or present with data when populated
+
             $hasSummary = array_key_exists('Summary', $result['Systems'][$systemKey]);
             $summaryIsNull = $result['Systems'][$systemKey]['Summary'] ?? null === null;
             self::assertTrue(
@@ -261,18 +238,12 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  5. Empty system shape
-    // ------------------------------------------------------------------ //
-
     public function test_empty_system_has_null_summary_and_empty_ports(): void
     {
         $result = $this->produceMinimalShipOutput();
 
         self::assertArrayHasKey('Systems', $result);
 
-        // Find at least one empty system and verify its shape.
-        // For a minimal ship with only a seat and a bed, many systems should be empty.
         $emptySystems = [];
         foreach (VehicleSystemKeys::ALL_KEYS as $systemKey) {
             $ports = $result['Systems'][$systemKey]['Ports'] ?? null;
@@ -286,18 +257,12 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         );
 
         foreach ($emptySystems as $systemKey) {
-            // Summary may be absent (null stripped by removeNullValuesPreservingEmptyArrays),
-            // null, or a zero-filled array from calculators that always produce output.
-            // Verify Ports is empty array.
             self::assertSame([], $result['Systems'][$systemKey]['Ports'],
                 sprintf('Empty system "%s" must have Ports === []', $systemKey)
             );
-            // Summary should be null, absent, or only contain zero/null values from
-            // calculators that always run (e.g. PropulsionSystemAggregator).
+
             $summaryValue = $result['Systems'][$systemKey]['Summary'] ?? null;
             if ($summaryValue !== null) {
-                // If a summary exists, it must be a calculator-produced zero-state
-                // (not meaningful data for a ship that doesn't have that system)
                 self::assertIsArray($summaryValue,
                     sprintf('Empty system "%s" Summary must be null or array, got %s', $systemKey, gettype($summaryValue))
                 );
@@ -305,32 +270,24 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  6. Port reference shape -- system port refs must have required fields
-    // ------------------------------------------------------------------ //
-
     public function test_system_port_references_have_required_fields(): void
     {
         $result = $this->produceShipOutputWithQuantumDrive();
 
         self::assertArrayHasKey('Systems', $result);
 
-        // QuantumDrives should have at least one port reference
         $qdPorts = $result['Systems']['QuantumDrives']['Ports'] ?? [];
         self::assertNotEmpty($qdPorts,
             'Ship with a quantum drive must have at least one port in Systems.QuantumDrives.Ports'
         );
 
         foreach ($qdPorts as $i => $portRef) {
-            // PortId and HardpointName must always be present (never null)
             $requiredNonNullable = ['PortId', 'HardpointName'];
             foreach ($requiredNonNullable as $field) {
                 self::assertArrayHasKey($field, $portRef,
                     sprintf('System port reference [%d] must have field "%s"', $i, $field)
                 );
             }
-            // Other fields in PORT_REF_KEYS may be absent when null
-            // (stripped by removeNullValuesPreservingEmptyArrays)
         }
     }
 
@@ -341,13 +298,11 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         self::assertArrayHasKey('Systems', $result);
         self::assertArrayHasKey('Loadout', $result);
 
-        // Build a set of all loadout PortIds
         $loadoutPortIds = [];
         foreach ($this->flattenLoadout($result['Loadout']) as $port) {
             $loadoutPortIds[$port['PortId']] = $port;
         }
 
-        // Every system port reference should resolve to exactly one loadout entry
         foreach (VehicleSystemKeys::ALL_KEYS as $systemKey) {
             $ports = $result['Systems'][$systemKey]['Ports'] ?? [];
             foreach ($ports as $i => $portRef) {
@@ -371,7 +326,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         self::assertNotEmpty($qdPorts);
 
         foreach ($qdPorts as $portRef) {
-            // Type should be normalized: "QuantumDrive" not "QuantumDrive.UNDEFINED"
             $type = $portRef['Type'] ?? null;
             self::assertNotNull($type);
             self::assertStringNotContainsString('.', $type ?? '',
@@ -380,13 +334,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  7. Semantic split assertions (skipped until implementation exists)
-    // ------------------------------------------------------------------ //
-
-    /**
-     * @see test_quantum_drives_jump_drives_and_quantum_fuel_tanks_are_separate
-     */
     public function test_quantum_drives_jump_drives_and_quantum_fuel_tanks_are_separate(): void
     {
         self::markTestSkipped(
@@ -394,14 +341,8 @@ final class VehicleSystemsContractTest extends ScDataTestCase
             .'Will be enabled when SystemsBuilder is implemented and real ship fixtures are available.'
         );
 
-        // Contract: QuantumDrives.Ports should contain the quantum drive port only.
-        // JumpDrives.Ports should contain the jump drive port (nested under QD) separately.
-        // QuantumFuelTanks.Ports should contain fuel tanks, not mixed into QuantumDrives.
     }
 
-    /**
-     * @see test_weapons_weapon_mounts_missile_racks_and_missiles_are_separate
-     */
     public function test_weapons_weapon_mounts_missile_racks_and_missiles_are_separate(): void
     {
         self::markTestSkipped(
@@ -409,15 +350,8 @@ final class VehicleSystemsContractTest extends ScDataTestCase
             .'Will be enabled when SystemsBuilder is implemented and real ship fixtures are available.'
         );
 
-        // Contract: Weapons contains WeaponGun ports only.
-        // WeaponMounts contains gimbal/mount ports, not weapons.
-        // MissileRacks contains missile launcher ports, not missiles.
-        // Missiles contains actual missile ports, not racks.
     }
 
-    /**
-     * @see test_turret_roots_dont_swallow_nested_weapons_and_mounts
-     */
     public function test_turret_roots_dont_swallow_nested_weapons_and_mounts(): void
     {
         self::markTestSkipped(
@@ -425,15 +359,8 @@ final class VehicleSystemsContractTest extends ScDataTestCase
             .'Will be enabled when SystemsBuilder is implemented and real ship fixtures are available.'
         );
 
-        // Contract: MannedTurrets contains turret root ports only.
-        // WeaponMounts contains nested gimbal/mount ports.
-        // Weapons contains the actual WeaponGun ports under those mounts.
-        // None of these buckets should be missing entries because turret roots "absorbed" them.
     }
 
-    /**
-     * @see test_duplicate_nested_hardpoint_names_resolve_correctly
-     */
     public function test_duplicate_nested_hardpoint_names_resolve_correctly(): void
     {
         self::markTestSkipped(
@@ -441,14 +368,7 @@ final class VehicleSystemsContractTest extends ScDataTestCase
             .'Will be enabled when SystemsBuilder is implemented and real ship fixtures are available.'
         );
 
-        // Contract: Two different ports with HardpointName="hardpoint_class_2" must have
-        // different PortId values and must both appear in the correct system buckets.
-        // No system reference should depend on HardpointName uniqueness.
     }
-
-    // ------------------------------------------------------------------ //
-    //  8. Summary presence for calculator-backed systems (skipped)
-    // ------------------------------------------------------------------ //
 
     public function test_quantum_drives_summary_exists_when_quantum_drive_present(): void
     {
@@ -457,8 +377,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
             .'Will be enabled when SystemsBuilder summary population is implemented.'
         );
 
-        // Contract: When QuantumDrives.Ports is non-empty, QuantumDrives.Summary must not be null.
-        // It should contain at least Speed and SpoolTime.
     }
 
     public function test_quantum_fuel_tanks_summary_has_capacity(): void
@@ -468,13 +386,7 @@ final class VehicleSystemsContractTest extends ScDataTestCase
             .'Will be enabled when SystemsBuilder summary population is implemented.'
         );
 
-        // Contract: QuantumFuelTanks.Summary must contain a Capacity field
-        // that is the sum of installed quantum fuel tank capacities.
     }
-
-    // ------------------------------------------------------------------ //
-    //  9. Backward compatibility -- existing top-level keys still present
-    // ------------------------------------------------------------------ //
 
     public function test_existing_top_level_summary_keys_remain(): void
     {
@@ -483,19 +395,8 @@ final class VehicleSystemsContractTest extends ScDataTestCase
             .'Will be enabled when real ship fixture integration tests are available.'
         );
 
-        // Contract: When using real ship data that produces these keys today,
-        // they must still be present after Systems is added (backward compat).
-        // Tested keys: QuantumTravel, Propulsion, FlightCharacteristics, Cooling, Power.
     }
 
-    // ------------------------------------------------------------------ //
-    //  Helper methods to produce ship output
-    // ------------------------------------------------------------------ //
-
-    /**
-     * Produce ship output with a minimal loadout (seat + bed).
-     * This should always work even before Systems implementation.
-     */
     private function produceMinimalShipOutput(): array
     {
         $this->setupMinimalShipServices();
@@ -513,9 +414,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         return $ship->toArray();
     }
 
-    /**
-     * Produce ship output with a quantum drive installed.
-     */
     private function produceShipOutputWithQuantumDrive(): array
     {
         $this->setupMinimalShipServices();
@@ -597,9 +495,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         );
     }
 
-    /**
-     * Minimal loadout: seat with nested bed, nothing else.
-     */
     private function makeMinimalLoadout(): array
     {
         return [[
@@ -648,9 +543,6 @@ final class VehicleSystemsContractTest extends ScDataTestCase
         ]];
     }
 
-    /**
-     * Loadout with quantum drive installed.
-     */
     private function makeLoadoutWithQuantumDrive(): array
     {
         return [[

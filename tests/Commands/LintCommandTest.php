@@ -34,6 +34,15 @@ final class LintCommandTest extends ScDataTestCase
 
         self::assertSame(0, $status, $output);
 
+        $withoutComment = str_replace("// Existing comment.\n", '', $baseline);
+
+        $this->writeFile('sample with spaces.php', $withoutComment);
+
+        [$status, $output] = $this->runInFixture(...$lint);
+
+        self::assertSame(0, $status, $output);
+        self::assertSame($withoutComment.PHP_EOL, file_get_contents($file));
+
         $padded = <<<'PHP'
         function padded(): string
         {
@@ -149,6 +158,39 @@ final class LintCommandTest extends ScDataTestCase
 
         self::assertSame(0, $status, $output);
         self::assertSame($baseline."\n\n".$padded.PHP_EOL, file_get_contents($file));
+    }
+
+    public function test_lint_flags_comments_when_a_symlink_becomes_a_php_file(): void
+    {
+        $baseline = <<<'PHP'
+        <?php
+
+        return 1;
+        PHP;
+
+        $target = $this->writeFile('target.php', $baseline);
+        $path = $this->tempDir.'/entry.php';
+
+        self::assertTrue(symlink($target, $path));
+
+        $this->commitFixture();
+
+        self::assertTrue(unlink($path));
+
+        $source = <<<'PHP'
+        <?php
+
+        // New comment.
+        return 1;
+        PHP;
+
+        $this->writeFile('entry.php', $source);
+
+        [$status, $output] = $this->runInFixture(...$this->fixerCommand('check'));
+
+        self::assertSame(8, $status, $output);
+        self::assertStringContainsString('ScDataDumper/no_new_comments', $output);
+        self::assertSame($source.PHP_EOL, file_get_contents($path));
     }
 
     private function commitFixture(): void

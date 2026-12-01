@@ -5,9 +5,6 @@ namespace Octfx\ScDataDumper\Formats\ScUnpacked;
 use Octfx\ScDataDumper\Formats\BaseFormat;
 use Octfx\ScDataDumper\Helper\Element;
 
-/**
- * Extracts turret movement characteristics (per-axis speeds, acceleration, limits, etc).
- */
 final class Turret extends BaseFormat
 {
     protected ?string $elementKey = 'Components/SCItemTurretParams';

@@ -18,7 +18,6 @@ final class Seat extends BaseFormat
         /** @var Element $seat */
         $seat = $this->get();
 
-        // Only treat a seat as ejecting when the block references an actual eject interaction.
         $hasEjection = $seat->get('ejection/SCItemSeatEjectParams/ejectionInteraction') !== null;
 
         $data = [

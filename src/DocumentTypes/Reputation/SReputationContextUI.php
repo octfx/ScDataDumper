@@ -83,7 +83,6 @@ final class SReputationContextUI extends RootDocument
             return $specific;
         }
 
-        // No faction-specific ladder
         if ($alliedScopeUuid !== null) {
             $key = strtolower($alliedScopeUuid);
 

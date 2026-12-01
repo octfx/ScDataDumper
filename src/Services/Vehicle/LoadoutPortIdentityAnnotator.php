@@ -4,14 +4,6 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Services\Vehicle;
 
-/**
- * Recursively annotates every Loadout entry with identity metadata:
- *
- *   PortId       - "loadout.<idx>[.loadout.<idx>...]"
- *   ParentPortId - parent's PortId (null for top-level)
- *   RootPortId   - top-level ancestor's PortId (== PortId for top-level)
- *   Path         - HardpointName values from root to this port
- */
 final class LoadoutPortIdentityAnnotator
 {
     public const string UNEXPORTED_SOURCE_PORT = '_sourcePort';

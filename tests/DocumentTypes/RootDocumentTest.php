@@ -13,10 +13,8 @@ final class RootDocumentTest extends TestCase
     {
         $tasks = $this->loadFixtureCarryableTasks();
 
-        // 7 XML children: 3 MoveToAnimate, 2 BespokeTake, 1 BespokePlace, 1 SetInteractionState.
         self::assertCount(7, $tasks);
 
-        // Repeated names aggregate into the numeric list, unique names stay keyed.
         self::assertSame(
             ['fragmentId' => 'Take', 'bForceExactPositioning' => 0.0],
             $tasks[0]

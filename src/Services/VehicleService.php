@@ -36,7 +36,6 @@ final class VehicleService extends BaseService
 
     private array $implementations = [];
 
-    // Avoid files containing tags
     private array $avoids = [
         'active1',
         'advocacy',
@@ -88,9 +87,7 @@ final class VehicleService extends BaseService
         'wreck',
     ];
 
-    // Avoid these file suffixes
     private array $avoidSuffixes = [
-        // '_rn',
         '_ac_engineer',
         '_cci2953',
         '_cinematic_only',
@@ -130,9 +127,6 @@ final class VehicleService extends BaseService
 
             return ! array_reduce($this->avoidSuffixes, static fn ($carry, $cur) => $carry || str_ends_with(strtolower($name), strtolower($cur)), false);
         });
-
-        // Testing
-        // $items = array_filter($items, static fn (string $path) => str_contains($path, 'aegs_avenger'));
 
         $this->vehicles = $items;
     }
@@ -320,7 +314,6 @@ final class VehicleService extends BaseService
         foreach ($iterator as $file) {
             if (
                 $file->isFile() && $file->getExtension() === 'xml'
-                // Modifications are not real vehicles + collides with vanduul stinger
                 && ! str_contains($file->getPathname(), DIRECTORY_SEPARATOR.'Modifications'.DIRECTORY_SEPARATOR)
             ) {
                 $parts = explode('/', $file->getBasename());

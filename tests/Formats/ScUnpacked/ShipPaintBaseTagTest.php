@@ -9,12 +9,6 @@ use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 
-/**
- * Base paint tag derivation from SubGeometry tags. CIG ships occasional
- * miscased tags (Constellation Mk V: "Paint_Constellation_Mk5_..." next to
- * "Paint_Constellation_mk5_Black_Red_Red"); a case-sensitive common prefix
- * collapses that hull's base to the Mk IV tag "Paint_Constellation".
- */
 final class ShipPaintBaseTagTest extends ScDataTestCase
 {
     #[DataProvider('provideTagSets')]
@@ -44,7 +38,6 @@ final class ShipPaintBaseTagTest extends ScDataTestCase
 
         yield 'mk5 hull with one miscased variant' => [$mk5Tags, 'Paint_Constellation_Mk5'];
 
-        // Tag order must not influence the derived casing.
         yield 'mk5 hull with the miscased variant first' => [
             ['Paint_Constellation_mk5_Black_Red_Red', ...array_slice($mk5Tags, 0, 6)],
             'Paint_Constellation_Mk5',

@@ -17,10 +17,6 @@ final class TurretControlMapperTest extends TestCase
 {
     use BuildsTestItems;
 
-    /**
-     * Ballista pattern: pilot seat directly controls a turret via WeaponController priority.
-     * The pilot seat has a WeaponController PriorityGroup with the turret's tag at exclusive_control.
-     */
     public function test_direct_pilot_turret_control(): void
     {
         $vehicle = $this->createVehicle(<<<'XML'
@@ -62,11 +58,6 @@ XML);
         self::assertContains('hardpoint_turret', $result);
     }
 
-    /**
-     * Carrack pattern: bridge right seat controls turret via shared controllableTag.
-     * Both the seat and the turret have controllableTags="passengerRightSeat".
-     * The seat has a WeaponController PriorityGroup for tag "passengerRightSeat".
-     */
     public function test_carrack_shared_tag_pattern(): void
     {
         $vehicle = $this->createVehicle(<<<'XML'
@@ -108,12 +99,6 @@ XML);
         self::assertContains('hardpoint_turret_remote_turret', $result);
     }
 
-    /**
-     * Hornet Mk II pattern: weapon controller bridges pilot seat tag to turret tag.
-     * Pilot seat has WeaponController priority for "pilotSeat".
-     * Weapon controller has controllableTags="pilotSeat" and maps "remote_turret" tag.
-     * Turret has controllableTags="remote_turret".
-     */
     public function test_weapon_controller_bridge(): void
     {
         $vehicle = $this->createVehicle(<<<'XML'
@@ -171,9 +156,6 @@ XML);
         self::assertContains('hardpoint_remote_turret', $result);
     }
 
-    /**
-     * Dedicated turret seat should NOT make the turret bridge-controllable.
-     */
     public function test_dedicated_turret_seat_not_bridge(): void
     {
         $vehicle = $this->createVehicle(<<<'XML'
@@ -217,9 +199,6 @@ XML);
         self::assertEmpty($result);
     }
 
-    /**
-     * A2 copilot pattern: copilot seat controls bottom turret.
-     */
     public function test_copilot_controls_turret(): void
     {
         $vehicle = $this->createVehicle(<<<'XML'
@@ -309,9 +288,6 @@ XML);
         self::assertSame([], $result);
     }
 
-    /**
-     * Reclaimer pattern: turret console seats on bridge control turrets.
-     */
     public function test_turret_console_controls_turret(): void
     {
         $vehicle = $this->createVehicle(<<<'XML'
@@ -369,9 +345,6 @@ XML);
         self::assertContains('hardpoint_rear_turret', $result);
     }
 
-    /**
-     * Mixed: some turrets are bridge-controllable, others are not.
-     */
     public function test_mixed_bridge_and_dedicated_turrets(): void
     {
         $vehicle = $this->createVehicle(<<<'XML'
@@ -438,9 +411,6 @@ XML);
         self::assertNotContains('hardpoint_manned_turret_tail', $result);
     }
 
-    /**
-     * Turret with no_control priority (value=0) should NOT be bridge-controllable.
-     */
     public function test_zero_priority_excludes_turret(): void
     {
         $vehicle = $this->createVehicle(<<<'XML'
@@ -482,9 +452,6 @@ XML);
         self::assertEmpty($result);
     }
 
-    /**
-     * Weapon controller in entity bridges pilot seat to turret tags (Paladin pattern).
-     */
     public function test_entity_weapon_controller_bridge(): void
     {
         $vehicle = $this->createVehicle(<<<'XML'
@@ -556,9 +523,6 @@ XML);
         self::assertContains('hardpoint_remote_turret_right', $result);
     }
 
-    /**
-     * WeaponDpsAggregator splits turret DPS based on turret control map.
-     */
     public function test_weapon_dps_aggregator_uses_turret_control_map(): void
     {
         $parts = [
@@ -608,16 +572,12 @@ XML);
         self::assertArrayNotHasKey('TurretDps', $weaponry);
         self::assertTrue($weaponry['Turrets'][0]['IsPilotSlaveable']);
 
-        // Individual weapons should carry UUID and inherit IsPilotSlaveable
         $weapons = $weaponry['Turrets'][0]['Weapons'];
         self::assertCount(1, $weapons);
         self::assertSame('Laser_S3_UUID', $weapons[0]['UUID']);
         self::assertTrue($weapons[0]['IsPilotSlaveable']);
     }
 
-    /**
-     * WeaponDpsAggregator leaves non-bridge turret DPS in TurretDps.
-     */
     public function test_weapon_dps_aggregator_non_bridge_turret_stays_separate(): void
     {
         $parts = [
@@ -652,7 +612,7 @@ XML);
             isVehicle: false,
             isGravlev: false,
             isSpaceship: true,
-            turretControlMap: [], // empty = no bridge-controllable turrets
+            turretControlMap: [],
         );
 
         $aggregator = new WeaponDpsAggregator(
@@ -665,7 +625,6 @@ XML);
         self::assertSame(420.0, $weaponry['TurretDps']);
         self::assertFalse($weaponry['Turrets'][0]['IsPilotSlaveable']);
 
-        // Individual weapons should carry UUID and inherit IsPilotSlaveable=false
         $weapons = $weaponry['Turrets'][0]['Weapons'];
         self::assertCount(1, $weapons);
         self::assertSame('Laser_S3_UUID', $weapons[0]['UUID']);

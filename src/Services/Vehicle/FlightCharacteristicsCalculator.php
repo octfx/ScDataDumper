@@ -4,26 +4,8 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 
 use Illuminate\Support\Arr;
 
-/**
- * Calculates flight characteristics for spacecraft
- *
- * Processes IFCS (Intelligent Flight Control System) parameters to calculate:
- * - Authoritative speed and angular rate values from IFCS
- * - Raw and boosted linear acceleration (derived from thrust + afterburner)
- * - Afterburner-derived angular boosts
- * - Timing calculations using IFCS speeds and thrust-derived acceleration
- * - Agility metrics
- */
 final class FlightCharacteristicsCalculator implements VehicleDataCalculator
 {
-    /**
-     * Calculate complete flight characteristics from IFCS data
-     *
-     * @param  array|null  $ifcsLoadoutEntry  Loadout entry containing IFCSParams
-     * @param  float  $mass  Ship mass in kg
-     * @param  array  $thrustCapacity  Thrust capacity array with Main, Retro, Vtol, Maneuvering keys
-     * @return array|null Flight characteristics array, or null if no IFCS data
-     */
     public function calculateCharacteristics(?array $ifcsLoadoutEntry, float $mass, array $thrustCapacity): ?array
     {
         if (! $ifcsLoadoutEntry || ! Arr::has($ifcsLoadoutEntry, 'Ifcs')) {
@@ -59,10 +41,7 @@ final class FlightCharacteristicsCalculator implements VehicleDataCalculator
         $accelerationBoosted = $this->applyMultipliers($accelerationRaw, $linearMultipliers);
         $flightCharacteristics = [
             'Ifcs' => $ifcs,
-            //            'AfterburnerMode' => $afterburnerMode,
             'Afterburner' => $afterburner,
-            //            'AfterburnerLegacy' => $afterburnerLegacy,
-            //            'AfterburnerNew' => $afterburnerNew,
             'Speeds' => $speeds,
             'AngularRates' => $angularRates,
             'AngularRatesBoosted' => $angularBoosted,
@@ -80,14 +59,6 @@ final class FlightCharacteristicsCalculator implements VehicleDataCalculator
         );
     }
 
-    /**
-     * Extract agility data from flight characteristics
-     *
-     * Creates a separate agility structure with rounded values
-     *
-     * @param  array  $flightCharacteristics  Flight characteristics array
-     * @return array Agility data array
-     */
     public function extractAgilityData(array $flightCharacteristics): array
     {
         $round3 = static fn ($value) => $value !== null ? round($value, 3) : null;
@@ -117,13 +88,6 @@ final class FlightCharacteristicsCalculator implements VehicleDataCalculator
         ];
     }
 
-    /**
-     * Calculate directional accelerations from thrust and mass
-     *
-     * @param  array  $thrustCapacity  Thrust capacity in Newtons
-     * @param  float  $mass  Ship mass in kg
-     * @return array Acceleration in m/s²
-     */
     private function calculateDirectionalAccelerations(array $thrustCapacity, float $mass): array
     {
         if ($mass <= 0) {
@@ -143,14 +107,6 @@ final class FlightCharacteristicsCalculator implements VehicleDataCalculator
         ];
     }
 
-    /**
-     * Calculate timing values (zero-to-speed transitions)
-     *
-     * @param  array  $speeds  Speed values from IFCS
-     * @param  array  $accelerationRaw  Raw acceleration values
-     * @param  array  $accelerationBoosted  Boosted acceleration values
-     * @return array Timing calculations
-     */
     private function calculateTimings(array $speeds, array $accelerationRaw, array $accelerationBoosted): array
     {
         $scmSpeed = $speeds['Scm'] ?? 0;
@@ -184,10 +140,6 @@ final class FlightCharacteristicsCalculator implements VehicleDataCalculator
         $afterburnerNew = Arr::get($ifcs, 'AfterburnerNew');
         $afterburner = Arr::get($ifcs, 'Afterburner');
 
-        //        if (is_array($afterburnerNew) && $afterburnerNew !== []) {
-        //            return ['AfterburnerNew', $afterburnerNew, $afterburner, $afterburnerNew];
-        //        }
-
         if (is_array($afterburner) && $afterburner !== []) {
             return ['Afterburner', $afterburner, $afterburner, $afterburnerNew];
         }
@@ -209,9 +161,6 @@ final class FlightCharacteristicsCalculator implements VehicleDataCalculator
         ];
     }
 
-    /**
-     * Extract linear acceleration multipliers from afterburner data
-     */
     private function extractLinearMultipliers(array $afterburner): array
     {
         $pos = Arr::get($afterburner, 'AccelerationMultiplierPositive', []);

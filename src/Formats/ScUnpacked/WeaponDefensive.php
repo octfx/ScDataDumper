@@ -8,9 +8,6 @@ use Octfx\ScDataDumper\Formats\BaseFormat;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 
-/**
- * Extracts countermeasure launcher data (WeaponDefensive) such as signatures and ammo info.
- */
 final class WeaponDefensive extends BaseFormat
 {
     protected ?string $elementKey = 'Components/SAttachableComponentParams/AttachDef@Type';

@@ -275,15 +275,6 @@ final class RelayNetwork extends BaseFormat
         }
     }
 
-    /**
-     * Count fuse slots for a relay from its loadout entry.
-     *
-     * Strategy 1: Count ports named "$slot_fuse_*" in the installed item's port list.
-     * Strategy 2: Parse the relay class name (e.g. "RELAY_1slot" -> 1).
-     *
-     * @param  array|null  $loadoutEntry  Raw loadout entry for the relay
-     * @param  string|null  $className  Relay entity class name (e.g. "RELAY_1slot")
-     */
     private function countFuseSlots(?array $loadoutEntry, ?string $className): int
     {
         if ($loadoutEntry !== null) {

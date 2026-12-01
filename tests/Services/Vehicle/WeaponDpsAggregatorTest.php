@@ -109,7 +109,6 @@ final class WeaponDpsAggregatorTest extends TestCase
     public function test_turret_weapons_grouped_by_hardpoint(): void
     {
         $parts = [
-            // Turret base
             [
                 'Name' => 'hardpoint_remote_turret_top',
                 'Port' => [
@@ -117,7 +116,6 @@ final class WeaponDpsAggregatorTest extends TestCase
                     'InstalledItem' => $this->makeItem('TurretBase.RemoteTurret'),
                 ],
                 'Parts' => [
-                    // Gimbal left with weapon
                     [
                         'Name' => 'turret_left',
                         'Port' => [
@@ -125,7 +123,7 @@ final class WeaponDpsAggregatorTest extends TestCase
                             'InstalledItem' => $this->makeItem(
                                 'Turret.GunTurret',
                                 [
-                                    'Weapon' => null, // gimbal has no weapon damage
+                                    'Weapon' => null,
                                 ]
                             ),
                             'InstalledItem' => array_merge(
@@ -151,7 +149,6 @@ final class WeaponDpsAggregatorTest extends TestCase
         $result = $aggregator->calculate($this->makeContext($parts));
         $weaponry = $result['Weaponry'];
 
-        // The weapon should be detected as being inside the turret
         self::assertArrayHasKey('Turrets', $weaponry);
         self::assertCount(1, $weaponry['Turrets']);
         self::assertSame('hardpoint_remote_turret_top', $weaponry['Turrets'][0]['HardpointName']);
@@ -332,7 +329,6 @@ final class WeaponDpsAggregatorTest extends TestCase
                         [
                             'stdItem' => [
                                 'Ports' => [
-                                    // WeaponController sub-port containing the actual gun
                                     [
                                         'PortName' => 'weapon_controller',
                                         'InstalledItem' => array_merge(
@@ -370,7 +366,6 @@ final class WeaponDpsAggregatorTest extends TestCase
 
     public function test_remote_turret_detected_by_port_category(): void
     {
-        // A2-style remote turret: Turret.GunTurret item with port category 'Remote turrets'
         $parts = [
             [
                 'Name' => 'hardpoint_forward_left_remote_turret',

@@ -19,10 +19,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         $this->calculator = new FlightCharacteristicsCalculator;
     }
 
-    // ------------------------------------------------------------------ //
-    //  canCalculate                                                       //
-    // ------------------------------------------------------------------ //
-
     public function test_can_calculate_returns_true_for_spaceship(): void
     {
         $context = $this->makeContext(isSpaceship: true);
@@ -44,10 +40,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         self::assertFalse($this->calculator->canCalculate($context));
     }
 
-    // ------------------------------------------------------------------ //
-    //  calculateCharacteristics: null / missing IFCS                      //
-    // ------------------------------------------------------------------ //
-
     public function test_returns_null_when_ifcs_entry_is_null(): void
     {
         $result = $this->calculator->calculateCharacteristics(null, 50000, $this->makeThrust());
@@ -61,10 +53,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
 
         self::assertNull($result);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Speed extraction                                                   //
-    // ------------------------------------------------------------------ //
 
     public function test_extracts_scm_and_max_speeds(): void
     {
@@ -82,10 +70,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         self::assertSame(200.0, $result['Speeds']['BoostBackward']);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Angular rates                                                      //
-    // ------------------------------------------------------------------ //
-
     public function test_extracts_angular_rates(): void
     {
         $result = $this->calculateDefault();
@@ -99,7 +83,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
     {
         $result = $this->calculateDefault();
 
-        // Pitch 45 * 1.5 = 67.5, Yaw 45 * 1.5 = 67.5, Roll 90 * 2.0 = 180.0
         self::assertEquals(67.5, $result['AngularRatesBoosted']['Pitch']);
         self::assertEquals(67.5, $result['AngularRatesBoosted']['Yaw']);
         self::assertEquals(180.0, $result['AngularRatesBoosted']['Roll']);
@@ -115,13 +98,8 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         self::assertNull($result['AngularRatesBoosted']['Roll']);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Directional acceleration                                           //
-    // ------------------------------------------------------------------ //
-
     public function test_acceleration_main_equals_thrust_over_mass(): void
     {
-        // 500,000 N / 50,000 kg = 10.0 m/s²
         $result = $this->calculateDefault();
 
         self::assertEquals(10.0, $result['Acceleration']['Raw']['Main']);
@@ -129,7 +107,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
 
     public function test_acceleration_retro_equals_retro_thrust_over_mass(): void
     {
-        // 250,000 N / 50,000 kg = 5.0 m/s²
         $result = $this->calculateDefault();
 
         self::assertEquals(5.0, $result['Acceleration']['Raw']['Retro']);
@@ -137,7 +114,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
 
     public function test_acceleration_maneuver_uses_maneuvering_key(): void
     {
-        // 100,000 N / 50,000 kg = 2.0 m/s²
         $result = $this->calculateDefault();
 
         self::assertEquals(2.0, $result['Acceleration']['Raw']['Maneuver']);
@@ -148,7 +124,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         $thrust = $this->makeThrust(vtol: 75000);
         $result = $this->calculator->calculateCharacteristics($this->makeIfcs(), 50000, $thrust);
 
-        // 75,000 / 50,000 = 1.5
         self::assertEquals(1.5, $result['Acceleration']['Raw']['Vtol']);
     }
 
@@ -166,14 +141,9 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
     {
         $result = $this->calculator->calculateCharacteristics($this->makeIfcs(), 50000, []);
 
-        // round(0/50000) returns 0.0 (float)
         self::assertSame(0.0, $result['Acceleration']['Raw']['Main']);
         self::assertSame(0.0, $result['Acceleration']['Raw']['Retro']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Afterburner resolution                                             //
-    // ------------------------------------------------------------------ //
 
     public function test_afterburner_legacy_preferred_when_present(): void
     {
@@ -182,13 +152,11 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         ]);
         $result = $this->calculator->calculateCharacteristics($ifcs, 50000, $this->makeThrust());
 
-        // AngularRatesBoosted should reflect the multiplier
-        self::assertEquals(90.0, $result['AngularRatesBoosted']['Pitch']); // 45 * 2.0
+        self::assertEquals(90.0, $result['AngularRatesBoosted']['Pitch']);
     }
 
     public function test_afterburner_empty_when_neither_present(): void
     {
-        // Explicitly set Afterburner to null in the IFCs data to test no-afterburner path
         $ifcs = [
             'Ifcs' => [
                 'ScmSpeed' => 220,
@@ -203,34 +171,21 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         ];
         $result = $this->calculator->calculateCharacteristics($ifcs, 50000, $this->makeThrust());
 
-        // With no afterburner (null), resolveAfterburner returns [null, [], null, null]
-        // Multipliers default to 1.0, so boosted = raw
-        self::assertEquals(45.0, $result['AngularRatesBoosted']['Pitch']); // 45 * 1.0
+        self::assertEquals(45.0, $result['AngularRatesBoosted']['Pitch']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Boosted acceleration                                               //
-    // ------------------------------------------------------------------ //
 
     public function test_boosted_acceleration_applies_linear_multipliers(): void
     {
         $result = $this->calculateDefault();
 
-        // Raw Main = 10.0, multiplier positive.y = 2.0 -> Boosted Main = 20.0
         self::assertEquals(20.0, $result['Acceleration']['Boosted']['Main']);
-        // Raw Retro = 5.0, multiplier negative.y = 1.8 -> Boosted Retro = 9.0
         self::assertEquals(9.0, $result['Acceleration']['Boosted']['Retro']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Timing                                                             //
-    // ------------------------------------------------------------------ //
 
     public function test_timing_zero_to_scm(): void
     {
         $result = $this->calculateDefault();
 
-        // 220 / 10.0 = 22.0
         self::assertEquals(22.0, $result['Timing']['ZeroToScm']);
     }
 
@@ -238,7 +193,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
     {
         $result = $this->calculateDefault();
 
-        // 1100 / 10.0 = 110.0
         self::assertEquals(110.0, $result['Timing']['ZeroToMax']);
     }
 
@@ -246,7 +200,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
     {
         $result = $this->calculateDefault();
 
-        // 220 / 5.0 = 44.0
         self::assertEquals(44.0, $result['Timing']['ScmToZero']);
     }
 
@@ -254,7 +207,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
     {
         $result = $this->calculateDefault();
 
-        // 1100 / 5.0 = 220.0
         self::assertEquals(220.0, $result['Timing']['MaxToZero']);
     }
 
@@ -262,7 +214,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
     {
         $result = $this->calculateDefault();
 
-        // 600 / 20.0 (boosted main) = 30.0
         self::assertEquals(30.0, $result['Timing']['ZeroToBoostForward']);
     }
 
@@ -283,10 +234,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         self::assertNull($result['Timing']['ZeroToBoostForward']);
         self::assertNull($result['Timing']['ZeroToBoostBackward']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Agility extraction                                                 //
-    // ------------------------------------------------------------------ //
 
     public function test_extract_agility_rounds_to_3_decimals(): void
     {
@@ -309,36 +256,23 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         self::assertNull($agility['pitch_boosted']);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Full integration                                                   //
-    // ------------------------------------------------------------------ //
-
     public function test_full_calculation_with_known_values(): void
     {
         $result = $this->calculateDefault();
 
         self::assertNotNull($result);
-        // Speeds
         self::assertSame(220.0, $result['Speeds']['Scm']);
         self::assertSame(1100.0, $result['Speeds']['Max']);
-        // Raw acceleration: thrust/mass
         self::assertEquals(10.0, $result['Acceleration']['Raw']['Main']);
         self::assertEquals(5.0, $result['Acceleration']['Raw']['Retro']);
         self::assertEquals(2.0, $result['Acceleration']['Raw']['Maneuver']);
-        // Boosted: raw * multiplier
         self::assertEquals(20.0, $result['Acceleration']['Boosted']['Main']);
         self::assertEquals(9.0, $result['Acceleration']['Boosted']['Retro']);
-        // Angular boosted
         self::assertEquals(67.5, $result['AngularRatesBoosted']['Pitch']);
         self::assertEquals(180.0, $result['AngularRatesBoosted']['Roll']);
-        // Timing
         self::assertEquals(22.0, $result['Timing']['ZeroToScm']);
         self::assertEquals(110.0, $result['Timing']['ZeroToMax']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  calculate (VehicleDataContext)                                     //
-    // ------------------------------------------------------------------ //
 
     public function test_calculate_returns_empty_for_non_spaceship(): void
     {
@@ -364,10 +298,6 @@ final class FlightCharacteristicsCalculatorTest extends TestCase
         self::assertArrayHasKey('Agility', $result);
         self::assertSame(220.0, $result['FlightCharacteristics']['Speeds']['Scm']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Helpers                                                            //
-    // ------------------------------------------------------------------ //
 
     private function calculateDefault(): array
     {

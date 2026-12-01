@@ -9,7 +9,6 @@ use Octfx\ScDataDumper\Services\ServiceFactory;
 
 final class MountingPositionBuilder
 {
-    // Countermeasure launchers stay in the regular loadout, not positions or payload.
     private const TYPES = [
         'weapongun' => 'Fixed', 'weaponmount' => 'Fixed',
         'turret' => 'Turret', 'turretbase' => 'Turret', 'utilityturret' => 'Turret',
@@ -92,7 +91,6 @@ final class MountingPositionBuilder
             $mount = null;
         }
 
-        // Hull extensions host their own ports rather than carrying those assemblies as payload.
         $extendsHull = in_array($type, ['attachedpart.undefined', 'container.cargo', 'module.undefined'], true);
 
         if ($extendsHull) {
@@ -105,7 +103,6 @@ final class MountingPositionBuilder
             return;
         }
 
-        // Locked empty slots can be inherited from another variant. Keep established legacy coverage.
         if (! isset($port['InstalledItem']) && ($port['Uneditable'] ?? false)
             && ! isset($legacyIdentities[$this->legacyIdentity($name, $entry['PartName'] ?? null, $entry['ClassName'] ?? null)])) {
             return;
@@ -125,7 +122,6 @@ final class MountingPositionBuilder
                 $mount = null;
                 $role = null;
             } elseif ($type === 'turret.ballturret' && $assembly !== null && ! $assembly->hasTurretParameters()) {
-                // Ball-turret attachment compatibility is also used by fixed adapters and caps.
                 $mount = $assembly->hasFixedWeaponMountGeometry() ? 'Fixed' : null;
                 $role = null;
             }
@@ -198,7 +194,6 @@ final class MountingPositionBuilder
         $installed = $port['InstalledItem'] ?? null;
         $type = (new ItemTypeResolver)->resolveSemanticType($installed);
 
-        // Match the aggregator's hull-port context; nested items do not get their parent's category.
         if (WeaponDpsAggregator::isTurretBaseType($type, $isHullPort ? $port : ($port['Port'] ?? null))) {
             $ids[$entry['HardpointName'] ?? null][] = $entry['PortId'];
         }

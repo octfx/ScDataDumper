@@ -5,11 +5,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
-/**
- * Finds item ports in parts and items matching predicates
- *
- * Provides unified recursive search across parts hierarchies and installed items.
- */
 final class PortFinder
 {
     /**
@@ -34,7 +29,6 @@ final class PortFinder
                     continue;
                 }
 
-                // Search in installed item
                 if (isset($part['Port']['InstalledItem'])) {
                     $results = $results->merge(
                         $this->findInItem($part['Port']['InstalledItem'], $predicate, $stop)
@@ -42,7 +36,6 @@ final class PortFinder
                 }
             }
 
-            // Search child parts
             if (isset($part['Parts'])) {
                 $results = $results->merge($this->findInParts($part['Parts'], $predicate, $stop));
             }

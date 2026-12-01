@@ -4,12 +4,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 
 use Octfx\ScDataDumper\DocumentTypes\VehicleDefinition;
 
-/**
- * Context object containing all input data for vehicle calculators
- *
- * Immutable value object that passes data between calculators and the orchestrator.
- * Includes intermediate results from previous calculators for dependency resolution.
- */
 final readonly class VehicleDataContext
 {
     /**
@@ -43,12 +37,6 @@ final readonly class VehicleDataContext
         public array $socpakObjects = [],
     ) {}
 
-    /**
-     * Create a new context with updated intermediate results
-     *
-     * @param  array  $intermediateResults  New intermediate results to merge
-     * @return self New context instance with updated results
-     */
     public function withIntermediateResults(array $intermediateResults): self
     {
         return new self(

@@ -18,15 +18,8 @@ class Element
     use NormalizesValues;
     use XmlAccess;
 
-    /**
-     * Tracks which DOMNodes have already been initialized.
-     * WeakMap is used so entries are freed when the DOMDocument is discarded.
-     */
     protected static ?WeakMap $initialized = null;
 
-    /**
-     * Shared DOMXPath per DOMDocument
-     */
     private static ?WeakMap $xPathCache = null;
 
     public function __construct(protected readonly DOMNode $node)
@@ -47,9 +40,6 @@ class Element
         return $this->node->ownerDocument ?? $this->node;
     }
 
-    /**
-     * Adds the current node path to the list of processed nodes
-     */
     public function initialize(DOMDocument $document): void
     {
         self::$initialized ??= new WeakMap;
@@ -61,13 +51,6 @@ class Element
         return $this->node;
     }
 
-    /**
-     * Appends `$import` after `$this->node`
-     *
-     * @param  string|null  $elementName  Optional XML Tag name that holds the content of $import
-     *                                    This is useful when importing whole XML files as without this argument the root tag of the imported document is used.
-     *                                    For manufacturers this would be (example) `<Manufacturer.APAR>` instead of `<Manufacturer>`
-     */
     protected function appendNode(DOMDocument|DOMNode $document, ?DOMDocument $import, ?string $elementName = null): void
     {
         if (! $import) {
@@ -117,9 +100,6 @@ class Element
         }
     }
 
-    /**
-     * Turns Element Attributes into an array
-     */
     public function attributesToArray(?array $ignore = [], ?bool $pascalCase = false): array
     {
         $attributes = [];
@@ -144,7 +124,6 @@ class Element
                 if (is_numeric($value)) {
                     $attributes[$name] = (float) $value;
                 } elseif (str_starts_with((string) $value, '@')) {
-                    // Someone accidentally put the description in the name attribute
                     if ($name === 'Name' && str_contains($value, '_Desc_')) {
                         $value = str_replace('_Desc_', '_Name_', $value);
                     }
@@ -160,12 +139,6 @@ class Element
         return $attributes;
     }
 
-    /**
-     * Checks if a child element or attribute exists relative to this element.
-     *
-     * @param  string  $key  XPath-like path scoped to this element (e.g. 'child/grandchild@attr')
-     * @param  string|null  $elementName  Expected element name; defaults to the last segment of $key
-     */
     public function has(string $key, ?string $elementName = null): bool
     {
         if (str_contains($key, '.')) {
@@ -214,9 +187,6 @@ class Element
         }
     }
 
-    /**
-     * Checks if the current node has already been processed
-     */
     protected function isInitialized(): bool
     {
         return self::$initialized?->offsetExists($this->node) ?? false;

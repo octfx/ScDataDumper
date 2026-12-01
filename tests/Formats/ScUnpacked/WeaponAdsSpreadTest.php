@@ -8,24 +8,12 @@ use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\Formats\ScUnpacked\Weapon;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * ADS spread: aimAction aimModifier weaponStats spreadModifier holds the aim
- * multipliers as ATTRIBUTES on a self-closing element (klwe_pistol_energy_01.xml
- * line 1517). extractAdsSpread must read them via '@' queries and must apply
- * them to the hip-fire spread keys 'Minimum'/'Maximum' returned by extractSpread.
- */
 final class WeaponAdsSpreadTest extends ScDataTestCase
 {
     private const string WEAPON_UUID = 'aaaaaaaa-0000-0000-0000-000000000010';
 
     private const string WEAPON_CLASS = 'TEST_ADS_WEAPON';
 
-    /**
-     * Klwe pistol shape: hip-fire spread plus an aim modifier under
-     * aimAction/SWeaponActionAimSimpleParams.
-     *
-     * @param  string  $weaponStatsModifier  XML inserted into <weaponStats>
-     */
     private function writeWeapon(string $weaponStatsModifier): string
     {
         $class = self::WEAPON_CLASS;
@@ -101,7 +89,7 @@ final class WeaponAdsSpreadTest extends ScDataTestCase
             ['Minimum' => 0.08, 'Maximum' => 2.94, 'FirstAttack' => 1.24, 'Attack' => 1.24, 'Decay' => 3.0],
             $mode['Spread']
         );
-        // Fully accurate when aimed: every multiplier is applied, none may default to 1.0.
+
         self::assertSame(
             ['Minimum' => 0.0, 'Maximum' => 0.0, 'FirstAttack' => 0.0, 'Attack' => 0.0, 'Decay' => 0.0],
             $mode['AdsSpread']

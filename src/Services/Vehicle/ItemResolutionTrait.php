@@ -18,9 +18,6 @@ trait ItemResolutionTrait
 
     private array $itemCache = [];
 
-    /**
-     * Resolve an item by reference UUID or class name.
-     */
     private function resolveItem(?string $classReference, ?string $className): ?EntityClassDefinition
     {
         $cacheKey = serialize([$this->itemService->isReferenceHydrationEnabled(), $classReference, $className]);
@@ -31,22 +28,16 @@ trait ItemResolutionTrait
 
         $entity = null;
 
-        // Try by reference first
         if (! empty($classReference) && $classReference !== self::NULL_UUID) {
             $entity = $this->itemService->getByReference($classReference);
         }
 
-        // Fall back to class name. Some legacy loadout sources populate entityClassReference
-        // with a class name instead of a UUID.
         if ($entity === null && ! empty($className)) {
             $entity = $this->itemService->getByClassName($className);
         } elseif ($entity === null && ! empty($classReference) && $classReference !== self::NULL_UUID) {
             $entity = $this->itemService->getByClassName($classReference);
         }
 
-        // Loadout entries may point at non-item entities (e.g. UI screen props like "16x9_Screen"
-        // installed on showroom "_display" vehicles). Those have no SAttachableComponentParams and
-        // cannot be formatted as ScUnpacked items, so treat them as unresolved.
         if ($entity !== null && $entity->getAttachDef() === null) {
             return null;
         }
@@ -58,9 +49,6 @@ trait ItemResolutionTrait
         return $entity;
     }
 
-    /**
-     * Find a loadout entry by port name (case-insensitive).
-     */
     private function findLoadoutEntry(?string $portName, array $loadoutEntries): ?array
     {
         if ($portName === null) {

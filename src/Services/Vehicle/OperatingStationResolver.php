@@ -21,7 +21,6 @@ final class OperatingStationResolver
 
             foreach ($this->mountStations($mount, $index) as $station) {
                 if ($station !== null) {
-                    // A later rule can replace the label without moving the seat.
                     $stationsByPort[$portId][$station['SeatPortId']] = $station;
                 }
             }
@@ -44,7 +43,6 @@ final class OperatingStationResolver
 
         foreach ($loadout as $entry) {
             $installed[$entry['HardpointName'] ?? ''][] = $entry;
-            // An unbound seat or controller still counts against uniqueness.
             $root = $this->typeRoot($entry);
             $installedCounts[$root] = ($installedCounts[$root] ?? 0) + 1;
         }
@@ -212,7 +210,6 @@ final class OperatingStationResolver
             return [];
         }
 
-        // A strictly literal observe-only seat cannot compete for the default missile route; any other claim still blocks it.
         $operators = $this->potentialOperators($index['seats'], 'missilecontroller');
 
         if (count($operators) === 1) {
@@ -226,10 +223,7 @@ final class OperatingStationResolver
             return [];
         }
 
-        // Numeric and shared claims need complete evidence before the join: unbound seats or missile
-        // controllers, and bound claims from non-seat ports, all stay unresolved.
         if (count($operators) === 2 && $this->missileEvidenceComplete($index, $operators)) {
-            // Shared claim: the default pilot plus one copilot with a flat positive numeric default (Hammerhead pattern).
             $pilots = array_filter($operators, fn (array $seat) => $this->isPilot($seat)
                 && $this->defaultGroup($seat['User']['missilecontroller']));
             $copilots = array_filter($operators, fn (array $seat) => $this->isCopilot($seat)
@@ -265,7 +259,6 @@ final class OperatingStationResolver
         $pilots = array_filter($index['seats'], fn (array $seat) => ($this->isPilot($seat)
             && ($tag === '' || strtolower($seat['Tag']) === $tag)
             && $this->defaultGroup($seat['User']['weaponcontroller'] ?? []))
-            // Sole-bound-seat restriction is verified for the Stingray's single human role and guards the tag-mismatch route only.
             || (count($index['seats']) === 1 && $tag !== '' && $this->isPilot($seat)
                 && $this->exclusive($seat['User']['weaponcontroller'] ?? [], $tag)));
 
@@ -311,7 +304,6 @@ final class OperatingStationResolver
             return $mount['Tag'] !== '' && $this->exclusive($seat['User']['salvagecontroller'] ?? [], strtolower($mount['Tag']));
         }
 
-        // A weapon controller can aim a utility mount without granting use of its tool.
         return $this->hasPayloadType($mount['Entry'], 'weapongun')
             || $this->hasPayloadType($mount['Entry'], 'missile') || $this->hasPayloadType($mount['Entry'], 'bomb')
             || ($direct && array_any(['weaponmining', 'tractorbeam', 'towingbeam', 'toolarm'],
@@ -360,7 +352,6 @@ final class OperatingStationResolver
 
         $tool = array_values($tools)[0];
 
-        // Require the same seat and target tag so either interpretation of Condition_Tag identifies this station.
         return $this->exclusive(array_values($aim)[0]['Usable']['turret'] ?? [], $tag)
             && ($tool['RemoteViewUse']['tractorbeam'] ?? []) === [$tag]
             && ! isset($tool['Usable']['tractorbeam']);
@@ -396,7 +387,6 @@ final class OperatingStationResolver
             || strcasecmp($seat['Tag'], 'copilot_seat') === 0;
     }
 
-    /** A single strictly well-formed group whose only claim is a positive numeric defaultPriority. */
     private function strictNumericDefault(array $groups): bool
     {
         return count($groups) === 1 && ($groups[0]['WellFormed'] ?? false)
@@ -409,12 +399,6 @@ final class OperatingStationResolver
         return in_array(strtolower($entry['Type'] ?? ''), ['turret.pdcturret', 'turret.missileturret', 'turretbase.unmanned'], true);
     }
 
-    /**
-     * Redeemer wing-gun pattern: the mount carries the pilot's physical seat tag and the default
-     * weapon group, while a differently tagged controller supplies the bare default Turret/WeaponGun
-     * groups and the pilot alone holds that controller tag exclusively. Every other installed
-     * weapon controller must keep strictly tag-scoped claims; any default or mount-tag claim competes.
-     */
     private function differentlyTaggedPilotStation(array $mount, array $index, string $tag): ?array
     {
         $controllers = $index['controllers'];
@@ -451,7 +435,6 @@ final class OperatingStationResolver
         }
 
         $pilot = array_values($pilots)[0];
-        // Any WeaponController claim competes unless its single well-formed group denies both tags outright.
         $competes = fn (array $seat) => $seat !== $pilot && isset($seat['User']['weaponcontroller'])
             && ! ($this->strictlyDeniesTag($seat['User']['weaponcontroller'], $tag)
                 && $this->strictlyDeniesTag($seat['User']['weaponcontroller'], $controllerTag));
@@ -478,7 +461,6 @@ final class OperatingStationResolver
                 }
 
                 if (($group['Priorities'] ?? []) === []) {
-                    // Flat groups must deny outright; bare, numeric or symbolic defaults compete for the default group.
                     if (! in_array($group['DefaultPriority'], ['no_control', 'observe_only'], true)) {
                         return false;
                     }
@@ -555,8 +537,6 @@ final class OperatingStationResolver
             return null;
         }
 
-        // Every bound salvage controller with a numeric, default, conditional, unknown-shape or missing-record action claim competes.
-        // A conditional claim always competes, even when the unconditional group flatly denies the tag.
         $claimants = array_filter($salvageControllers, fn (array $port) => ($port['RemoteViewUse'][$action] ?? []) !== []
             || (isset($port['Usable'][$action]) && (! $this->strictlyDeniesTag($port['Usable'][$action], $tag) || ! $this->hasResolvableEntryRecord($port['Entry']))));
 
@@ -686,7 +666,6 @@ final class OperatingStationResolver
 
     private function hasInstalledPayload(array $entry, string $type): bool
     {
-        // The installed ancestor chain must resolve to real records; a typed node under an unresolved ancestor is not proof.
         if (! $this->hasResolvableEntryRecord($entry)) {
             return false;
         }

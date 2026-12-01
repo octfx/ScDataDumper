@@ -9,27 +9,6 @@ use Octfx\ScDataDumper\DocumentTypes\VehicleDefinition;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 
-/**
- * Extracts the seat-to-turret control chain from vehicle implementation scripts
- * and spaceship entity definitions.
- *
- * Determines which turrets are "bridge-controllable" - i.e. controllable from
- * any cockpit/bridge position (pilot, copilot, bridge console, bridge turret seat)
- * rather than only from a dedicated turret seat.
- *
- * The control chain is defined in the vehicle implementation script XML:
- *
- *   Seat ControllerDef > UserDef > PriorityGroups > PriorityGroup(itemType="WeaponController")
- *     -> tags tag="X" -> Priority value > 0  (seat can control tag X)
- *
- *   Turret ControllerDef controllableTags="X"  (turret is controlled by tag X)
- *
- *   WeaponController ControllerDef controllableTags="Y" > UsableDef > PriorityGroups
- *     -> PriorityGroup > tags tag="Z"  (controller bridges tag Y -> tag Z)
- *
- * Priority values can be numeric ("100", "50") or string ("exclusive_control").
- * Any non-zero, non-"no_control" value means the seat can control that tag.
- */
 final class TurretControlMapper
 {
     /**
@@ -170,7 +149,6 @@ final class TurretControlMapper
                 && $this->grants($controller['Usable'][$turret['Type']] ?? [], $turret['Tag']);
         }
 
-        // The Nomad's default tractor groups scope the installed salvage controller and turret to one seat tag.
         return $seat['Tag'] === $controller['Tag'] && $controller['Tag'] === $turret['Tag']
             && array_any($seatGroups, static fn (array $group) => $group['DefaultOnly'])
             && array_any($controller['Usable']['tractorbeam'] ?? [], static fn (array $group) => $group['DefaultOnly'])
@@ -199,13 +177,11 @@ final class TurretControlMapper
             'weaponControllers' => [],
         ];
 
-        // 1. Walk the vehicle implementation script
         $parts = $vehicle->get('Parts');
         if ($parts !== null) {
             $this->walkPartsForControlChain($parts, $chain, isUnderTurret: false);
         }
 
-        // 2. Walk the spaceship entity for weapon controller bridge data (Paladin pattern)
         if ($entity !== null) {
             $this->extractEntityControlChain($entity, $chain);
         }
@@ -213,9 +189,6 @@ final class TurretControlMapper
         return $chain;
     }
 
-    /**
-     * Recursively walk Parts to extract control chain data.
-     */
     private function walkPartsForControlChain(Element $partsContainer, array &$chain, bool $isUnderTurret): void
     {
         foreach ($partsContainer->children() as $part) {
@@ -233,7 +206,6 @@ final class TurretControlMapper
                 $this->extractPortControlData($itemPort, $partNameStr, $childIsUnderTurret, $chain);
             }
 
-            // Recurse into child parts
             $childParts = $part->get('./Parts');
             if ($childParts !== null) {
                 $this->walkPartsForControlChain($childParts, $chain, $childIsUnderTurret);
@@ -241,15 +213,10 @@ final class TurretControlMapper
         }
     }
 
-    /**
-     * Check if a part is a turret hardpoint by name or port type.
-     * Used to track whether child seats are "under a turret" (dedicated).
-     */
     private function isTurretPart(string $partName, Element $part): bool
     {
         $lower = strtolower($partName);
 
-        // Named turret hardpoints (but not console seats or seats)
         if ((str_contains($lower, 'remote_turret')
             || str_contains($lower, 'manned_turret')
             || str_contains($lower, '_turret'))
@@ -259,7 +226,6 @@ final class TurretControlMapper
             return true;
         }
 
-        // Check port types for turret types
         $itemPort = $part->get('./ItemPort');
         if ($itemPort !== null) {
             foreach ($itemPort->get('./Types')?->children() ?? [] as $portType) {
@@ -276,9 +242,6 @@ final class TurretControlMapper
         return false;
     }
 
-    /**
-     * Extract control chain data from a single ItemPort element.
-     */
     private function extractPortControlData(Element $itemPort, string $partName, bool $isUnderTurret, array &$chain): void
     {
         $controllableTag = $this->getControllableTag($itemPort);
@@ -304,16 +267,11 @@ final class TurretControlMapper
             }
         }
 
-        // Turret hardpoint: has controllableTag, is not a seat or weapon controller,
-        // and is actually a turret port type (not salvage/light/countermeasure controllers).
         if ($controllableTag !== null && ! $isSeat && ! $isWeaponController && $this->isTurretPort($itemPort)) {
             $chain['turrets'][$partName] = $controllableTag;
         }
     }
 
-    /**
-     * Get the controllableTag from a port's ControllerDef.
-     */
     private function getControllableTag(Element $itemPort): ?string
     {
         $tag = $itemPort->get('./ControllerDef@controllableTags');
@@ -324,9 +282,6 @@ final class TurretControlMapper
         return null;
     }
 
-    /**
-     * Check if this ItemPort is a seat type.
-     */
     private function isSeatPort(Element $itemPort, string $partName): bool
     {
         $lower = strtolower($partName);
@@ -347,9 +302,6 @@ final class TurretControlMapper
         return false;
     }
 
-    /**
-     * Check if this ItemPort is a weapon controller type.
-     */
     private function isWeaponControllerPort(Element $itemPort): bool
     {
         foreach ($itemPort->get('./Types')?->children() ?? [] as $portType) {
@@ -362,11 +314,6 @@ final class TurretControlMapper
         return false;
     }
 
-    /**
-     * Check if this ItemPort is a turret type (Turret, TurretBase, GunTurret, etc.).
-     * Used to filter turret hardpoints from other controllableTag-bearing ports
-     * (salvage controllers, light controllers, countermeasure launchers, etc.).
-     */
     private function isTurretPort(Element $itemPort): bool
     {
         foreach ($itemPort->get('./Types')?->children() ?? [] as $portType) {
@@ -378,7 +325,7 @@ final class TurretControlMapper
             if (str_starts_with($typeStr, 'Turret') || $typeStr === 'TurretBase') {
                 return true;
             }
-            // Check subtypes for GunTurret, RemoteTurret, MannedTurret
+
             $subtype = $portType->get('@subtypes');
             if ($subtype !== null && preg_match('/GunTurret|RemoteTurret|MannedTurret/i', (string) $subtype)) {
                 return true;
@@ -414,7 +361,6 @@ final class TurretControlMapper
             return $tags;
         }
 
-        // Check UserDef > PriorityGroups and UsableDef > PriorityGroups
         foreach (['./UserDef', './UsableDef'] as $defPath) {
             $def = $controllerDef->get($defPath);
             if ($def === null) {
@@ -466,7 +412,6 @@ final class TurretControlMapper
             return $tags;
         }
 
-        // Weapon controllers typically store mappings in UsableDef
         foreach (['./UsableDef', './UserDef'] as $defPath) {
             $def = $controllerDef->get($defPath);
             if ($def === null) {
@@ -491,12 +436,6 @@ final class TurretControlMapper
         return $tags;
     }
 
-    /**
-     * Check if a priority value grants control.
-     *
-     * Priority values: numeric > 0, or strings like "exclusive_control" grant control.
-     * "no_control", 0, null do NOT grant control.
-     */
     private function isControlGranted(mixed $priority): bool
     {
         if ($priority === null) {
@@ -516,12 +455,6 @@ final class TurretControlMapper
         return false;
     }
 
-    /**
-     * Extract control chain data from the spaceship entity XML.
-     *
-     * Some ships (e.g. Paladin) define the seat-to-turret bridge in the entity's
-     * SItemPortContainerComponentParams rather than the vehicle script.
-     */
     private function extractEntityControlChain(VehicleDefinition $entity, array &$chain): void
     {
         $ports = $entity->get('Components/SItemPortContainerComponentParams/Ports');
@@ -529,7 +462,6 @@ final class TurretControlMapper
             return;
         }
 
-        // First pass: collect weapon controller definitions
         foreach ($ports->children() as $portDef) {
             $portName = $portDef->get('@Name');
             if ($portName === null) {
@@ -544,7 +476,6 @@ final class TurretControlMapper
             }
         }
 
-        // Second pass: collect seat data
         foreach ($ports->children() as $portDef) {
             $portName = $portDef->get('@Name');
             if ($portName === null) {
@@ -567,7 +498,6 @@ final class TurretControlMapper
             ];
         }
 
-        // Third pass: collect turret hardpoints
         foreach ($ports->children() as $portDef) {
             $portName = $portDef->get('@Name');
             if ($portName === null) {
@@ -643,7 +573,6 @@ final class TurretControlMapper
     {
         $lower = strtolower($portName);
 
-        // Dedicated turret seats
         if (preg_match('/hardpoint_.*_remote_turret_seat/i', $portName)) {
             return false;
         }
@@ -716,7 +645,6 @@ final class TurretControlMapper
      */
     private function resolveBridgeControllable(array $chain): array
     {
-        // Collect all tags that bridge seats can control via WeaponController
         $bridgeControlledTags = [];
 
         foreach ($chain['seats'] as $seatData) {
@@ -727,7 +655,6 @@ final class TurretControlMapper
             foreach ($seatData['controlledTags'] as $tag => $_) {
                 $bridgeControlledTags[$tag] = true;
 
-                // Expand through weapon controller bridges
                 if (isset($chain['weaponControllers'][$tag])) {
                     foreach ($chain['weaponControllers'][$tag] as $turretTag) {
                         $bridgeControlledTags[$turretTag] = true;
@@ -736,7 +663,6 @@ final class TurretControlMapper
             }
         }
 
-        // Match turret hardpoints to bridge-controllable tags
         $bridgeControllable = [];
         foreach ($chain['turrets'] as $hardpointName => $turretTag) {
             if (isset($bridgeControlledTags[$turretTag])) {

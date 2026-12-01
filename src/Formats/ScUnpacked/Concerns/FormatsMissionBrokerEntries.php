@@ -466,9 +466,6 @@ trait FormatsMissionBrokerEntries
         return $this->missionTokenKey($tokenContent);
     }
 
-    /**
-     * Return ordered candidate pool purposes for a location token base key, or null if the token is not a location token.
-     */
     private function locationTokenCandidates(string $baseKey): ?array
     {
         $normalized = strtolower($baseKey);

@@ -6,14 +6,8 @@ namespace Octfx\ScDataDumper\DocumentTypes;
 
 use Octfx\ScDataDumper\Helper\Element;
 
-/**
- * Represents a hazard zone entity spawned by items like plasma grenades.
- */
 class HazardZone extends EntityClassDefinition
 {
-    /**
-     * The raw HazardComponentParams element.
-     */
     public function getHazardParams(): ?Element
     {
         $params = $this->get('Components/HazardComponentParams');
@@ -21,9 +15,6 @@ class HazardZone extends EntityClassDefinition
         return $params instanceof Element ? $params : null;
     }
 
-    /**
-     * Damage dealt per tick, summed across all damage types.
-     */
     public function getDamagePerTick(): ?float
     {
         $params = $this->getHazardParams();
@@ -48,9 +39,6 @@ class HazardZone extends EntityClassDefinition
         return $total > 0 ? $total : null;
     }
 
-    /**
-     * The name of the highest damage type (e.g. "Thermal", "Physical").
-     */
     public function getDamageType(): ?string
     {
         $params = $this->getHazardParams();
@@ -83,9 +71,6 @@ class HazardZone extends EntityClassDefinition
         return array_key_first($values);
     }
 
-    /**
-     * Seconds between damage ticks.
-     */
     public function getDamagePeriod(): ?float
     {
         $params = $this->getHazardParams();
@@ -99,12 +84,6 @@ class HazardZone extends EntityClassDefinition
         return is_numeric($value) ? (float) $value : null;
     }
 
-    /**
-     * Total potential damage over the hazard zone's full lifetime.
-     *
-     * Calculated as: damagePerTick * (duration / damagePeriod).
-     * Returns null if any required component is missing or period is zero.
-     */
     public function getTotalDamage(): ?int
     {
         $perTick = $this->getDamagePerTick();
@@ -118,9 +97,6 @@ class HazardZone extends EntityClassDefinition
         return (int) round($perTick * ($duration / $period));
     }
 
-    /**
-     * How long the hazard zone persists in seconds.
-     */
     public function getDuration(): ?float
     {
         $delay = $this->get('Components/SInteractionStateMachineParams/StateTypes/SInteractionStateType/States/SInteractionState[@StateName="Default"]/StateAutoChange/SStateAutoChange@Delay');
@@ -128,9 +104,6 @@ class HazardZone extends EntityClassDefinition
         return is_numeric($delay) ? (float) $delay : null;
     }
 
-    /**
-     * Effective radius of the hazard zone in meters.
-     */
     public function getRadius(): ?float
     {
         $params = $this->getHazardParams();
@@ -144,9 +117,6 @@ class HazardZone extends EntityClassDefinition
         return is_numeric($radius) ? (float) $radius : null;
     }
 
-    /**
-     * Whether the hazard zone damage bypasses shields.
-     */
     public function getIgnoreShields(): ?bool
     {
         $params = $this->getHazardParams();

@@ -166,7 +166,7 @@ final class LocalizationServiceTest extends ScDataTestCase
     public function test_translate_value_trims_trailing_nbsp(): void
     {
         $this->writeCacheFiles();
-        // \xC2\xA0 is UTF-8 non-breaking space
+
         $nbsp = "\xC2\xA0";
         $this->writeFile('Data/Localization/english/global.ini', "shield_gen=Shield Generator{$nbsp}\n");
 

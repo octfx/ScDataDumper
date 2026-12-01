@@ -276,13 +276,6 @@ final class LoadStarmap extends AbstractDataCommand
         return Command::SUCCESS;
     }
 
-    /**
-     * Load starmap.json into a UUID-keyed lookup for enrichment.
-     *
-     * @return array<string, array{name: string, type: string, parent_uuid: string|null}>
-     *
-     * @throws JsonException
-     */
     private function loadStarmapLookup(string $starmapPath, SymfonyStyle $io): array
     {
         if (! file_exists($starmapPath)) {
@@ -569,9 +562,6 @@ final class LoadStarmap extends AbstractDataCommand
         ];
     }
 
-    /**
-     * Minimal fallback when no starmap entry exists (e.g. unpaired JP endpoints).
-     */
     private function fallbackName(string $entityName): string
     {
         if (preg_match('/jumppoint[_ ](\w+)_(\w+)/i', $entityName, $matches)) {

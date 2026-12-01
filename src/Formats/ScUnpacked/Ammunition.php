@@ -43,7 +43,6 @@ final class Ammunition extends BaseFormat
         $ammoContainer = $this->item->get('Components/SAmmoContainerComponentParams')
             ?? $magazine?->get('Components/SAmmoContainerComponentParams');
 
-        // Use whichever projectile type is present; Tachyon takes precedence if both exist
         $activeProjectiles = $tachyonProjectiles ?? $projectiles;
         $activePenetrationParams = $activeProjectiles?->get('penetrationParams');
         $activePierceabilityParams = $activeProjectiles?->get('pierceabilityParams');
@@ -95,7 +94,6 @@ final class Ammunition extends BaseFormat
             'ConversionRateMicroScu' => $this->conversionRateMicroScu($ammo),
         ];
 
-        // Tachyon-specific: range-based damage falloff parameters
         if ($tachyonProjectiles !== null) {
             $data['ProjectileType'] = 'Tachyon';
             $data['FullDamageRange'] = $tachyonProjectiles->get('@fullDamageRange');
@@ -105,9 +103,6 @@ final class Ammunition extends BaseFormat
         return $this->removeNullValues($data);
     }
 
-    /**
-     * Ammo conversion rate normalized to microSCU.
-     */
     private function conversionRateMicroScu(Element|RootDocument $ammo): mixed
     {
         $conversion = Item::cargoUnitConversion($ammo->get('./conversionRate'));

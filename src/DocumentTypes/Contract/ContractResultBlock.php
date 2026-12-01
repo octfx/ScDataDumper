@@ -279,13 +279,11 @@ class ContractResultBlock extends RootDocument
      */
     private function resolveItemAwardWeighting(Element $node): array
     {
-        // Inline awards: the ContractResult_ItemsWeighting node
         $inline = ItemAwardWeightingsRecord::fromNode($node->getNode())?->getAwardSets() ?? [];
         if ($inline !== []) {
             return $inline;
         }
 
-        // By-reference awards: <ItemAwardWeightingsParams awardsRecord="<uuid>"/>.
         $sets = [];
         foreach ($node->getAll('itemAwardStructure/ItemAwardWeightingsParams') as $params) {
             $ref = $params->get('@awardsRecord');

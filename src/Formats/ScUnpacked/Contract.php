@@ -194,7 +194,6 @@ final class Contract extends BaseFormat
             }
         }
 
-        // Fallback for orders on the template's ObjectiveHandler_Hauling objective.
         if ($haulingOrders === []) {
             $haulingOrders = $this->buildTemplateObjectiveHaulingOrders();
         }
@@ -448,10 +447,6 @@ final class Contract extends BaseFormat
 
     private function buildTagPrerequisites(TagDatabaseService $tagService): array
     {
-        // Chain gates can live on the handler (defaultAvailability, shared by every
-        // contract under it) and/or the entry (additionalPrerequisites, per-contract).
-        // Both must be satisfied, so they accumulate; identical handler+entry blocks
-        // (an entry mirroring its handler's default) collapse to avoid duplication.
         $rawPrereqs = array_merge(
             $this->handler->getCompletedContractTagPrerequisites(),
             $this->entry->getCompletedContractTagPrerequisites(),
@@ -585,8 +580,6 @@ final class Contract extends BaseFormat
             }
         }
 
-        // SubContract variants gate where a location-specific overlay is offered;
-        // those localities are additional places the contract appears, merged into the same set.
         foreach ($this->entry->getSubContractLocalityPrerequisites() as $prereq) {
             if ($prereq['localityAvailable'] !== null) {
                 $localityUuids[$prereq['localityAvailable']] = true;
@@ -634,9 +627,6 @@ final class Contract extends BaseFormat
         return $localities;
     }
 
-    /**
-     * Specific POIs/systems the player must be at (ContractPrerequisite_Location)
-     */
     private function buildLocationPrerequisites(FoundryLookupService $lookup): array
     {
         $uuids = [];
@@ -802,9 +792,6 @@ final class Contract extends BaseFormat
         ]);
     }
 
-    /**
-     * @param  list<class-string<RootDocument>>  $valueTypes
-     */
     private function collectSpawnsForTypes(array $valueTypes): array
     {
         $spawns = [];
@@ -1104,9 +1091,6 @@ final class Contract extends BaseFormat
         foreach ($nodes as $node) {
             $type = $node->nodeName;
 
-            // HaulingOrder_Property and HaulingOrder_DropOff are indirect refs whose real cargo
-            // lives in a hauling-content property override already emitted by buildHaulingOrders();
-            // reaching here means the variable is empty, so skip them.
             if ($type === 'HaulingOrder_Property' || $type === 'HaulingOrder_DropOff') {
                 continue;
             }
@@ -1190,7 +1174,6 @@ final class Contract extends BaseFormat
                     : null;
             }
         } elseif ($kind === 'MissionItemDropOff') {
-            // Drop-off mechanism for mission items like freight elevators, kiosks, etc.
             $dropOffTargets = [];
 
             foreach ($node->getAll('dropOffTargetTypes/tags/Reference@value') as $tag) {
@@ -1203,7 +1186,6 @@ final class Contract extends BaseFormat
                 ? ServiceFactory::getTagDatabaseService()->resolveUuidsToNameObjects($dropOffTargets)
                 : null;
         } elseif ($kind === 'MissionItem') {
-            // <item value="ObjectiveProperty_Referenced[hex]"/> -> template variable -> entry override.
             $resolved = $this->resolveTemplateMissionItemOrder($node, $overrides, $itemService, $lookup);
 
             if ($resolved === []) {
@@ -1218,8 +1200,6 @@ final class Contract extends BaseFormat
                     $multiItems = $resolved['items'];
                 }
             } elseif (isset($resolved['tag_terms'])) {
-                // No concrete item UUID; carry the tag terms so the order still signals
-                // "haul 1 item matching these tags" instead of looking empty.
                 $tagTerms = $resolved['tag_terms'];
             }
         }
@@ -1252,7 +1232,6 @@ final class Contract extends BaseFormat
             return [$baseOrder];
         }
 
-        // Fan out one row per resolved concrete item (matches the override path).
         $results = [];
 
         foreach ($multiItems as $item) {
@@ -1286,20 +1265,12 @@ final class Contract extends BaseFormat
             return [];
         }
 
-        // Scope the property table to the hauling node's enclosing ObjectiveToken.
-        // The ObjectiveProperty_Referenced[hex] indices encode positions relative to THAT
-        // token's property list, not the template-wide concatenation. Reading from the
-        // template root silently crosses token boundaries on multi-objective templates
-        // (e.g. eliminateall_courier: EliminateAll token has 12 properties, Courier token
-        // has the hauling node) and lands on the wrong missionVariableName.
         $ops = $node->getAll('ancestor::ObjectiveToken/properties/ObjectiveProperty_Referenced');
 
         if ($ops === []) {
             return [];
         }
 
-        // Collect every ObjectiveProperty_Referenced[hex] ref in this node so the base
-        // offset can be validated self-consistently (see below).
         $nodeHexes = [];
 
         foreach ($node->children() as $child) {
@@ -1314,14 +1285,6 @@ final class Contract extends BaseFormat
             return [];
         }
 
-        // Decode the ObjectiveProperty index: base = min ref hex, assuming the node
-        // references the token's first property (the common hauling shape: pickup at
-        // position 0, dropoff at 1, item at 2+). Unlike computeHandlerPropertyBaseOffset()
-        // we cannot type-check the resolved property (ObjectiveProperty_Referenced carries
-        // only missionVariableName), so we validate structurally instead: every referenced
-        // hex must resolve to a valid index in the scoped list. If the min-hex heuristic is
-        // wrong the offsets go out of bounds and we fail loudly rather than reading the
-        // wrong variable.
         $base = min($nodeHexes);
         $propCount = count($ops);
 
@@ -1343,8 +1306,6 @@ final class Contract extends BaseFormat
             return [];
         }
 
-        // The first matching override is not necessarily the populated one (e.g. an empty handler
-        // default plus an entry-specific one), so scan all of them for one with concrete cargo.
         foreach ($overrides as $override) {
             if ($override->getMissionVariableName() !== $varName) {
                 continue;
@@ -1373,7 +1334,6 @@ final class Contract extends BaseFormat
             }
         }
 
-        // No concrete items on any matching override: fall back to tag search terms.
         foreach ($overrides as $override) {
             if ($override->getMissionVariableName() !== $varName) {
                 continue;
@@ -1800,7 +1760,6 @@ final class Contract extends BaseFormat
     {
         $sets = [];
 
-        // ContractResult_Item nodes are unconditional always-awarded items with no grouping in source
         $unconditionalItems = [];
         $unconditionalOwner = false;
 
@@ -1815,7 +1774,6 @@ final class Contract extends BaseFormat
                 'amount' => $item['amount'],
                 'send_to_home' => $item['sendToPlayerHomeLocation'],
             ];
-            // Per-item flags are uniform across every ContractResult_Item node in a contract (checked in 4.8.1)
             $unconditionalOwner = $item['awardOnlyToMissionOwner'];
         }
 
@@ -2091,10 +2049,6 @@ final class Contract extends BaseFormat
         );
     }
 
-    /**
-     * Unify a manufacturer-named mission giver (Shubin, Stanton) to the canonical manufacturer name.
-     * Non-manufacturer givers pass through.
-     */
     private function applyManufacturerNameOverride(?string $name): ?string
     {
         if ($name === null || $name === '') {
@@ -2316,10 +2270,6 @@ final class Contract extends BaseFormat
         return $resolved;
     }
 
-    /**
-     * Check whether a token base key is runtime-only and must remain unresolved.
-     * These tokens are filled at mission instantiation by subsumption.
-     */
     private function isDenylistedToken(string $token): bool
     {
         $normalized = strtolower($token);
@@ -2342,10 +2292,6 @@ final class Contract extends BaseFormat
         ], true);
     }
 
-    /**
-     * Find the last override matching an extended text token.
-     * getAllOverrides() merges handler first, then entry, so the last match implements entry-wins-over-handler precedence.
-     */
     private function findLastOverride(string $extendedTextToken): ?MissionPropertyOverride
     {
         $last = null;

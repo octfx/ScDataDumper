@@ -6,9 +6,6 @@ use Octfx\ScDataDumper\Helper\VehicleWrapper;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleDataCalculator;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleDataContext;
 
-/**
- * Adapter for DriveCharacteristicsCalculator to work with VehicleDataOrchestrator
- */
 final readonly class DriveCharacteristicsVehicleCalculator implements VehicleDataCalculator
 {
     public function __construct(

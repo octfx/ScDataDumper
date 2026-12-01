@@ -10,14 +10,8 @@ use Octfx\ScDataDumper\Services\Vehicle\SystemsBuilder;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleSystemKeys;
 use PHPUnit\Framework\TestCase;
 
-/**
- * @covers \Octfx\ScDataDumper\Services\Vehicle\SystemsBuilder
- */
 final class SystemsBuilderTest extends TestCase
 {
-    // ------------------------------------------------------------------ //
-    //  Group 1: Empty loadout
-    // ------------------------------------------------------------------ //
 
     public function test_build_returns_array(): void
     {
@@ -112,18 +106,6 @@ final class SystemsBuilderTest extends TestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  Group 2: Loadout with classified ports (shield + QD + nested JD)
-    // ------------------------------------------------------------------ //
-
-    /**
-     * Annotated loadout with a shield, a quantum drive, and a nested jump drive.
-     *
-     * Structure:
-     *   loadout.0  shield_1                (Shield.UNDEFINED)
-     *   loadout.1  hardpoint_quantum_drive (QuantumDrive.UNDEFINED)
-     *     loadout.1.loadout.0  hardpoint_Jump_Drive (JumpDrive.UNDEFINED)
-     */
     private function annotatedClassificationFixture(): array
     {
         $raw = [
@@ -174,7 +156,6 @@ final class SystemsBuilderTest extends TestCase
                 "Shield port reference must contain key '{$key}' from PORT_REF_KEYS");
         }
 
-        // Must have exactly the PORT_REF_KEYS fields
         $actualKeys = array_keys($port);
         $expectedKeys = VehicleSystemKeys::PORT_REF_KEYS;
         sort($actualKeys);
@@ -220,7 +201,6 @@ final class SystemsBuilderTest extends TestCase
         $builder = new SystemsBuilder;
         $result = $builder->build($this->annotatedClassificationFixture());
 
-        // Coolers has no ports in this fixture
         self::assertNull($result['Coolers']['Summary'],
             'System with no ports must still have Summary === null');
     }
@@ -230,7 +210,6 @@ final class SystemsBuilderTest extends TestCase
         $builder = new SystemsBuilder;
         $result = $builder->build($this->annotatedClassificationFixture());
 
-        // Coolers has no ports in this fixture
         self::assertSame([], $result['Coolers']['Ports'],
             'System with no ports must still have Ports === []');
     }
@@ -246,13 +225,6 @@ final class SystemsBuilderTest extends TestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  Group 3: Multiple ports in same system
-    // ------------------------------------------------------------------ //
-
-    /**
-     * Two shields and two coolers.
-     */
     private function annotatedMultiPortFixture(): array
     {
         $raw = [
@@ -324,13 +296,6 @@ final class SystemsBuilderTest extends TestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  Group 4: Classifier integration -- all classified ports resolve
-    // ------------------------------------------------------------------ //
-
-    /**
-     * Mixed fixture: shield, quantum drive, jump drive, cooler, power plant, weapon, missile rack, missile.
-     */
     private function annotatedMixedFixture(): array
     {
         $raw = [
@@ -489,7 +454,6 @@ final class SystemsBuilderTest extends TestCase
         $builder = new SystemsBuilder;
         $result = $builder->build($this->annotatedMixedFixture());
 
-        // Build index for resolution check
         $index = new RecursiveLoadoutPortIndex;
         $index->build($this->annotatedMixedFixture());
 
@@ -502,22 +466,15 @@ final class SystemsBuilderTest extends TestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  Group 5: Skeleton does not populate summaries
-    // ------------------------------------------------------------------ //
-
     public function test_skeleton_summaries_are_all_null_even_with_loadout(): void
     {
         $builder = new SystemsBuilder;
         $result = $builder->build($this->annotatedMixedFixture());
 
-        // Count-based summaries (derived from port counts) are populated even
-        // without external data. Everything else must be null.
         $countBasedKeys = ['MissileRacks', 'Missiles'];
 
         foreach (VehicleSystemKeys::ALL_KEYS as $key) {
             if (in_array($key, $countBasedKeys, true)) {
-                // Count-based: non-null when ports exist
                 $portCount = count($result[$key]['Ports']);
                 if ($portCount > 0) {
                     self::assertNotNull($result[$key]['Summary'],
@@ -533,10 +490,6 @@ final class SystemsBuilderTest extends TestCase
             }
         }
     }
-
-    // ------------------------------------------------------------------ //
-    //  Group 6: Port reference object values are correct
-    // ------------------------------------------------------------------ //
 
     public function test_shield_port_reference_has_correct_values(): void
     {

@@ -11,11 +11,6 @@ use Octfx\ScDataDumper\Formats\ScUnpacked\Contract;
 use Octfx\ScDataDumper\Services\FoundryLookupService;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * Tests for location-based mission token resolution using the unified candidate model.
- * Covers: full token-content keys, case-insensitive pool matching, exact-first candidate resolution,
- * numbered location variants, and MBE full-token flow.
- */
 final class MissionTokenLocationTest extends ScDataTestCase
 {
     private function bootServices(): void
@@ -131,7 +126,6 @@ final class MissionTokenLocationTest extends ScDataTestCase
             'No tokens here',
         );
 
-        // Pool has DropOff2 (capital F) but token is Dropoff2 (lowercase f)
         $pools = [
             'drop2' => $this->locationPool('DropOff2', ['Capital F Location']),
         ];
@@ -213,7 +207,6 @@ final class MissionTokenLocationTest extends ScDataTestCase
         $tokens = $this->invokeMethod($contract, 'buildMissionTokens', '~mission(location|address)', '', $pools);
 
         self::assertNotNull($tokens);
-        // Key preserves original token content: lowercase variant
         self::assertArrayHasKey('location|address', $tokens);
         self::assertContains('Orison', $tokens['location|address']);
     }
@@ -308,7 +301,6 @@ final class MissionTokenLocationTest extends ScDataTestCase
 
         self::assertNotNull($tokens);
         self::assertArrayHasKey('Address', $tokens);
-        // Address candidates: ['Location', 'Destination'] - Location comes first
         self::assertContains('Location Loc', $tokens['Address']);
     }
 
@@ -337,7 +329,6 @@ final class MissionTokenLocationTest extends ScDataTestCase
             'No tokens here',
         );
 
-        // No Pickup1 pool, only generic Location
         $pools = [
             'loc' => $this->locationPool('Location', ['Generic Location']),
         ];
@@ -362,7 +353,6 @@ final class MissionTokenLocationTest extends ScDataTestCase
 
         $tokens = $this->invokeMethod($contract, 'buildMissionTokens', '~mission(CargoGradeToken)', '', $pools);
 
-        // CargoGradeToken is not a location token and has no override, so buildMissionTokens returns null
         self::assertNull($tokens);
     }
 

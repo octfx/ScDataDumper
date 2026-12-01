@@ -6,10 +6,6 @@ use Octfx\ScDataDumper\Concerns\NormalizesValues;
 use Octfx\ScDataDumper\DocumentTypes\Vehicle;
 use Octfx\ScDataDumper\Helper\Element;
 
-/**
- * Capture a MovementParams snapshot for a wheeled movement type
- * (ArcadeWheeled, PhysicalWheeled, TrackWheeled)
- */
 final class MovementSnapshotCalculator
 {
     use NormalizesValues;
@@ -41,9 +37,6 @@ final class MovementSnapshotCalculator
         ];
     }
 
-    /**
-     * Convert Element to nested array with PascalCase keys
-     */
     private function elementToArray(Element $element): array
     {
         $result = [];
@@ -56,7 +49,6 @@ final class MovementSnapshotCalculator
             $childName = $this->toPascalCase($child->nodeName);
             $childArray = $this->elementToArray($child);
 
-            // Handle multiple elements with same name
             if (isset($result[$childName])) {
                 if (! isset($result[$childName][0])) {
                     $result[$childName] = [$result[$childName]];

@@ -8,13 +8,6 @@ use Octfx\ScDataDumper\Formats\BaseFormat;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 
-/**
- * Ship-to-ship service provider component (CryAstro-style repair/restock/refuel).
- *
- * Extracted from `Components/ShipServicesProviderParams` on vehicle entities.
- * Ships with this component can service other ships that land in their hangar,
- * providing repair, restock, quantum refuel, and hydrogen refuel.
- */
 final class ShipServices extends BaseFormat
 {
     protected ?string $elementKey = 'Components/ShipServicesProviderParams';

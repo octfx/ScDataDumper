@@ -141,7 +141,6 @@ final class CraftingGameplayPropertyDefTest extends ScDataTestCase
         <CraftingGameplayPropertyDef.GPP_Weapon_Damage propertyName="Weapon Damage" unitFormat="Percent" __type="CraftingGameplayPropertyDef" __ref="cfc129ce-488a-46f2-92f7-9272cd0cfdfb" __path="libs/foundry/records/crafting/craftedproperties/gpp_weapon_damage.xml" />
         XML);
 
-        // Plain text (no @ prefix) returned as-is
         self::assertSame('Weapon Damage', $def->getPropertyName());
     }
 
@@ -168,7 +167,6 @@ final class CraftingGameplayPropertyDefTest extends ScDataTestCase
         </CraftingGameplayPropertyDef.GPP_Weapon_Damage>
         XML);
 
-        // No item type match -> base name
         self::assertSame('Impact Force', $def->getResolvedPropertyName('Weapon'));
     }
 
@@ -196,7 +194,6 @@ final class CraftingGameplayPropertyDefTest extends ScDataTestCase
         </CraftingGameplayPropertyDef.GPP_Weapon_Damage>
         XML);
 
-        // WeaponMining matches override
         self::assertSame('Laser Power', $def->getResolvedPropertyName('WeaponMining'));
     }
 
@@ -211,7 +208,6 @@ final class CraftingGameplayPropertyDefTest extends ScDataTestCase
         <CraftingGameplayPropertyDef.GPP_Health_MaxHealth propertyName="@StatName_GPP_Health_MaxHealth" unitFormat="@LOC_EMPTY" __type="CraftingGameplayPropertyDef" __ref="93a49e68-01cf-4d7e-b995-8224466a9982" __path="libs/foundry/records/crafting/craftedproperties/gpp_health_maxhealth.xml" />
         XML);
 
-        // No overrides, no item type -> base name
         self::assertSame('Integrity', $def->getResolvedPropertyName(null));
     }
 

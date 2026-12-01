@@ -8,10 +8,6 @@ use DOMDocument;
 use Octfx\ScDataDumper\Formats\ScUnpacked\BulletPierceability;
 use PHPUnit\Framework\TestCase;
 
-/**
- * pierceabilityParams carries its values as XML attributes, mirroring
- * e.g. import/.../ammoparams/vehicle/ammoparams.apar_ballisticgatling_s4_ammo.xml.
- */
 final class BulletPierceabilityTest extends TestCase
 {
     private const string XML = <<<'XML'

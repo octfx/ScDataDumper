@@ -4,9 +4,6 @@ namespace Octfx\ScDataDumper\Formats\ScUnpacked;
 
 use Illuminate\Support\Arr;
 
-/**
- * Personal / FPS weapons
- */
 final class PersonalWeapon extends AbstractWeapon
 {
     public function toArray(): ?array
@@ -16,7 +13,7 @@ final class PersonalWeapon extends AbstractWeapon
         }
 
         $base = $this->buildBaseWeaponArray();
-        $mode = $base['Modes'][0] ?? null; // assume primary fire mode for summary
+        $mode = $base['Modes'][0] ?? null;
 
         if (! is_array($mode)) {
             return $base;

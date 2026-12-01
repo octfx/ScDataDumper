@@ -96,7 +96,6 @@ final class Vehicle extends RootDocument
             $result[$type][] = ['Grants' => $grants, 'DefaultOnly' => ! $hasTargets && $group->get('@defaultPriority') === null,
                 'DefaultExclusive' => ! $hasTargets && $group->get('self::PriorityGroup[count(@*) = 2 and @itemType and @defaultPriority = "exclusive_control"]') !== null,
                 'DefaultObserveOnly' => ! $hasTargets && $group->get('self::PriorityGroup[count(@*) = 2 and @itemType and @defaultPriority = "observe_only"]') !== null,
-                // Strict shape for new tool rules: only itemType/defaultPriority attributes and well-formed unconditional tag targets.
                 'WellFormed' => $wellFormed,
                 'Priorities' => $priorities, 'DefaultPriority' => $group->get('@defaultPriority')];
         }
@@ -104,13 +103,6 @@ final class Vehicle extends RootDocument
         return $result;
     }
 
-    /**
-     * Returns the vehicle-level identity tags from the itemPortTags attribute.
-     *
-     * These tags represent the vehicle's identity in the SC data model.
-     * Bespoke items declare these in their RequiredTags to restrict equippability.
-     * Example: "AEGS_Avenger_Base" for the Avenger Stalker.
-     */
     public function getPortTags(): array
     {
         $raw = trim((string) ($this->documentElement->attributes->getNamedItem('itemPortTags')?->nodeValue ?? ''));
@@ -119,9 +111,6 @@ final class Vehicle extends RootDocument
             return array_values(array_filter(explode(' ', $raw)));
         }
 
-        // Many ships lack the itemPortTags attribute in their implementation XML.
-        // Fall back to the "name" attribute on the <Vehicle> element, which is the
-        // identity tag that bespoke items reference in their RequiredTags (e.g. ORIG_100i).
         $name = trim((string) ($this->documentElement->attributes->getNamedItem('name')?->nodeValue ?? ''));
 
         return $name !== '' ? [$name] : [];

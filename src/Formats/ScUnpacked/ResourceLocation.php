@@ -280,7 +280,6 @@ final class ResourceLocation extends BaseFormat
             $minPercentage = is_numeric($part['min_percentage'] ?? null) ? (float) $part['min_percentage'] : null;
             $maxPercentage = is_numeric($part['max_percentage'] ?? null) ? (float) $part['max_percentage'] : null;
 
-            // Re-use the resource type quantization for locations that do not override it
             $resourceType = ServiceFactory::getFoundryLookupService()->getResourceTypeByReference($resourceTypeUuid);
             $quantization = $resourceType?->getQualityQuantization()?->getBands();
 

@@ -8,9 +8,6 @@ use Octfx\ScDataDumper\Formats\BaseFormat;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 
-/**
- * Shared weapon logic (damage, modes, magazine, etc.) for both personal and vehicle weapons.
- */
 abstract class AbstractWeapon extends BaseFormat
 {
     protected ?string $elementKey = 'Components/SCItemWeaponComponentParams';
@@ -45,8 +42,6 @@ abstract class AbstractWeapon extends BaseFormat
             $capacity = $magazine['MaxAmmoCount'] ?? null;
         }
 
-        // Regen-fed weapons report maxAmmoCount=0; derive the real capacity from
-        // the consumption params before the mode loop so MaxDamagePerMagazine uses it.
         $consumption = (new WeaponConsumption($weapon))->toArray();
         if (empty($capacity) && ! empty($consumption['RequestedAmmoLoad']) && ! empty($consumption['CostPerBullet'])) {
             $capacity = (int) floor($consumption['RequestedAmmoLoad'] / $consumption['CostPerBullet']);
@@ -60,7 +55,6 @@ abstract class AbstractWeapon extends BaseFormat
             'RateOfFire' => null,
             'Capacity' => $capacity,
             'Magazine' => $magazine,
-            // 'Ammunition' => $ammunitionArray, // Deprecated: Use stdItem.Ammunition
             'Attachments' => $this->buildAttachments(),
             'Modes' => [],
             'Consumption' => $consumption,
@@ -113,7 +107,6 @@ abstract class AbstractWeapon extends BaseFormat
 
                     $pellets = (float) ($mode['PelletsPerShot'] ?? 0);
 
-                    // Fire actions carrying projectileType="Secondary" draw their damage from the magazine's secondary ammo record
                     $modeAmmunition = $ammunitionArray;
                     if ($launchParams?->get('@projectileType') === 'Secondary') {
                         $modeAmmunition = new Ammunition($this->item, secondary: true)->toArray() ?? $ammunitionArray;
@@ -428,20 +421,11 @@ abstract class AbstractWeapon extends BaseFormat
             return (float) $range;
         }
 
-        // For beam-type weapons, use the fire action's range instead of ammunition range
         $beamRange = $this->resolveBeamRange($weapon);
 
         return $beamRange ?? $ammunition['Range'] ?? null;
     }
 
-    /**
-     * Resolve effective range from the first beam-type fire action.
-     *
-     * Beam-type weapons (beam, healing, salvage, gathering, tractor) define their
-     * range on the fire action element, not in the ammunition's Speed * Lifetime.
-     *
-     * @return float|null Range in meters, or null if no beam action found
-     */
     private function resolveBeamRange(Element $weapon): ?float
     {
         $firstAction = $weapon->get('fireActions')?->children()->current();
@@ -503,7 +487,6 @@ abstract class AbstractWeapon extends BaseFormat
                     $item = $itemService->getByClassName($className);
                     $uuid = $item?->getUuid();
                 } catch (Exception $e) {
-                    // Item not found or error loading - leave UUID as null
                 }
             }
 

@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Wiki;
 
-/**
- * Parses one MediaWiki table ({| ... |}) into rows of assoc arrays. Supports
- * one-cell-per-line and inline (|| / !!) formats. Applies no policy: scratch
- * rows, dup UUIDs, and unknown values pass through for the caller to validate.
- */
 final class WikiTableParser
 {
     /**

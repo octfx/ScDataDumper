@@ -4,17 +4,8 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Services\Vehicle\DriveCharacteristics;
 
-/**
- * Calculate agility scores for ground vehicles from wheel aggregates
- *
- * This calculator computes normalized agility metrics based on wheel,
- * friction, and suspension characteristics.
- */
 final readonly class GroundVehicleAgilityCalculator
 {
-    /**
-     * Normalization factors for agility scores
-     */
     private const float MAX_FRICTION = 8.0;
 
     private const float MAX_STIFFNESS = 2_300_000.0;
@@ -33,7 +24,6 @@ final readonly class GroundVehicleAgilityCalculator
             return null;
         }
 
-        // Extract required data
         $wheels = $wheelAggregates['Wheels'] ?? [];
         $friction = $wheelAggregates['Friction'] ?? [];
         $suspension = $wheelAggregates['Suspension'] ?? [];
@@ -103,12 +93,10 @@ final readonly class GroundVehicleAgilityCalculator
             return 0.0;
         }
 
-        // If there are driving wheels, use the ratio
         if ($drivingCount > 0) {
             return min($drivingCount / $wheelCount, 1.0);
         }
 
-        // Fallback: use torque scale average (e.g., for DRAK_Mule with DrivingCount=0)
         if ($torqueScaleAverage !== null) {
             return min($torqueScaleAverage / self::MAX_TORQUE_SCALE, 1.0);
         }

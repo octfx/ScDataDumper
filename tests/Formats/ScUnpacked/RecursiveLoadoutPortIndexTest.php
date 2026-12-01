@@ -9,25 +9,9 @@ use Octfx\ScDataDumper\Services\Vehicle\RecursiveLoadoutPortIndex;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleSystemKeys;
 use PHPUnit\Framework\TestCase;
 
-/**
- * @covers \Octfx\ScDataDumper\Services\Vehicle\RecursiveLoadoutPortIndex
- */
 final class RecursiveLoadoutPortIndexTest extends TestCase
 {
-    // ------------------------------------------------------------------ //
-    //  Fixture
-    // ------------------------------------------------------------------ //
 
-    /**
-     * Returns an annotated loadout fixture with known structure.
-     *
-     * Structure:
-     *   loadout.0  hardpoint_quantum_drive  (QuantumDrive.UNDEFINED)
-     *     loadout.0.loadout.0  hardpoint_Jump_Drive  (JumpDrive.UNDEFINED)
-     *   loadout.1  hardpoint_turret_a  (TurretBase.MannedTurret)
-     *     loadout.1.loadout.0  hardpoint_class_2  (WeaponGun.Gun)
-     *   loadout.2  hardpoint_class_2  (WeaponGun.Gun)
-     */
     private function annotatedFixture(): array
     {
         $loadout = [
@@ -73,9 +57,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         return (new LoadoutPortIdentityAnnotator)->annotate($loadout);
     }
 
-    /**
-     * Returns an annotated fixture with a port that has no Type.
-     */
     private function annotatedFixtureWithNullType(): array
     {
         $loadout = [
@@ -90,9 +71,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         return (new LoadoutPortIdentityAnnotator)->annotate($loadout);
     }
 
-    /**
-     * Returns an annotated fixture with a port that has a simple type (no dot).
-     */
     private function annotatedFixtureWithSimpleType(): array
     {
         $loadout = [
@@ -107,10 +85,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
 
         return (new LoadoutPortIdentityAnnotator)->annotate($loadout);
     }
-
-    // ------------------------------------------------------------------ //
-    //  1. Build and count
-    // ------------------------------------------------------------------ //
 
     public function test_build_returns_self(): void
     {
@@ -127,10 +101,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
 
         self::assertCount(5, $index, 'Fixture has 5 ports total (3 top-level + 2 nested)');
     }
-
-    // ------------------------------------------------------------------ //
-    //  2. all() -- flat ordered list
-    // ------------------------------------------------------------------ //
 
     public function test_all_returns_flat_list_of_all_ports(): void
     {
@@ -151,7 +121,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         $all = $index->all();
         $portIds = array_map(fn (array $port) => $port['PortId'], $all);
 
-        // Top-level first, then children depth-first
         self::assertSame([
             'loadout.0',
             'loadout.0.loadout.0',
@@ -160,10 +129,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
             'loadout.2',
         ], $portIds);
     }
-
-    // ------------------------------------------------------------------ //
-    //  3. findByPortId()
-    // ------------------------------------------------------------------ //
 
     public function test_find_by_port_id_returns_correct_port(): void
     {
@@ -190,7 +155,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         $index = new RecursiveLoadoutPortIndex;
         $index->build($this->annotatedFixture());
 
-        // Both ports are named hardpoint_class_2 but have different PortIds
         $nested = $index->findByPortId('loadout.1.loadout.0');
         $topLevel = $index->findByPortId('loadout.2');
 
@@ -200,10 +164,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         self::assertSame('hardpoint_class_2', $topLevel['HardpointName']);
         self::assertNotSame($nested['PortId'], $topLevel['PortId']);
     }
-
-    // ------------------------------------------------------------------ //
-    //  4. getReferenceObject() -- field presence
-    // ------------------------------------------------------------------ //
 
     public function test_get_reference_object_has_all_required_fields(): void
     {
@@ -218,7 +178,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
                 "Reference object must contain key '{$key}' from PORT_REF_KEYS");
         }
 
-        // Must have exactly the expected keys (no extra fields)
         $expectedKeys = VehicleSystemKeys::PORT_REF_KEYS;
         $actualKeys = array_keys($ref);
         sort($expectedKeys);
@@ -230,16 +189,11 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         );
     }
 
-    // ------------------------------------------------------------------ //
-    //  5. Type/SubType normalization
-    // ------------------------------------------------------------------ //
-
     public function test_get_reference_object_normalizes_type_with_subtype(): void
     {
         $index = new RecursiveLoadoutPortIndex;
         $index->build($this->annotatedFixture());
 
-        // loadout.1.loadout.0 has Type "WeaponGun.Gun"
         $ref = $index->getReferenceObject('loadout.1.loadout.0');
         self::assertNotNull($ref);
         self::assertSame('WeaponGun', $ref['Type']);
@@ -251,7 +205,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         $index = new RecursiveLoadoutPortIndex;
         $index->build($this->annotatedFixture());
 
-        // loadout.0 has Type "QuantumDrive.UNDEFINED"
         $ref = $index->getReferenceObject('loadout.0');
         self::assertNotNull($ref);
         self::assertSame('QuantumDrive', $ref['Type']);
@@ -263,7 +216,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         $index = new RecursiveLoadoutPortIndex;
         $index->build($this->annotatedFixtureWithSimpleType());
 
-        // Type is "Armor" (no dot)
         $ref = $index->getReferenceObject('loadout.0');
         self::assertNotNull($ref);
         self::assertSame('Armor', $ref['Type']);
@@ -275,23 +227,17 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         $index = new RecursiveLoadoutPortIndex;
         $index->build($this->annotatedFixtureWithNullType());
 
-        // No Type field on the entry
         $ref = $index->getReferenceObject('loadout.0');
         self::assertNotNull($ref);
         self::assertNull($ref['Type']);
         self::assertNull($ref['SubType']);
     }
 
-    // ------------------------------------------------------------------ //
-    //  6. Identity field copying
-    // ------------------------------------------------------------------ //
-
     public function test_get_reference_object_copies_identity_fields(): void
     {
         $index = new RecursiveLoadoutPortIndex;
         $index->build($this->annotatedFixture());
 
-        // loadout.0.loadout.0 is the jump drive child
         $ref = $index->getReferenceObject('loadout.0.loadout.0');
         self::assertNotNull($ref);
 
@@ -316,10 +262,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
         self::assertSame('bbb-222', $ref['UUID']);
     }
 
-    // ------------------------------------------------------------------ //
-    //  7. Edge cases
-    // ------------------------------------------------------------------ //
-
     public function test_empty_loadout_returns_empty_index(): void
     {
         $index = new RecursiveLoadoutPortIndex;
@@ -333,7 +275,6 @@ final class RecursiveLoadoutPortIndexTest extends TestCase
 
     public function test_port_without_installed_item(): void
     {
-        // Port with no ClassName or UUID
         $loadout = [
             [
                 'HardpointName' => 'hardpoint_empty',

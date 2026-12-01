@@ -9,10 +9,8 @@ final class InventoryContainerResult
     /** @var Collection<int, array> */
     public Collection $containers;
 
-    /** @var float Total closed-container capacity in SCU */
     public float $stowageCapacity = 0.0;
 
-    /** @var float Total capacity for all collected containers in SCU */
     public float $totalCapacity = 0.0;
 
     /** @var array<string> */

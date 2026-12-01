@@ -161,15 +161,12 @@ final class CraftingGameplayPropertyModifierTest extends ScDataTestCase
         </CraftingGameplayPropertyModifierCommon>
         XML);
 
-        // getValueRange() should fall through to IntegerAdditive
         $range = $modifier->getValueRange();
         self::assertNotNull($range);
 
-        // Quality methods should work (same attribute names)
         self::assertSame(0.0, $modifier->getQualityMin());
         self::assertSame(1000.0, $modifier->getQualityMax());
 
-        // Modifier methods should return null (no @modifierAtStart/@modifierAtEnd)
         self::assertNull($modifier->getModifierAtMinQuality());
         self::assertNull($modifier->getModifierAtMaxQuality());
     }

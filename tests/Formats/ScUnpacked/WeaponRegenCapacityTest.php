@@ -12,14 +12,6 @@ use Octfx\ScDataDumper\Services\Vehicle\VehicleDataContext;
 use Octfx\ScDataDumper\Services\Vehicle\WeaponDpsAggregator;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * Regen-fed weapons (maxAmmoCount=0, SWeaponRegenConsumerParams present) must
- * derive Capacity from requestedAmmoLoad / regenerationCostPerBullet BEFORE the
- * mode loop, so MaxDamagePerMagazine = Capacity x damage instead of 0.
- *
- * Shape mirrors import/.../vncl_gen2_laserbeam_s9.xml: beam fire action with
- * damagePerSecond/DamageInfo and ammo container reporting zero capacity.
- */
 final class WeaponRegenCapacityTest extends ScDataTestCase
 {
     private const string WEAPON_UUID = 'aaaaaaaa-0000-0000-0000-000000000020';

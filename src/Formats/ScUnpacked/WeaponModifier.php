@@ -13,7 +13,6 @@ final class WeaponModifier extends BaseFormat
 
     private const string ATTACHABLE_MODIFIER_COMPONENT = 'Components/EntityComponentAttachableModifierParams';
 
-    /** Component path resolved by canTransform() */
     private ?string $resolvedComponentPath = null;
 
     public function toArray(): ?array
@@ -57,14 +56,12 @@ final class WeaponModifier extends BaseFormat
             return false;
         }
 
-        // Standard weapon modifier (barrels, power arrays, etc.)
         if ($this->item->get(self::WEAPON_MODIFIER_COMPONENT.'/modifier/weaponStats') !== null) {
             $this->resolvedComponentPath = self::WEAPON_MODIFIER_COMPONENT;
 
             return true;
         }
 
-        // Salvage modifier modules (attachable modifier with weaponStats)
         if ($this->item->get(self::ATTACHABLE_MODIFIER_COMPONENT.'/modifiers/ItemWeaponModifiersParams/weaponModifier/weaponStats') !== null) {
             $this->resolvedComponentPath = self::ATTACHABLE_MODIFIER_COMPONENT;
 
@@ -74,12 +71,6 @@ final class WeaponModifier extends BaseFormat
         return false;
     }
 
-    /**
-     * Resolve the weaponStats element from either component type.
-     *
-     * - SWeaponModifierComponentParams -> modifier/weaponStats
-     * - EntityComponentAttachableModifierParams -> modifiers/ItemWeaponModifiersParams/weaponModifier/weaponStats
-     */
     private function resolveWeaponStats(?Element $component): ?Element
     {
         if ($component === null) {

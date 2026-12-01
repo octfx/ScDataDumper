@@ -22,10 +22,6 @@ final class PortClassifierServiceTest extends TestCase
         $this->service = new PortClassifierService(new ItemTypeResolver);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Early returns                                                      //
-    // ------------------------------------------------------------------ //
-
     public function test_null_port_returns_disabled(): void
     {
         self::assertSame(['DISABLED', 'DISABLED'], $this->service->classifyPort(null, null));
@@ -47,10 +43,6 @@ final class PortClassifierServiceTest extends TestCase
         );
     }
 
-    // ------------------------------------------------------------------ //
-    //  Fuzzy name matching (early checks)                                 //
-    // ------------------------------------------------------------------ //
-
     public function test_tractor_beam_by_port_name(): void
     {
         $port = $this->makePort(types: ['Turret.GunTurret'], portName: 'tractor_beam_mount');
@@ -65,10 +57,6 @@ final class PortClassifierServiceTest extends TestCase
         self::assertSame(['Utility', 'Utility hardpoints'], $this->service->classifyPort($port, null));
     }
 
-    // ------------------------------------------------------------------ //
-    //  Mining                                                             //
-    // ------------------------------------------------------------------ //
-
     public function test_mining_gun_port(): void
     {
         $port = $this->makePort(types: ['WeaponMining.Gun']);
@@ -82,10 +70,6 @@ final class PortClassifierServiceTest extends TestCase
 
         self::assertSame(['Mining', 'Mining arm'], $this->service->classifyPort($port, null));
     }
-
-    // ------------------------------------------------------------------ //
-    //  Turrets                                                            //
-    // ------------------------------------------------------------------ //
 
     public function test_turret_generic(): void
     {
@@ -286,17 +270,11 @@ final class PortClassifierServiceTest extends TestCase
 
     public function test_manned_turret_tractor(): void
     {
-        // Port name contains 'tractor' which matches the early fuzzyNameMatch check,
-        // so it returns Utility hardpoints, not Utility turrets
         $installedItem = $this->makeInstalledItem('TurretBase', 'MannedTurret', className: 'TRACTOR_Beam');
         $port = $this->makePort(types: ['TurretBase.MannedTurret'], portName: 'tractor_manned', installedItem: $installedItem);
 
         self::assertSame(['Utility', 'Utility hardpoints'], $this->service->classifyPort($port, $installedItem));
     }
-
-    // ------------------------------------------------------------------ //
-    //  Weapons                                                            //
-    // ------------------------------------------------------------------ //
 
     public function test_missile_rack(): void
     {
@@ -376,10 +354,6 @@ final class PortClassifierServiceTest extends TestCase
         self::assertSame(['Weapons', 'Defensive hardpoints'], $this->service->classifyPort($port, null));
     }
 
-    // ------------------------------------------------------------------ //
-    //  Systems                                                            //
-    // ------------------------------------------------------------------ //
-
     public function test_power_plant(): void
     {
         $port = $this->makePort(types: ['PowerPlant']);
@@ -421,10 +395,6 @@ final class PortClassifierServiceTest extends TestCase
 
         self::assertSame(['Systems', 'Life support'], $this->service->classifyPort($port, null));
     }
-
-    // ------------------------------------------------------------------ //
-    //  Propulsion                                                         //
-    // ------------------------------------------------------------------ //
 
     public function test_fuel_intake(): void
     {
@@ -468,10 +438,6 @@ final class PortClassifierServiceTest extends TestCase
         self::assertSame(['Propulsion', 'Quantum drives'], $this->service->classifyPort($port, null));
     }
 
-    // ------------------------------------------------------------------ //
-    //  Thrusters                                                          //
-    // ------------------------------------------------------------------ //
-
     public function test_main_thruster(): void
     {
         $port = $this->makePort(types: ['MainThruster.Main']);
@@ -513,10 +479,6 @@ final class PortClassifierServiceTest extends TestCase
 
         self::assertSame(['Thrusters', 'VTOL thrusters'], $this->service->classifyPort($port, null));
     }
-
-    // ------------------------------------------------------------------ //
-    //  Avionics                                                           //
-    // ------------------------------------------------------------------ //
 
     public function test_avionics_motherboard(): void
     {
@@ -588,10 +550,6 @@ final class PortClassifierServiceTest extends TestCase
         self::assertSame(['Avionics', 'Flight controllers'], $this->service->classifyPort($port, null));
     }
 
-    // ------------------------------------------------------------------ //
-    //  Cargo                                                              //
-    // ------------------------------------------------------------------ //
-
     public function test_cargo(): void
     {
         $port = $this->makePort(types: ['Cargo']);
@@ -613,20 +571,12 @@ final class PortClassifierServiceTest extends TestCase
         self::assertSame(['Cargo', 'Cargo containers'], $this->service->classifyPort($port, null));
     }
 
-    // ------------------------------------------------------------------ //
-    //  Armor                                                              //
-    // ------------------------------------------------------------------ //
-
     public function test_armor(): void
     {
         $port = $this->makePort(types: ['Armor']);
 
         self::assertSame(['Armor', 'Armor'], $this->service->classifyPort($port, null));
     }
-
-    // ------------------------------------------------------------------ //
-    //  Misc                                                               //
-    // ------------------------------------------------------------------ //
 
     public function test_usable(): void
     {
@@ -655,10 +605,6 @@ final class PortClassifierServiceTest extends TestCase
 
         self::assertSame(['Misc', 'Paints'], $this->service->classifyPort($port, null));
     }
-
-    // ------------------------------------------------------------------ //
-    //  Attachments                                                        //
-    // ------------------------------------------------------------------ //
 
     public function test_battery_port(): void
     {
@@ -737,10 +683,6 @@ final class PortClassifierServiceTest extends TestCase
         self::assertSame(['Attachments', 'Door attachments'], $this->service->classifyPort($port, null));
     }
 
-    // ------------------------------------------------------------------ //
-    //  Seating                                                            //
-    // ------------------------------------------------------------------ //
-
     public function test_seat(): void
     {
         $port = $this->makePort(types: ['Seat']);
@@ -755,20 +697,12 @@ final class PortClassifierServiceTest extends TestCase
         self::assertSame(['Seating', 'Seat access'], $this->service->classifyPort($port, null));
     }
 
-    // ------------------------------------------------------------------ //
-    //  Unknown                                                            //
-    // ------------------------------------------------------------------ //
-
     public function test_unknown_returns_unknown(): void
     {
         $port = $this->makePort(types: ['CompletelyUnknownType']);
 
         self::assertSame(['UNKNOWN', 'UNKNOWN'], $this->service->classifyPort($port, null));
     }
-
-    // ------------------------------------------------------------------ //
-    //  guessByInstalledItem (uneditable + installed item path)             //
-    // ------------------------------------------------------------------ //
 
     public function test_guess_life_support_from_installed_item(): void
     {
@@ -796,17 +730,11 @@ final class PortClassifierServiceTest extends TestCase
 
     public function test_guess_returns_unknown_when_classifier_unknown(): void
     {
-        // When uneditable + installed item but guessByInstalledItem returns null,
-        // falls through all type checks and returns UNKNOWN
         $installedItem = $this->makeInstalledItem('UnknownType', classification: null);
         $port = $this->makePort(types: [], portName: 'hardpoint', flags: ['$uneditable'], installedItem: $installedItem, uneditable: true);
 
         self::assertSame(['UNKNOWN', 'UNKNOWN'], $this->service->classifyPort($port, $installedItem));
     }
-
-    // ------------------------------------------------------------------ //
-    //  fuzzyNameMatch                                                     //
-    // ------------------------------------------------------------------ //
 
     public function test_fuzzy_name_match_port_name(): void
     {
@@ -840,10 +768,6 @@ final class PortClassifierServiceTest extends TestCase
             'mining',
         ));
     }
-
-    // ------------------------------------------------------------------ //
-    //  Helpers                                                            //
-    // ------------------------------------------------------------------ //
 
     /**
      * @param  array<int, string>  $types

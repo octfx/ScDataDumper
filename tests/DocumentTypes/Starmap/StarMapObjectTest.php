@@ -167,8 +167,6 @@ final class StarMapObjectTest extends ScDataTestCase
             ->setReferenceHydrationEnabled(false);
         $document->load($this->tempDir.'/Game2/libs/foundry/records/starmap/pu/system/test/test_object.xml');
 
-        // getName/getDescription now return auto-translated values via get().
-        // The raw @-prefixed keys are preserved when ServiceFactory is not initialized.
         self::assertSame('Test Object', $document->getName());
         self::assertSame('Test Description', $document->getDescription());
     }

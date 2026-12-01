@@ -173,7 +173,6 @@ class LoadContracts extends AbstractDataCommand
         SymfonyStyle $io,
         string $outDir,
     ): void {
-        // debugNames can collide (ask me how I know...)
         $fileName = strtolower((string) $entry->getId());
         $filePath = sprintf('%s%s%s.json', $outDir, DIRECTORY_SEPARATOR, $fileName);
 

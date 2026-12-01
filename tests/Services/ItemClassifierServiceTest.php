@@ -28,10 +28,6 @@ final class ItemClassifierServiceTest extends TestCase
         parent::tearDown();
     }
 
-    // ------------------------------------------------------------------ //
-    //  Null / catch-all                                                   //
-    // ------------------------------------------------------------------ //
-
     public function test_classify_returns_null_for_null_input(): void
     {
         self::assertNull($this->service->classify(null));
@@ -39,7 +35,6 @@ final class ItemClassifierServiceTest extends TestCase
 
     public function test_catch_all_matcher_returns_null_classification(): void
     {
-        // A type that doesn't match any specific matcher falls through to *.* which returns null
         $result = $this->service->classify($this->makeClassifiable('SomeRandomType', 'Whatever'));
 
         self::assertNull($result);
@@ -61,7 +56,6 @@ final class ItemClassifierServiceTest extends TestCase
         $this->service->classify($this->makeClassifiable('Radar', 'Radar'));
         ItemClassifierService::resetCache();
 
-        // Verify static cache is cleared by checking the internal state
         $ref = new \ReflectionClass(ItemClassifierService::class);
         self::assertEmpty($ref->getProperty('cache')->getValue());
     }
@@ -75,10 +69,6 @@ final class ItemClassifierServiceTest extends TestCase
 
         self::assertSame('Ship.Weapon.Gun', $this->service->classify($item));
     }
-
-    // ------------------------------------------------------------------ //
-    //  Ship Weapons                                                       //
-    // ------------------------------------------------------------------ //
 
     public function test_classify_ship_countermeasure(): void
     {
@@ -98,7 +88,6 @@ final class ItemClassifierServiceTest extends TestCase
 
     public function test_classify_ship_weapon_gun_without_sub_type(): void
     {
-        // cleanClassification strips trailing .UNDEFINED
         self::assertSame(
             'Ship.Weapon',
             $this->service->classify($this->makeClassifiable('WeaponGun', 'UNDEFINED')),
@@ -107,7 +96,6 @@ final class ItemClassifierServiceTest extends TestCase
 
     public function test_classify_ship_mining_weapon(): void
     {
-        // WeaponMining.* classifier: fn($t, $s) => "Ship.Mining.$s"
         self::assertSame(
             'Ship.Mining.Gun',
             $this->service->classify($this->makeClassifiable('WeaponMining', 'Gun')),
@@ -137,10 +125,6 @@ final class ItemClassifierServiceTest extends TestCase
             $this->service->classify($this->makeClassifiable('Turret', 'GunTurret')),
         );
     }
-
-    // ------------------------------------------------------------------ //
-    //  Ship Components                                                    //
-    // ------------------------------------------------------------------ //
 
     public function test_classify_ship_armor(): void
     {
@@ -248,7 +232,6 @@ final class ItemClassifierServiceTest extends TestCase
 
     public function test_classify_ship_cargo_grid_ignores_sub_type(): void
     {
-        // CargoGrid.* classifier returns fn($t, $s) => "Ship.$t" - no sub type
         self::assertSame(
             'Ship.CargoGrid',
             $this->service->classify($this->makeClassifiable('CargoGrid', 'UNDEFINED')),
@@ -305,8 +288,6 @@ final class ItemClassifierServiceTest extends TestCase
 
     public function test_classify_ship_flair_wall(): void
     {
-        // Flair_Wall.* classifier: fn($t, $s) => "Ship.Flair.$t.$s"
-        // cleanClassification strips trailing .UNDEFINED
         self::assertSame(
             'Ship.Flair.Flair_Wall',
             $this->service->classify($this->makeClassifiable('Flair_Wall', 'UNDEFINED')),
@@ -328,10 +309,6 @@ final class ItemClassifierServiceTest extends TestCase
             $this->service->classify($this->makeClassifiable('QuantumInterdictionGenerator', 'QuantumInterdictionGenerator')),
         );
     }
-
-    // ------------------------------------------------------------------ //
-    //  FPS Weapons                                                        //
-    // ------------------------------------------------------------------ //
 
     public function test_classify_fps_weapon(): void
     {
@@ -405,21 +382,13 @@ final class ItemClassifierServiceTest extends TestCase
 
     public function test_classify_barrel_without_ship_path_and_no_fps_tag_falls_through(): void
     {
-        // WeaponAttachment.Barrel without ship path and without FPS tag
-        // falls through the remaining matchers, eventually hitting the catch-all *.*
         $item = $this->makeClassifiable('WeaponAttachment', 'Barrel', path: 'objects/characters/weapons/rifle.xml');
 
-        // It will match the WeaponAttachment.FiringMechanism? No, that's a different sub-type.
-        // It will NOT match any specific barrel matcher (no ship path, no FPS tag).
-        // It falls to the catch-all matcher which returns null.
         self::assertNull($this->service->classify($item));
     }
 
     public function test_fps_barrel_classified_first_does_not_poison_ship_mounted_barrel(): void
     {
-        // Real shapes: arma_barrel_flhd_s2.xml (FPS barrel) vs
-        // gats_ballisticgatling_mounted_barrel_s1.xml (ship-mounted barrel, no FPS tag).
-        // Both share the nonship path bucket, so the cache key must split on the FPS_Barrel tag.
         $fpsBarrel = $this->makeClassifiable(
             'WeaponAttachment',
             'Barrel',
@@ -480,10 +449,6 @@ final class ItemClassifierServiceTest extends TestCase
         );
     }
 
-    // ------------------------------------------------------------------ //
-    //  FPS Armor                                                          //
-    // ------------------------------------------------------------------ //
-
     public function test_classify_fps_armor_arms(): void
     {
         self::assertSame(
@@ -531,10 +496,6 @@ final class ItemClassifierServiceTest extends TestCase
             $this->service->classify($this->makeClassifiable('Char_Armor_Backpack', 'UNDEFINED')),
         );
     }
-
-    // ------------------------------------------------------------------ //
-    //  Clothing                                                           //
-    // ------------------------------------------------------------------ //
 
     public function test_classify_clothing_torso_0(): void
     {
@@ -584,10 +545,6 @@ final class ItemClassifierServiceTest extends TestCase
         );
     }
 
-    // ------------------------------------------------------------------ //
-    //  Consumables                                                        //
-    // ------------------------------------------------------------------ //
-
     public function test_classify_consumable_medical(): void
     {
         self::assertSame(
@@ -636,10 +593,6 @@ final class ItemClassifierServiceTest extends TestCase
         );
     }
 
-    // ------------------------------------------------------------------ //
-    //  Mining                                                             //
-    // ------------------------------------------------------------------ //
-
     public function test_classify_mining_gadget_with_tag(): void
     {
         $item = $this->makeClassifiable('Gadget', 'Gadget', tags: 'mining_gadget');
@@ -656,8 +609,6 @@ final class ItemClassifierServiceTest extends TestCase
 
     public function test_non_mining_gadget_classified_first_does_not_poison_mining_gadget(): void
     {
-        // Real shapes: fps_device_test_miningbase.xml (Tags="REPLACEME") vs
-        // mining_gadget_thcn_boremax.xml (Tags="mining_gadget THCN BoreMax").
         $nonMiningGadget = $this->makeClassifiable('Gadget', 'Gadget', tags: 'REPLACEME');
         $miningGadget = $this->makeClassifiable('Gadget', 'Gadget', tags: 'mining_gadget THCN BoreMax');
 
@@ -682,14 +633,8 @@ final class ItemClassifierServiceTest extends TestCase
         );
     }
 
-    // ------------------------------------------------------------------ //
-    //  Clean classification                                               //
-    // ------------------------------------------------------------------ //
-
     public function test_clean_classification_strips_undefined_suffix(): void
     {
-        // CargoGrid classifier: fn($t, $s) => "Ship.$t" - with UNDEFINED sub-type
-        // But cleanClassification strips .UNDEFINED from the result
         $result = $this->service->classify($this->makeClassifiable('CargoGrid', 'UNDEFINED'));
 
         self::assertSame('Ship.CargoGrid', $result);
@@ -703,28 +648,16 @@ final class ItemClassifierServiceTest extends TestCase
         );
     }
 
-    // ------------------------------------------------------------------ //
-    //  Type matching is case-insensitive                                  //
-    // ------------------------------------------------------------------ //
-
     public function test_type_matching_is_case_insensitive(): void
     {
-        // typeMatch uses strcasecmp (case-insensitive), but the classifier passes through
-        // the raw type/sub-type strings from input, so case is preserved in output
         self::assertSame(
             'Ship.cooler.cooler',
             $this->service->classify($this->makeClassifiable('cooler', 'cooler')),
         );
     }
 
-    // ------------------------------------------------------------------ //
-    //  Paints                                                             //
-    // ------------------------------------------------------------------ //
-
     public function test_classify_ship_paints(): void
     {
-        // Paints.* classifier returns fn($t, $s) => "Ship.$t.$s"
-        // but cleanClassification strips the trailing .UNDEFINED
         self::assertSame(
             'Ship.Paints',
             $this->service->classify($this->makeClassifiable('Paints', 'UNDEFINED')),

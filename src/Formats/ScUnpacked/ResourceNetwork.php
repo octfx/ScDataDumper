@@ -375,7 +375,6 @@ final class ResourceNetwork extends BaseFormat
 
         $coolantUsageMax = $extractRate($coolantDelta, 'consumption');
 
-        // Match previous behavior: if no deltas exist, treat usage as 0
         if ($powerUsageMin === null && $coolantUsageMax === null) {
             $powerUsageMin = 0.0;
         }

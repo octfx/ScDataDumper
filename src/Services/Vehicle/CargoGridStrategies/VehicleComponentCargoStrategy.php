@@ -5,12 +5,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle\CargoGridStrategies;
 use Octfx\ScDataDumper\Helper\VehicleWrapper;
 use Octfx\ScDataDumper\ValueObjects\CargoGridResult;
 
-/**
- * Vehicle component inventory container resolution
- *
- * As a last resort, uses an inventory container attached directly to the
- * vehicle component via the inventoryContainerParams reference.
- */
 final class VehicleComponentCargoStrategy implements CargoGridStrategyInterface
 {
     public function resolve(VehicleWrapper $vehicle, CargoGridResult $result): void
@@ -24,8 +18,6 @@ final class VehicleComponentCargoStrategy implements CargoGridStrategyInterface
             return;
         }
 
-        // Only open containers are cargo grids. Closed containers (personal
-        // storage, equipment lockers, generic Ship_Small/Ship_Large) are never cargo.
         if (! $container->isOpenContainer()) {
             return;
         }

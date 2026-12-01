@@ -10,9 +10,6 @@ use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use RuntimeException;
 
-/**
- * @method list<CraftingBlueprintTier>
- */
 final class CraftingBlueprintRecord extends RootDocument
 {
     public function getBlueprint(): ?Element

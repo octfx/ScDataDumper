@@ -323,8 +323,6 @@ final class ContractGeneratorRecordTest extends ScDataTestCase
 </contractResults>
 XML);
 
-        // Weighted award sets: two mutually exclusive options, each preserves its weight,
-        // the owner flag from the parent block, and every item granted within the option.
         $sets = $block->getItemAwardSets();
         self::assertCount(2, $sets);
 
@@ -342,7 +340,6 @@ XML);
         self::assertSame('cccccccc-0000-0000-0000-000000000003', $sets[1]['items'][1]['entityClass']);
         self::assertSame(3, $sets[1]['items'][1]['amount']);
 
-        // Unconditional item still parsed alongside the weighted block.
         $items = $block->getItemResults();
         self::assertCount(1, $items);
         self::assertSame('dddddddd-0000-0000-0000-000000000004', $items[0]['entityClass']);
@@ -361,7 +358,6 @@ XML);
 
     public function test_item_award_sets_resolve_by_reference(): void
     {
-        // Standalone ItemAwardWeightingsRecord pool, referenced by UUID from the contract block.
         $poolUuid = '11111111-0000-0000-0000-000000000001';
         $poolPath = $this->writeFile(
             'Data/Libs/Foundry/Records/contracts/contractrewards/iawr_test.xml',
@@ -391,8 +387,6 @@ XML
         $foundryService->initialize();
         $this->addServiceToFactory('FoundryLookupService', $foundryService);
 
-        // Contract block references the pool via ItemAwardWeightingsParams @awardsRecord
-        // instead of defining awards inline.
         $block = new ContractResultBlock;
         $block->loadXML(<<<XML
 <contractResults contractBuyInAmount="0" timeToComplete="0">
@@ -410,7 +404,6 @@ XML
         $sets = $block->getItemAwardSets();
         self::assertCount(2, $sets);
 
-        // The owner flag from the referencing block is stamped onto each resolved set.
         self::assertSame(70, $sets[0]['weight']);
         self::assertTrue($sets[0]['awardOnlyToMissionOwner']);
         self::assertCount(1, $sets[0]['items']);

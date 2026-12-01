@@ -9,18 +9,10 @@ use Octfx\ScDataDumper\Services\ServiceFactory;
 
 final class VehicleDefinition extends EntityClassDefinition
 {
-    /**
-     * Cached VehicleComponentParams element.
-     */
     private ?Element $vehicleComponentParams = null;
 
     private bool $vehicleComponentParamsResolved = false;
 
-    /**
-     * Resolve the VehicleComponentParams element once and cache it.
-     * Falls back to the AttachDef element when VehicleComponentParams is absent
-     * (e.g. some actor-based vehicles like power suits).
-     */
     public function getVehicleComponentParams(): ?Element
     {
         if ($this->vehicleComponentParamsResolved) {
@@ -40,10 +32,6 @@ final class VehicleDefinition extends EntityClassDefinition
         return $this->vehicleComponentParams;
     }
 
-    /**
-     * Override: fall back to SEntityInsuranceProperties/displayParams@manufacturer
-     * for actor-based vehicles (e.g. power suits) that lack a valid AttachDef manufacturer.
-     */
     public function getManufacturer(): ?SCItemManufacturer
     {
         $manufacturer = parent::getManufacturer();
@@ -203,10 +191,6 @@ final class VehicleDefinition extends EntityClassDefinition
         return $params;
     }
 
-    /**
-     * Maximum number of shields that can be active simultaneously,
-     * read from the entity's resource network power pool configuration.
-     */
     public function getShieldPoolMaxCount(): int
     {
         $pools = $this->get('Components/SItemPortContainerComponentParams/resourceNetworkPowerPools/itemPools');
@@ -243,10 +227,6 @@ final class VehicleDefinition extends EntityClassDefinition
         return $crossSection->attributesToArray();
     }
 
-    /**
-     * Actor physics parameters (ATLS, power suits, etc.).
-     * Returns null for standard vehicles.
-     */
     public function getPhysicsParams(): ?Element
     {
         return $this->get('Components/SSCActorPhysicsControllerComponentParams/physType/SEntityActorPhysicsControllerParams');
@@ -257,11 +237,6 @@ final class VehicleDefinition extends EntityClassDefinition
         return $this->getPhysicsParams() !== null;
     }
 
-    /**
-     * Resolve the engineering boost modifier entity from the `engineeringBuff` port.
-     *
-     * @return EntityClassDefinition|null The modifier entity, or null if no engineering buff port exists.
-     */
     public function getEngineeringBoostItem(): ?EntityClassDefinition
     {
         $ports = $this->get('Components/SItemPortContainerComponentParams/Ports');

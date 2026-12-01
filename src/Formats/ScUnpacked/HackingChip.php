@@ -11,9 +11,6 @@ use Octfx\ScDataDumper\Helper\Element;
  */
 final class HackingChip extends BaseFormat
 {
-    /**
-     * We only need to ensure the item has a Components node; all other checks are done in canTransform.
-     */
     protected ?string $elementKey = 'Components';
 
     public function toArray(): ?array

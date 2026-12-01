@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Services\Vehicle;
 
-/**
- * Enriches turret root entries in the annotated loadout with DPS data.
- *
- * Matches Weaponry.Turrets (from WeaponDpsAggregator) by HardpointName onto
- * top-level loadout entries (ParentPortId === null) and merges DPS fields.
- */
 final class TurretDpsEnricher
 {
     /**

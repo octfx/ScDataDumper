@@ -56,7 +56,6 @@ class LoadItems extends AbstractDataCommand
             throw new RuntimeException('Failed to open index output files for writing');
         }
 
-        // Begin JSON array streams
         fwrite($indexHandle, "[\n");
         fwrite($fpsHandle, "[\n");
         fwrite($shipHandle, "[\n");

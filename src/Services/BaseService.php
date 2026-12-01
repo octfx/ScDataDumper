@@ -25,32 +25,12 @@ abstract class BaseService
 
     private static ?string $recordMapsSourceDir = null;
 
-    /**
-     * Maps UUID to a file Path
-     *
-     * @var array|mixed
-     */
     protected static array $uuidToPathMap = [];
 
-    /**
-     * Maps UUID to an entity class
-     *
-     * @var array|mixed
-     */
     protected static array $uuidToClassMap = [];
 
-    /**
-     * Maps class name to UUID
-     *
-     * @var array|mixed
-     */
     protected static array $classToUuidMap = [];
 
-    /**
-     * Maps class name to path
-     *
-     * @var array|mixed
-     */
     protected static array $classToPathMap = [];
 
     /**
@@ -113,7 +93,6 @@ abstract class BaseService
         if (empty(self::$classToUuidMap)) {
             $rawClassToUuidMap = json_decode(file_get_contents($this->classToUuidMapPath), true, 512, JSON_THROW_ON_ERROR);
 
-            // json_decode casts numeric-string object keys to ints; re-stringify to keep class names usable
             self::$classToUuidMap = [];
 
             foreach ($rawClassToUuidMap as $className => $uuid) {

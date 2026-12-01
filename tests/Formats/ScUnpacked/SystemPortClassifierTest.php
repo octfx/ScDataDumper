@@ -10,14 +10,8 @@ use Octfx\ScDataDumper\Services\Vehicle\SystemPortClassifier;
 use Octfx\ScDataDumper\Services\Vehicle\VehicleSystemKeys;
 use PHPUnit\Framework\TestCase;
 
-/**
- * @covers \Octfx\ScDataDumper\Services\Vehicle\SystemPortClassifier
- */
 final class SystemPortClassifierTest extends TestCase
 {
-    // ------------------------------------------------------------------ //
-    //  Helper: annotate -> index -> classify pipeline
-    // ------------------------------------------------------------------ //
 
     /**
      * Runs the full pipeline: raw loadout -> annotate -> index -> classify.
@@ -33,10 +27,6 @@ final class SystemPortClassifierTest extends TestCase
         return (new SystemPortClassifier)->classify($index);
     }
 
-    /**
-     * Asserts that a classification result contains a system key with a port
-     * matching the given UUID.
-     */
     private function assertBucketContainsUuid(
         array $classification,
         string $systemKey,
@@ -49,10 +39,6 @@ final class SystemPortClassifierTest extends TestCase
         self::assertContains($expectedUuid, $uuids, $message);
     }
 
-    /**
-     * Asserts that a classification result's system key does NOT contain a port
-     * matching the given UUID.
-     */
     private function assertBucketDoesNotContainUuid(
         array $classification,
         string $systemKey,
@@ -61,15 +47,11 @@ final class SystemPortClassifierTest extends TestCase
     ): void {
         $message = $message ?: "System '{$systemKey}' must NOT contain a port with UUID '{$forbiddenUuid}'";
         if (! isset($classification[$systemKey])) {
-            return; // key doesn't exist, so it definitely doesn't contain the UUID
+            return;
         }
         $uuids = array_map(fn (array $ref) => $ref['UUID'] ?? null, $classification[$systemKey]);
         self::assertNotContains($forbiddenUuid, $uuids, $message);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Fixture 1: Quantum drive with nested jump drive
-    // ------------------------------------------------------------------ //
 
     private function quantumDriveWithJumpDriveFixture(): array
     {
@@ -118,7 +100,6 @@ final class SystemPortClassifierTest extends TestCase
     {
         $result = $this->classify($this->quantumDriveWithJumpDriveFixture());
 
-        // No QuantumFuelTanks entries in this fixture
         self::assertFalse(
             isset($result['QuantumFuelTanks']) && ! empty($result['QuantumFuelTanks']),
             'QuantumFuelTanks should be empty or absent when no fuel tank ports exist'
@@ -139,10 +120,6 @@ final class SystemPortClassifierTest extends TestCase
 
         $this->assertBucketContainsUuid($result, 'Qeds', 'qig-1');
     }
-
-    // ------------------------------------------------------------------ //
-    //  Fixture 2: Turret with gimbal mount and weapon
-    // ------------------------------------------------------------------ //
 
     private function turretWithGimbalAndWeaponFixture(): array
     {
@@ -234,10 +211,6 @@ final class SystemPortClassifierTest extends TestCase
         self::assertCount(1, $result['MannedTurrets'], 'Only the turret root should be in MannedTurrets');
     }
 
-    // ------------------------------------------------------------------ //
-    //  Fixture 3: Missile rack with missiles
-    // ------------------------------------------------------------------ //
-
     private function missileRackWithMissilesFixture(): array
     {
         return [
@@ -313,10 +286,6 @@ final class SystemPortClassifierTest extends TestCase
             'Actual missile must not appear in MissileRacks');
     }
 
-    // ------------------------------------------------------------------ //
-    //  Fixture 4: Multiple simple port types
-    // ------------------------------------------------------------------ //
-
     private function multiplePortTypesFixture(): array
     {
         return [
@@ -376,10 +345,6 @@ final class SystemPortClassifierTest extends TestCase
         $this->assertBucketContainsUuid($result, 'FlightControllers', 'fc1');
     }
 
-    // ------------------------------------------------------------------ //
-    //  Fixture 5: Fuel tanks and intakes
-    // ------------------------------------------------------------------ //
-
     private function fuelSystemsFixture(): array
     {
         return [
@@ -418,10 +383,6 @@ final class SystemPortClassifierTest extends TestCase
             'QuantumFuelTank must not appear in HydrogenFuelTanks');
     }
 
-    // ------------------------------------------------------------------ //
-    //  Fixture 6: Thrusters
-    // ------------------------------------------------------------------ //
-
     private function thrustersFixture(): array
     {
         return [
@@ -444,10 +405,6 @@ final class SystemPortClassifierTest extends TestCase
         self::assertContains('vt1', $uuids);
         self::assertContains('mnt1', $uuids);
     }
-
-    // ------------------------------------------------------------------ //
-    //  Fixture 7: Life support, countermeasures, paint
-    // ------------------------------------------------------------------ //
 
     private function miscSystemsFixture(): array
     {
@@ -478,10 +435,6 @@ final class SystemPortClassifierTest extends TestCase
 
         $this->assertBucketContainsUuid($result, 'Paints', 'p1');
     }
-
-    // ------------------------------------------------------------------ //
-    //  Fixture 8: Remote turret
-    // ------------------------------------------------------------------ //
 
     private function remoteTurretFixture(): array
     {
@@ -523,13 +476,10 @@ final class SystemPortClassifierTest extends TestCase
     {
         $result = $this->classify($this->remoteTurretFixture());
 
-        // If MannedTurrets exists, it must not contain the remote turret.
-        // If it doesn't exist, that's also acceptable (no false positive).
         if (isset($result['MannedTurrets'])) {
             $this->assertBucketDoesNotContainUuid($result, 'MannedTurrets', 'rturret-1',
                 'Remote turret must not appear in MannedTurrets');
         } else {
-            // Explicitly assert the key absence to satisfy PHPUnit's assertion requirement
             self::assertArrayNotHasKey('MannedTurrets', $result,
                 'Remote turret fixture should not produce MannedTurrets entries');
         }
@@ -548,10 +498,6 @@ final class SystemPortClassifierTest extends TestCase
 
         $this->assertBucketContainsUuid($result, 'Weapons', 'rtw-1');
     }
-
-    // ------------------------------------------------------------------ //
-    //  Fixture 9: Duplicate nested hardpoint names
-    // ------------------------------------------------------------------ //
 
     private function duplicateHardpointNamesFixture(): array
     {
@@ -615,45 +561,29 @@ final class SystemPortClassifierTest extends TestCase
     {
         $result = $this->classify($this->duplicateHardpointNamesFixture());
 
-        // Both weapons have the same HardpointName but different PortIds
         $weapons = $result['Weapons'];
         $portIds = array_map(fn (array $r) => $r['PortId'], $weapons);
         self::assertCount(2, array_unique($portIds), 'PortIds must be unique even with duplicate HardpointNames');
     }
 
-    // ------------------------------------------------------------------ //
-    //  Fixture 10: Complex mixed loadout
-    // ------------------------------------------------------------------ //
-
     private function complexMixedFixture(): array
     {
         return [
-            // Shields
             ['HardpointName' => 'shield_1', 'Type' => 'Shield.UNDEFINED', 'ClassName' => 'SHLD_1', 'UUID' => 'cs1', 'Loadout' => []],
             ['HardpointName' => 'shield_2', 'Type' => 'Shield.UNDEFINED', 'ClassName' => 'SHLD_2', 'UUID' => 'cs2', 'Loadout' => []],
-            // Quantum drive with jump drive child
             [
                 'HardpointName' => 'qd', 'Type' => 'QuantumDrive.UNDEFINED', 'ClassName' => 'QDRV', 'UUID' => 'cqd1', 'Loadout' => [
                     ['HardpointName' => 'jd', 'Type' => 'JumpDrive.UNDEFINED', 'ClassName' => 'JDRV', 'UUID' => 'cjd1', 'Loadout' => []],
                 ],
             ],
-            // Cooler
             ['HardpointName' => 'cooler', 'Type' => 'Cooler.UNDEFINED', 'ClassName' => 'CLLR', 'UUID' => 'cc1', 'Loadout' => []],
-            // Power plant
             ['HardpointName' => 'power', 'Type' => 'PowerPlant.UNDEFINED', 'ClassName' => 'POWR', 'UUID' => 'cpp1', 'Loadout' => []],
-            // Flight controller
             ['HardpointName' => 'fc', 'Type' => 'FlightController.UNDEFINED', 'ClassName' => 'FC', 'UUID' => 'cfc1', 'Loadout' => []],
-            // Radar
             ['HardpointName' => 'radar', 'Type' => 'Radar.UNDEFINED', 'ClassName' => 'RADR', 'UUID' => 'cr1', 'Loadout' => []],
-            // Armor
             ['HardpointName' => 'armor', 'Type' => 'Armor.UNDEFINED', 'ClassName' => 'ARMR', 'UUID' => 'ca1', 'Loadout' => []],
-            // Quantum fuel tank
             ['HardpointName' => 'qft', 'Type' => 'QuantumFuelTank.UNDEFINED', 'ClassName' => 'QFT', 'UUID' => 'cqft1', 'Loadout' => []],
-            // Hydrogen fuel tank
             ['HardpointName' => 'hft', 'Type' => 'FuelTank.UNDEFINED', 'ClassName' => 'FT', 'UUID' => 'cft1', 'Loadout' => []],
-            // Fuel intake
             ['HardpointName' => 'fi', 'Type' => 'FuelIntake.UNDEFINED', 'ClassName' => 'FI', 'UUID' => 'cfi1', 'Loadout' => []],
-            // Manned turret with gimbal + weapon
             [
                 'HardpointName' => 'turret_m', 'Type' => 'TurretBase.MannedTurret', 'ClassName' => 'T_M', 'UUID' => 'ctm1', 'Loadout' => [
                     [
@@ -663,14 +593,12 @@ final class SystemPortClassifierTest extends TestCase
                     ],
                 ],
             ],
-            // Missile rack with missiles
             [
                 'HardpointName' => 'rack', 'Type' => 'MissileLauncher.MissileRack', 'ClassName' => 'MSLI', 'UUID' => 'crack1', 'Loadout' => [
                     ['HardpointName' => 'm1', 'Type' => 'Missile.Guided', 'ClassName' => 'MSL_1', 'UUID' => 'cmsl1', 'Loadout' => []],
                     ['HardpointName' => 'm2', 'Type' => 'Missile.Guided', 'ClassName' => 'MSL_2', 'UUID' => 'cmsl2', 'Loadout' => []],
                 ],
             ],
-            // Thrusters
             ['HardpointName' => 'main_thrust', 'Type' => 'MainThruster.Main', 'ClassName' => 'THR', 'UUID' => 'cmt1', 'Loadout' => []],
             ['HardpointName' => 'retro_thrust', 'Type' => 'RetroThruster.Retro', 'ClassName' => 'THR', 'UUID' => 'crt1', 'Loadout' => []],
         ];
@@ -730,15 +658,6 @@ final class SystemPortClassifierTest extends TestCase
         self::assertCount(2, $result['Thrusters'] ?? []);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Fixture 11: Docked vehicle behind a docking tube (Aquila pattern)
-    // ------------------------------------------------------------------ //
-
-    /**
-     * Mirrors rsi_constellation_aquila_gs.xml: fuel tube and rear docking tube
-     * (Type DockingCollar), dock door (Type DockingAnimator), and the snub
-     * fighter KRIG_P52_Merlin attached on itemport_vehicle_attach.
-     */
     private function dockedVehicleFixture(): array
     {
         return [
@@ -828,10 +747,6 @@ final class SystemPortClassifierTest extends TestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  Empty loadout
-    // ------------------------------------------------------------------ //
-
     public function test_empty_loadout_returns_empty_classification(): void
     {
         $result = $this->classify([]);
@@ -839,10 +754,6 @@ final class SystemPortClassifierTest extends TestCase
         self::assertIsArray($result);
         self::assertEmpty($result, 'Empty loadout should produce empty classification');
     }
-
-    // ------------------------------------------------------------------ //
-    //  Reference object shape validation
-    // ------------------------------------------------------------------ //
 
     public function test_classification_entries_have_reference_object_shape(): void
     {
@@ -873,10 +784,6 @@ final class SystemPortClassifierTest extends TestCase
         }
     }
 
-    // ------------------------------------------------------------------ //
-    //  Unclassifiable ports are silently skipped
-    // ------------------------------------------------------------------ //
-
     public function test_port_with_unknown_type_is_silently_skipped(): void
     {
         $loadout = [
@@ -886,7 +793,6 @@ final class SystemPortClassifierTest extends TestCase
 
         $result = $this->classify($loadout);
 
-        // Seat should not appear in any system
         $allUuids = [];
         foreach ($result as $ports) {
             foreach ($ports as $ref) {
@@ -895,7 +801,6 @@ final class SystemPortClassifierTest extends TestCase
         }
         self::assertNotContains('seat-1', $allUuids, 'Unknown port types should be silently skipped');
 
-        // Shield should still be classified
         $this->assertBucketContainsUuid($result, 'Shields', 's1');
     }
 }

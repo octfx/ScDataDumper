@@ -124,7 +124,6 @@ final class LoadManufacturersTest extends ScDataTestCase
 
     public function test_apply_canonical_override_applies_data_json_code_and_name(): void
     {
-        // data.json canonical wins for both code and name.
         $entry = ['Code' => 'FSKI', 'Name' => 'Aegis Dynamics', 'Reference' => 'fski-uuid'];
 
         $result = $this->invokeMethod($this->command, 'applyCanonicalOverride', $entry, [
@@ -139,8 +138,6 @@ final class LoadManufacturersTest extends ScDataTestCase
 
     public function test_apply_canonical_override_changes_code_when_data_json_code_differs(): void
     {
-        // XML code AEG -> data.json canonical AEGS. The export must emit the
-        // canonical code so it joins with items (which also emit AEGS).
         $entry = ['Code' => 'AEG', 'Name' => 'Aegis Dynamics', 'Reference' => 'aeg-uuid'];
 
         $result = $this->invokeMethod($this->command, 'applyCanonicalOverride', $entry, [
@@ -151,13 +148,11 @@ final class LoadManufacturersTest extends ScDataTestCase
 
         self::assertSame('AEGS', $result['Code']);
         self::assertSame('Aegis Dynamics', $result['Name']);
-        // Reference (uuid) is owned by the XML record, never touched here.
         self::assertSame('aeg-uuid', $result['Reference']);
     }
 
     public function test_apply_canonical_override_keeps_xml_values_when_no_data_json_match(): void
     {
-        // Garbage / uncurated code -> null canonical -> XML code+name preserved.
         $entry = ['Code' => 'CUBY', 'Name' => 'Casaba Outlet', 'Reference' => 'cuby-uuid'];
 
         $result = $this->invokeMethod($this->command, 'applyCanonicalOverride', $entry, null);

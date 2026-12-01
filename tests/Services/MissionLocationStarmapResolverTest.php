@@ -10,24 +10,12 @@ use Octfx\ScDataDumper\Services\MissionLocationStarmapResolver;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * Covers MissionLocationStarmapResolver, the component that decides which
- * StarMapObject uuid (if any) a MissionLocationTemplate maps to.
- *
- * The historical bug: resolveAll() grouped templates by EVERY generalTag and
- * propagated an already-resolved starmap uuid to every template sharing that
- * tag, mutating the map in place so the assignment cascaded. Generic tags
- * ("Surface", shared by 1200+ templates) then collapsed huge unrelated sets
- * onto whichever SMO one member happened to match by name (e.g. HDPC-Cassillo).
- */
 final class MissionLocationStarmapResolverTest extends ScDataTestCase
 {
-    // StarMapObject uuids
     private const SMO_CASSILLO_UUID = '8cd86a33-a3b4-47ed-9e35-9351b84f108d';
 
     private const SMO_GRIMHEX_UUID = '10000000-0000-0000-0000-000000000001';
 
-    // MissionLocationTemplate uuids
     private const CASSILLO_DC_TEMPLATE_UUID = '1ab32043-b2d1-4c2c-ba10-f5491ab17008';
 
     private const COLLECTOR_TEMPLATE_UUID = '4927865a-2efa-0359-1f98-8b4c8b88a5a9';
@@ -36,7 +24,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
 
     private const GRIMHEX_OUTPOST_TEMPLATE_UUID = '30000000-0000-0000-0000-000000000001';
 
-    // A generic tag shared by many unrelated templates (mirrors real "Surface" tag).
     private const SHARED_GENERIC_TAG = 'c70dbe51-3d1e-47b7-9795-290d3eba1728';
 
     private const ORPHAN_TEMPLATE_UUID = '40000000-0000-0000-0000-000000000001';
@@ -45,8 +32,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
     {
         $resolver = $this->bootstrapAndResolve();
 
-        // Cassillo DC template's displayName "@mission_location_stanton_759" -> "HDPC-Cassillo"
-        // matches the StarMapObject name "@Stanton1_DistributionCenter_Hurston_02" -> "HDPC-Cassillo".
         self::assertSame(self::SMO_CASSILLO_UUID, $resolver->getStarmapUuid(self::CASSILLO_DC_TEMPLATE_UUID));
     }
 
@@ -54,20 +39,13 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
     {
         $resolver = $this->bootstrapAndResolve();
 
-        // Outpost template with className "GrimHEX" (after stripping "outpost_") matches SMO "GrimHEX".
         self::assertSame(self::SMO_GRIMHEX_UUID, $resolver->getStarmapUuid(self::GRIMHEX_OUTPOST_TEMPLATE_UUID));
     }
 
-    /**
-     * The core regression test: a generic tag shared between a name-resolved
-     * template and unrelated templates must NOT propagate the starmap uuid.
-     */
     public function test_generic_tag_does_not_cascade_starmap_uuid(): void
     {
         $resolver = $this->bootstrapAndResolve();
 
-        // Collector + MicroTech lobby share only the generic SHARED_GENERIC_TAG with Cassillo.
-        // They have no displayable name and no className match, so they must stay unresolved.
         self::assertNull($resolver->getStarmapUuid(self::COLLECTOR_TEMPLATE_UUID));
         self::assertNull($resolver->getStarmapUuid(self::MICROTECH_LOBBY_TEMPLATE_UUID));
     }
@@ -76,7 +54,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
     {
         $resolver = $this->bootstrapAndResolve();
 
-        // Orphan has no displayable name, no className match, no tags at all.
         self::assertNull($resolver->getStarmapUuid(self::ORPHAN_TEMPLATE_UUID));
     }
 
@@ -126,7 +103,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
             ])
         );
 
-        // --- StarMapObjects ---
         $cassilloPath = $this->writeFile(
             'Game2/libs/foundry/records/starmap/pu/stanton1_distributioncentre_hurston_cassillo.xml',
             sprintf(
@@ -143,8 +119,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
             )
         );
 
-        // --- MissionLocationTemplates ---
-        // Cassillo DC: displayName matches Cassillo SMO name; also carries the shared generic tag.
         $cassilloTemplatePath = $this->writeFile(
             'Game2/libs/foundry/records/missiondata/pu_locations/templates/distributioncentres/dc_stan_hurston_s1_cassillo.xml',
             sprintf(
@@ -154,7 +128,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
             )
         );
 
-        // Collector: shares only the generic tag; no name, className matches no SMO.
         $collectorTemplatePath = $this->writeFile(
             'Game2/libs/foundry/records/missiondata/pu_locations/templates/system/asteroidbase/thecollectorsasteriod.xml',
             sprintf(
@@ -164,7 +137,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
             )
         );
 
-        // MicroTech lobby: another victim of the cascade; shares only the generic tag.
         $microtechTemplatePath = $this->writeFile(
             'Game2/libs/foundry/records/missiondata/pu_locations/templates/microtech/dc_stan_microtech_s4_lobby.xml',
             sprintf(
@@ -174,7 +146,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
             )
         );
 
-        // GrimHEX outpost: className "GrimHEX" matches the SMO via path 3.
         $grimhexTemplatePath = $this->writeFile(
             'Game2/libs/foundry/records/missiondata/pu_locations/templates/outposts/outpost_grimhex.xml',
             sprintf(
@@ -184,7 +155,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
             )
         );
 
-        // Orphan: no name, no className match, no tags.
         $orphanTemplatePath = $this->writeFile(
             'Game2/libs/foundry/records/missiondata/pu_locations/templates/orphan.xml',
             sprintf(
@@ -221,7 +191,6 @@ final class MissionLocationStarmapResolverTest extends ScDataTestCase
             ],
         );
 
-        // LocalizationService + TagDatabaseService must be bootable; seed minimal caches.
         $localization = new LocalizationService($this->tempDir);
         $localization->initialize();
     }

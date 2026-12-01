@@ -75,8 +75,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
         $this->document->load($path);
     }
 
-    // --- Insurable ---
-
     public function test_insurable_type_with_undefined_subtype(): void
     {
         self::assertTrue($this->document->isInsurable('WeaponGun'));
@@ -107,8 +105,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
         self::assertFalse($this->document->isInsurable('NonExistentType'));
     }
 
-    // --- ReplenishOnRearm ---
-
     public function test_replenish_on_rearm_missile(): void
     {
         self::assertTrue($this->document->isReplenishOnRearm('Missile'));
@@ -124,8 +120,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
         self::assertFalse($this->document->isReplenishOnRearm('WeaponGun'));
     }
 
-    // --- ReplenishOnClaimAndRepair ---
-
     public function test_replenish_on_claim_andrepair_by_subtype(): void
     {
         self::assertTrue($this->document->isReplenishOnClaimAndRepair('UNDEFINED', 'Fuse'));
@@ -136,8 +130,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
         self::assertFalse($this->document->isReplenishOnClaimAndRepair('UNDEFINED'));
     }
 
-    // --- NeverLTP ---
-
     public function test_never_ltp_missile(): void
     {
         self::assertTrue($this->document->isNeverLTP('Missile'));
@@ -147,8 +139,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
     {
         self::assertFalse($this->document->isNeverLTP('WeaponGun'));
     }
-
-    // --- ForceLTP ---
 
     public function test_force_ltp_with_specific_subtype(): void
     {
@@ -162,7 +152,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
 
     public function test_force_ltp_with_undefined_subtype_no_match(): void
     {
-        // Container has ForceLTP entries for Personal and Box, not UNDEFINED
         self::assertFalse($this->document->isForceLTP('Container'));
     }
 
@@ -175,8 +164,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
     {
         self::assertTrue($this->document->isForceLTP('WeaponAttachment', 'Barrel'));
     }
-
-    // --- DontEquipWhenBricked ---
 
     public function test_dont_equip_when_bricked_armor_helmet(): void
     {
@@ -193,8 +180,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
         self::assertFalse($this->document->isDontEquipWhenBricked('WeaponGun'));
     }
 
-    // --- Economy Params ---
-
     public function test_economy_params_parsed_correctly(): void
     {
         $params = $this->document->getEconomyParams();
@@ -209,8 +194,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
     {
         self::assertSame(10, $this->document->getGlobalBrickTimer());
     }
-
-    // --- Cooldown Multiplier ---
 
     public function test_cooldown_multiplier_for_known_uuid(): void
     {
@@ -227,8 +210,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
         self::assertNull($this->document->getCooldownMultiplierForClass('00000000-0000-0000-0000-000000000000'));
     }
 
-    // --- Cost Multiplier ---
-
     public function test_cost_multiplier_for_known_uuid(): void
     {
         self::assertSame(0.8, $this->document->getCostMultiplierForClass('dddddddd-4444-4444-4444-444444444444'));
@@ -236,7 +217,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
 
     public function test_cost_multiplier_differs_from_cooldown_multiplier_for_same_class(): void
     {
-        // The shared overrides group defines 0.6 cooldown but 0.8 cost
         self::assertSame(0.6, $this->document->getCooldownMultiplierForClass('bbbbbbbb-2222-2222-2222-222222222222'));
         self::assertSame(0.8, $this->document->getCostMultiplierForClass('bbbbbbbb-2222-2222-2222-222222222222'));
     }
@@ -246,8 +226,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
         self::assertNull($this->document->getCostMultiplierForClass('00000000-0000-0000-0000-000000000000'));
     }
 
-    // --- Override group counts ---
-
     public function test_cooldown_override_group_count(): void
     {
         self::assertCount(2, $this->document->getCooldownOverrides());
@@ -255,11 +233,8 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
 
     public function test_cost_override_group_count(): void
     {
-        // Cooldown and cost multipliers come from the same shared override groups
         self::assertCount(2, $this->document->getCostOverrides());
     }
-
-    // --- Category entries ---
 
     public function test_get_category_entries_insurable(): void
     {
@@ -277,11 +252,8 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
         self::assertSame([], $entries);
     }
 
-    // --- Generic matchesCategory ---
-
     public function test_matches_category_with_undefined_subtype_matches_any(): void
     {
-        // WeaponGun is Insurable with UNDEFINED subType
         self::assertTrue($this->document->matchesCategory('Insurable', 'WeaponGun', 'Gun'));
         self::assertTrue($this->document->matchesCategory('Insurable', 'WeaponGun', 'Ballistic'));
         self::assertTrue($this->document->matchesCategory('Insurable', 'WeaponGun'));
@@ -289,7 +261,6 @@ final class ItemRecoveryConfigurationParamsTest extends ScDataTestCase
 
     public function test_matches_category_with_specific_subtype_only_matches_exact(): void
     {
-        // BombLauncher/BombRack is Insurable
         self::assertTrue($this->document->matchesCategory('Insurable', 'BombLauncher', 'BombRack'));
         self::assertFalse($this->document->matchesCategory('Insurable', 'BombLauncher', 'Other'));
         self::assertFalse($this->document->matchesCategory('Insurable', 'BombLauncher'));

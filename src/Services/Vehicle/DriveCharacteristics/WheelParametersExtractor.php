@@ -7,12 +7,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle\DriveCharacteristics;
 use Octfx\ScDataDumper\DocumentTypes\Vehicle;
 use Octfx\ScDataDumper\Helper\Element;
 
-/**
- * Extract raw SubPartWheel parameters from vehicle definition
- *
- * This extractor finds all SubPartWheel elements in vehicle XML
- * and extracts their parameters for use in drive characteristics calculations.
- */
 final readonly class WheelParametersExtractor
 {
     /**
@@ -53,7 +47,6 @@ final readonly class WheelParametersExtractor
             return $wheels;
         }
 
-        // Traverse through all Part elements and find those with class="SubPartWheel"
         $this->findSubPartWheels($parts, $wheels);
 
         return $wheels;
@@ -67,10 +60,8 @@ final readonly class WheelParametersExtractor
      */
     private function findSubPartWheels(Element $element, array &$wheels): void
     {
-        // Check if this is a Part with class="SubPartWheel"
         $partClass = $element->get('@class');
         if ($partClass === 'SubPartWheel') {
-            // Find the SubPartWheel child element
             $subPartWheel = $element->get('SubPartWheel');
             if ($subPartWheel instanceof Element) {
                 $wheelData = $this->extractWheelData($subPartWheel);
@@ -80,7 +71,6 @@ final readonly class WheelParametersExtractor
             }
         }
 
-        // Recursively search children
         foreach ($element->children() as $child) {
             if ($child instanceof Element) {
                 $this->findSubPartWheels($child, $wheels);
@@ -96,7 +86,6 @@ final readonly class WheelParametersExtractor
      */
     private function extractWheelData(Element $wheelElement): ?array
     {
-        // Extract required attributes from SubPartWheel element
         $axle = $wheelElement->get('@axle');
         $driving = $wheelElement->get('@driving');
         $canSteer = $wheelElement->get('@canSteer');
@@ -104,7 +93,6 @@ final readonly class WheelParametersExtractor
         $torqueScale = $wheelElement->get('@torqueScale');
         $maxFriction = $wheelElement->get('@maxFriction');
 
-        // Extract optional attributes (may be null if not present)
         $minFriction = $wheelElement->get('@minFriction');
         $damping = $wheelElement->get('@damping');
         $stiffness = $wheelElement->get('@stiffness');
@@ -113,7 +101,6 @@ final readonly class WheelParametersExtractor
         $slipFrictionMod = $wheelElement->get('@slipFrictionMod');
         $density = $wheelElement->get('@density');
 
-        // Validate that at least one required field is present (allow partial data)
         if ($axle === null && $driving === null && $canSteer === null &&
             $rimRadius === null && $torqueScale === null && $maxFriction === null) {
             return null;
@@ -126,7 +113,6 @@ final readonly class WheelParametersExtractor
             'RimRadius' => $rimRadius !== null ? (float) $rimRadius : null,
             'TorqueScale' => $torqueScale !== null ? (float) $torqueScale : null,
             'MaxFriction' => $maxFriction !== null ? (float) $maxFriction : null,
-            // Optional fields:
             'MinFriction' => $minFriction !== null ? (float) $minFriction : null,
             'Damping' => $damping !== null ? (float) $damping : null,
             'Stiffness' => $stiffness !== null ? (float) $stiffness : null,

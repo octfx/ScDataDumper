@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Services\Vehicle\DriveCharacteristics;
 
-/**
- * Aggregate wheel metrics from RawWheelData into structured DriveCharacteristics
- *
- * This aggregator takes the raw wheel data extracted by WheelParametersExtractor
- * and computes aggregated metrics for Wheels, Friction, and Suspension.
- */
 final readonly class WheelAggregator
 {
     /**
@@ -52,22 +46,18 @@ final readonly class WheelAggregator
         $torqueScales = [];
 
         foreach ($wheels as $wheel) {
-            // Count driving wheels
             if (isset($wheel['Driving']) && $wheel['Driving'] === 1) {
                 $drivingCount++;
             }
 
-            // Count steering wheels
             if (isset($wheel['CanSteer']) && $wheel['CanSteer'] === true) {
                 $steeringCount++;
             }
 
-            // Collect rim radii for averaging
             if (isset($wheel['RimRadius']) && is_numeric($wheel['RimRadius'])) {
                 $rimRadii[] = (float) $wheel['RimRadius'];
             }
 
-            // Collect torque scales for averaging
             if (isset($wheel['TorqueScale']) && is_numeric($wheel['TorqueScale'])) {
                 $torqueScales[] = (float) $wheel['TorqueScale'];
             }
@@ -94,12 +84,10 @@ final readonly class WheelAggregator
         $minFrictions = [];
 
         foreach ($wheels as $wheel) {
-            // Collect max friction values
             if (isset($wheel['MaxFriction']) && is_numeric($wheel['MaxFriction'])) {
                 $maxFrictions[] = (float) $wheel['MaxFriction'];
             }
 
-            // Collect min friction values
             if (isset($wheel['MinFriction']) && is_numeric($wheel['MinFriction'])) {
                 $minFrictions[] = (float) $wheel['MinFriction'];
             }
@@ -127,22 +115,18 @@ final readonly class WheelAggregator
         $maxExtensionValues = [];
 
         foreach ($wheels as $wheel) {
-            // Collect stiffness values
             if (isset($wheel['Stiffness']) && is_numeric($wheel['Stiffness'])) {
                 $stiffnessValues[] = (float) $wheel['Stiffness'];
             }
 
-            // Collect damping values
             if (isset($wheel['Damping']) && is_numeric($wheel['Damping'])) {
                 $dampingValues[] = (float) $wheel['Damping'];
             }
 
-            // Collect suspension length values
             if (isset($wheel['SuspensionLength']) && is_numeric($wheel['SuspensionLength'])) {
                 $suspensionLengthValues[] = (float) $wheel['SuspensionLength'];
             }
 
-            // Collect max extension values
             if (isset($wheel['MaxExtension']) && is_numeric($wheel['MaxExtension'])) {
                 $maxExtensionValues[] = (float) $wheel['MaxExtension'];
             }

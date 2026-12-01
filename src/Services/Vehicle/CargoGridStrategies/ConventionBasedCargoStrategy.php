@@ -9,15 +9,6 @@ use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\ValueObjects\CargoGridResult;
 use Throwable;
 
-/**
- * Convention-based cargo grid class name resolution
- *
- * Tries to find cargo grids using naming conventions like:
- * - {Modification}_CargoGrid
- * - {VehicleClassName}_CargoGrid
- * - {BaseClassName}_CargoGrid
- * - {VehicleClassName}_CargoGrid_{Suffix} (e.g. ORIG_135c_CargoGrid_Rear)
- */
 final class ConventionBasedCargoStrategy implements CargoGridStrategyInterface
 {
     use DetectsSiblingVariantGrids;
@@ -53,8 +44,6 @@ final class ConventionBasedCargoStrategy implements CargoGridStrategyInterface
             ? substr($vehicleClassName, 0, strrpos($vehicleClassName, '_'))
             : null;
 
-        // Track base-class candidates separately; these are skipped for variant
-        // vehicles that have no cargo infrastructure.
         $baseClassCandidates = [];
         foreach (array_filter(array_unique([$baseClassName, $baseClassFromName])) as $baseCandidate) {
             if ($baseCandidate !== $vehicleClassName) {
@@ -62,8 +51,6 @@ final class ConventionBasedCargoStrategy implements CargoGridStrategyInterface
             }
         }
 
-        // When the vehicle has no cargo infrastructure,
-        // skip base-class candidates - they belong to sibling variants.
         if (! $result->hasCargoInfrastructure()) {
             $baseClassCandidates = [];
         }
@@ -79,7 +66,6 @@ final class ConventionBasedCargoStrategy implements CargoGridStrategyInterface
                 break;
             }
 
-            // Skip templates
             if (str_ends_with(strtolower($className), '_template')) {
                 continue;
             }
@@ -94,8 +80,6 @@ final class ConventionBasedCargoStrategy implements CargoGridStrategyInterface
                 continue;
             }
 
-            // Skip grids from sibling variants when the vehicle has a variant suffix.
-            // e.g. CNOU_Mustang_Beta should not pick up CNOU_Mustang_CargoGrid (Alpha's grid).
             if ($this->isSiblingVariantGrid($vehicleClassName, $container->getClassName())) {
                 continue;
             }

@@ -58,7 +58,6 @@ final class MiningModule extends BaseFormat
             'Modifiers' => [
                 'AllChargeRates' => $filterParams?->get('filterModifier/FloatModifierMultiplicative@value'),
                 'ClusterFactor' => $miningModifiers?->get('clusterFactorModifier/FloatModifierMultiplicative@value'),
-                // Mining Power for active modules, Extraction for passive
                 'DamageMultiplier' => $weaponModifier?->get('@damageMultiplier'),
                 'DamageMultiplierChange' => $weaponModifier ? round($weaponModifier->get('@damageMultiplier', 0) - 1, 2) : null,
                 'Instability' => $miningModifiers?->get('laserInstability/FloatModifierMultiplicative@value'),

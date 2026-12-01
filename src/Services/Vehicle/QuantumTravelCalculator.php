@@ -4,23 +4,10 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 
 use Illuminate\Support\Arr;
 
-/**
- * Calculate quantum travel characteristics
- *
- * Calculates fuel capacity, range, speed, spool time, and travel times
- * for quantum drives.
- */
 final class QuantumTravelCalculator implements VehicleDataCalculator
 {
-    /** Distance between Port Olisar and ArcCorp in meters */
     private const int DIST_PO_TO_ARCCORP = 41927351070;
 
-    /**
-     * Calculate quantum travel data from port summary
-     *
-     * @param  array  $portSummary  Port summary with quantum drives and fuel tanks
-     * @return array Quantum travel data
-     */
     public function calculateQuantum(array $portSummary): array
     {
         $quantumDrive = collect($portSummary['quantumDrives'])->first(fn ($x) => Arr::has($x, 'Port.InstalledItem.stdItem.QuantumDrive'));

@@ -14,7 +14,6 @@ final class OperatingStationsOutputTest extends ScDataTestCase
     protected function tearDown(): void
     {
         parent::tearDown();
-        // RootDocument/DOM cycles from fixture vehicles only break via the cycle collector.
         gc_collect_cycles();
     }
 
@@ -405,7 +404,6 @@ final class OperatingStationsOutputTest extends ScDataTestCase
             self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $position['OperatingStations'] ?? []);
         }
 
-        // defaultPriority="exclusive_control" stays covered by the pre-existing default-group acceptance.
         foreach ($this->positions(str_replace('defaultPriority="1"', 'defaultPriority="exclusive_control"', $parts), $loadout) as $position) {
             self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $position['OperatingStations'] ?? []);
         }
@@ -428,7 +426,6 @@ final class OperatingStationsOutputTest extends ScDataTestCase
             }
         }
 
-        // The numeric route needs complete seat and controller evidence before the join.
         $console = '<Part name="console"><ItemPort><ControllerDef><UserDef><PriorityGroups><PriorityGroup itemType="MissileController" defaultPriority="1"/></PriorityGroups></UserDef></ControllerDef></ItemPort></Part>';
 
         foreach ([
@@ -441,7 +438,6 @@ final class OperatingStationsOutputTest extends ScDataTestCase
             }
         }
 
-        // The legacy bare-default route is unchanged: unbound extras never blocked it.
         foreach ($this->positions($this->missileParts(), [...$loadout, self::entry('orphan', 'MissileController.UNDEFINED'), self::entry('stow', 'Seat.UNDEFINED')]) as $position) {
             self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $position['OperatingStations'] ?? []);
         }
@@ -531,14 +527,12 @@ final class OperatingStationsOutputTest extends ScDataTestCase
         }
 
         $rivalSeat = '<Part name="crew"><ItemPort><ControllerDef controllableTags="front_seat"><UserDef><PriorityGroups><PriorityGroup itemType="WeaponController" defaultPriority="no_control"><tags tag="weapon_controller_pilot"><Priority value="exclusive_control"/></tags></PriorityGroup></PriorityGroups></UserDef></ControllerDef></ItemPort></Part>';
-        // A neutral seat with no WeaponController claim at all does not block the route.
         $neutral = $parts.'<Part name="crew"><ItemPort><ControllerDef controllableTags="crewSeat"/></ItemPort></Part>';
 
         foreach ($this->positions($neutral, [...$loadout, self::entry('crew', 'Seat.Operator') + ['UUID' => $seat]], false) as $position) {
             self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $position['OperatingStations'] ?? []);
         }
 
-        // Duplicate or malformed competing groups count as competitors unless they deny the tag outright.
         $duplicateGroups = $parts.'<Part name="crew"><ItemPort><ControllerDef controllableTags="crewSeat"><UserDef><PriorityGroups><PriorityGroup itemType="WeaponController" defaultPriority="no_control"/><PriorityGroup itemType="WeaponController" defaultPriority="no_control"/></PriorityGroups></UserDef></ControllerDef></ItemPort></Part>';
         $malformedHolder = str_replace('<PriorityGroup itemType="WeaponController" defaultPriority="no_control"><tags tag="weapon_controller_pilot">', '<PriorityGroup itemType="WeaponController" defaultPriority="no_control" maxTargets="2"><tags tag="weapon_controller_pilot">', $parts);
 
@@ -571,25 +565,22 @@ final class OperatingStationsOutputTest extends ScDataTestCase
             }
         }
 
-        // A duplicated hardpoint makes every binding ambiguous, so both wings stay unknown.
         foreach ($this->positions($parts, [...$loadout, $loadout[4]], false) as $position) {
             self::assertArrayNotHasKey('OperatingStations', $position);
         }
 
-        // A gunless wing suppresses only its own position; the loaded wing still resolves.
         $gunless = $loadout;
         unset($gunless[4]['Loadout']);
         $positions = $this->positions($parts, $gunless, false);
         self::assertArrayNotHasKey('OperatingStations', $positions[0]);
         self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $positions[1]['OperatingStations'] ?? []);
-        // An unresolved direct binding suppresses only its own mount; the clean wing still resolves.
+
         $direct = str_replace('<Part name="wing_right"><ItemPort defaultWeaponGroup="1">', '<Part name="wing_right"><ItemPort defaultWeaponGroup="1"><Controllers><Controller port="missing" active="1"/></Controllers>', $parts);
         $positions = $this->positions($direct, $loadout, false);
         self::assertArrayNotHasKey('OperatingStations', $positions[0]);
         self::assertSame([['Kind' => 'Pilot', 'SeatPortId' => 'loadout.0', 'Name' => 'Pilot seat']], $positions[1]['OperatingStations'] ?? []);
         $pdc = $loadout;
         $pdc[4]['Type'] = 'Turret.PDCTurret';
-        // An autonomous mount suppresses only its own position; the human wing still resolves.
         $positions = $this->positions($parts, $pdc, false);
         self::assertNotEmpty($positions);
         self::assertArrayNotHasKey('OperatingStations', $positions[0]);

@@ -14,14 +14,10 @@ final readonly class Game2ExtractorService
 
     private string $gameDataPath;
 
-    /**
-     * @param  string  $scDataDir  Path to unforged SC Data, i.e. folder containing `Data` and `Engine`
-     */
     public function __construct(
         private string $scDataDir,
         private SymfonyStyle $io
     ) {
-        // Dot is important; otherwise TagFoo.Bar would match Tag.
         $this->types = [
             'Tag.',
             'StarMapObjectType.',

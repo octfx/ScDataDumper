@@ -20,10 +20,6 @@ final class PortSummaryBuilderCategoryTest extends TestCase
         $this->builder = new PortSummaryBuilder(new PortFinder);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Key existence tests
-    // ------------------------------------------------------------------ //
-
     public function test_build_returns_emp_hardpoints_key(): void
     {
         $summary = $this->builder->build([]);
@@ -96,10 +92,6 @@ final class PortSummaryBuilderCategoryTest extends TestCase
         self::assertInstanceOf(Collection::class, $summary['aiModules']);
     }
 
-    // ------------------------------------------------------------------ //
-    //  Classification tests
-    // ------------------------------------------------------------------ //
-
     public function test_emp_ports_go_to_emp_hardpoints(): void
     {
         $summary = $this->buildSummaryFromPorts([
@@ -142,9 +134,7 @@ final class PortSummaryBuilderCategoryTest extends TestCase
         self::assertSame(['hardpoint_mining'], $this->extractPortNames($summary['miningHardpoints']));
         self::assertSame(['hardpoint_salvage'], $this->extractPortNames($summary['salvageHardpoints']));
 
-        // Salvage should NOT appear in miningHardpoints
         self::assertNotContains('hardpoint_salvage', $this->extractPortNames($summary['miningHardpoints']));
-        // Mining should NOT appear in salvageHardpoints
         self::assertNotContains('hardpoint_mining', $this->extractPortNames($summary['salvageHardpoints']));
     }
 
@@ -183,10 +173,6 @@ final class PortSummaryBuilderCategoryTest extends TestCase
 
         self::assertSame(['hardpoint_ai_blade'], $this->extractPortNames($summary['aiModules']));
     }
-
-    // ------------------------------------------------------------------ //
-    //  Backward compatibility
-    // ------------------------------------------------------------------ //
 
     public function test_existing_category_keys_still_present(): void
     {
@@ -255,10 +241,6 @@ final class PortSummaryBuilderCategoryTest extends TestCase
         self::assertSame(['hardpoint_fc'], $this->extractPortNames($summary['flightControllers']));
     }
 
-    // ------------------------------------------------------------------ //
-    //  Edge cases
-    // ------------------------------------------------------------------ //
-
     public function test_weapon_locker_predicate_does_not_match_generic_door(): void
     {
         $summary = $this->buildSummaryFromPorts([
@@ -283,10 +265,6 @@ final class PortSummaryBuilderCategoryTest extends TestCase
             self::assertCount(0, $summary[$key], "New category '$key' should be empty for empty parts.");
         }
     }
-
-    // ------------------------------------------------------------------ //
-    //  Helpers
-    // ------------------------------------------------------------------ //
 
     /**
      * @param  array<int, array<string, mixed>>  $ports

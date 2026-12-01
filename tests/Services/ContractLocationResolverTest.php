@@ -8,15 +8,6 @@ use Octfx\ScDataDumper\Services\ContractLocationResolver;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
-/**
- * Covers ContractLocationResolver output shape.
- *
- * The primary `uuid` of a resolved location MUST be the stable MissionLocationTemplate
- * identity (always the template), with the resolved StarMapObject parent exposed
- * separately as `starmap_uuid` when available. Mixing the two in one field (starmap
- * parent when resolved, template uuid as fallback) made the field heterogeneous and
- * broke downstream joins that key on it.
- */
 final class ContractLocationResolverTest extends ScDataTestCase
 {
     private const SMO_CASSILLO_UUID = '8cd86a33-a3b4-47ed-9e35-9351b84f108d';
@@ -25,7 +16,6 @@ final class ContractLocationResolverTest extends ScDataTestCase
 
     private const COLLECTOR_TEMPLATE_UUID = '4927865a-2efa-0359-1f98-8b4c8b88a5a9';
 
-    // Tag shared by both templates; the search term uses it as its positive tag.
     private const DESTINATION_TAG = '5fa026c4-21cc-46e5-801d-ca4e4c9b5fcf';
 
     public function test_primary_uuid_is_template_identity_not_starmap_parent(): void
@@ -37,8 +27,6 @@ final class ContractLocationResolverTest extends ScDataTestCase
             $byTemplate[$row['location_template_uuid']] = $row;
         }
 
-        // Cassillo DC resolves to the Cassillo StarMapObject via display name, but its
-        // primary uuid must stay the template identity, with the starmap parent separate.
         $cassillo = $byTemplate[self::CASSILLO_DC_TEMPLATE_UUID];
         self::assertSame(self::CASSILLO_DC_TEMPLATE_UUID, $cassillo['uuid']);
         self::assertSame(self::SMO_CASSILLO_UUID, $cassillo['starmap_uuid']);
@@ -54,9 +42,6 @@ final class ContractLocationResolverTest extends ScDataTestCase
             $byTemplate[$row['location_template_uuid']] = $row;
         }
 
-        // Collector has no displayable name and no className match -> no starmap parent.
-        // Its primary uuid is its template identity, and starmap_uuid is absent (not null)
-        // so the field is omitted from the final output rather than emitted as null.
         $collector = $byTemplate[self::COLLECTOR_TEMPLATE_UUID];
         self::assertSame(self::COLLECTOR_TEMPLATE_UUID, $collector['uuid']);
         self::assertArrayNotHasKey('starmap_uuid', $collector);
@@ -88,7 +73,6 @@ final class ContractLocationResolverTest extends ScDataTestCase
             ])
         );
 
-        // Tag the search term references; needed so expandTagsWithAncestors resolves it.
         $tagPath = $this->writeFile(
             'Game2/libs/foundry/records/tagdatabase/destination_tag.xml',
             sprintf(
@@ -97,7 +81,6 @@ final class ContractLocationResolverTest extends ScDataTestCase
             )
         );
 
-        // StarMapObject Cassillo.
         $cassilloSmoPath = $this->writeFile(
             'Game2/libs/foundry/records/starmap/pu/stanton1_distributioncentre_hurston_cassillo.xml',
             sprintf(
@@ -106,7 +89,6 @@ final class ContractLocationResolverTest extends ScDataTestCase
             )
         );
 
-        // Cassillo DC template: display name resolves to Cassillo; carries the search tag.
         $cassilloTemplatePath = $this->writeFile(
             'Game2/libs/foundry/records/missiondata/pu_locations/templates/distributioncentres/dc_stan_hurston_s1_cassillo.xml',
             sprintf(
@@ -116,7 +98,6 @@ final class ContractLocationResolverTest extends ScDataTestCase
             )
         );
 
-        // Collector template: carries the search tag but has no resolvable name.
         $collectorTemplatePath = $this->writeFile(
             'Game2/libs/foundry/records/missiondata/pu_locations/templates/system/asteroidbase/thecollectorsasteriod.xml',
             sprintf(

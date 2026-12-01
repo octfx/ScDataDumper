@@ -21,7 +21,6 @@ final class PowerPlant extends BaseFormat
         $generation = $this->get('states/ItemResourceState/deltas/ItemResourceDeltaGeneration/generation/resourceAmountPerSecond/SPowerSegmentResourceUnit@units');
 
         return [
-            /** @deprecated 4.7.0 PowerDraw no longer available from game data, use Generation instead */
             'Output' => $generation,
             'Generation' => $generation,
         ];

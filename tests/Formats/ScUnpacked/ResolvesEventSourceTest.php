@@ -10,10 +10,6 @@ use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 use ReflectionMethod;
 
-/**
- * ResolvesEventSource: wiki overrides are authoritative; heuristics fill the
- * gaps. Validates the migration from event_sources.csv to DataOverrideService.
- */
 final class ResolvesEventSourceTest extends ScDataTestCase
 {
     protected function setUp(): void
@@ -29,7 +25,6 @@ final class ResolvesEventSourceTest extends ScDataTestCase
 
     public function test_curated_uuid_returns_wiki_event(): void
     {
-        // 1782c749.. is curated as Foundation Festival in wiki_items.json.
         $this->useWikiItems(['1782c749-a756-4244-96f9-26362c81abeb' => ['event' => 'Foundation Festival']]);
 
         $result = $this->resolve('Paint_Anything', [], '1782c749-a756-4244-96f9-26362c81abeb');
@@ -39,8 +34,6 @@ final class ResolvesEventSourceTest extends ScDataTestCase
 
     public function test_wiki_suppresses_heuristic_for_curated_uuid(): void
     {
-        // Unity paints carry _invictus (heuristic would say Invictus Launch
-        // Week) but are curated Foundation Festival. Wiki must win.
         $this->useWikiItems(['1782c749-a756-4244-96f9-26362c81abeb' => ['event' => 'Foundation Festival']]);
 
         $result = $this->resolve(
@@ -55,7 +48,6 @@ final class ResolvesEventSourceTest extends ScDataTestCase
 
     public function test_heuristic_fires_for_uncurated_uuid(): void
     {
-        // UUID not in wiki_items.json: heuristic rules take over.
         $result = $this->resolve('Paint_Razor_Invictus', [], '99999999-9999-9999-9999-999999999999');
 
         self::assertContains('Invictus Launch Week', $result);

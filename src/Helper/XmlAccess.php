@@ -11,48 +11,6 @@ trait XmlAccess
 {
     protected ?DOMXPath $domXPath = null;
 
-    /**
-     * Retrieve the first matching element or attribute using an XPath-like query.
-     *
-     * The query is evaluated with the current element as the context node (if this trait is used
-     * in Element) or the document element otherwise. This means:
-     * - Relative paths (e.g. "Components/AttachDef") are scoped to the current element.
-     * - Absolute paths (e.g. "/Root/Components/AttachDef") are scoped to the document root.
-     *
-     * Attribute lookups are indicated with an @ segment outside predicates. Examples:
-     * - "@Code" (attribute on current element)
-     * - "Components/AttachDef@Type" (attribute on child element)
-     * - "Components/AttachDef/@Type" (also supported)
-     *
-     * @ signs inside predicates are ignored when splitting (e.g. "Item[@Type='Weapon']@Code").
-     *
-     * Behavior and edge cases:
-     * - Only the first matching node is returned; this method does not return NodeLists.
-     * - If no node/attribute matches, $default is returned.
-     * - Numeric attribute values are cast to float.
-     * - If the query is only an attribute (e.g. "@Code"), the current node is used as the query.
-     *
-     * @param  string  $xPath  XPath-like query relative to the current node.
-     * @param  mixed  $default  Returned when the query/attribute does not match.
-     * @param  bool  $raw  When true, skip auto-translation of @-prefixed attribute values.
-     * @return float|Element|string|null Element for element queries, string/float for attributes, or $default.
-     *
-     * @example <caption>Element Query</caption>
-     * $component = $element->get('Components/AttachDef');
-     * // Returns: Element for AttachDef (first match)
-     * @example <caption>Attribute Query</caption>
-     * $type = $element->get('Components/AttachDef@Type');
-     * // Returns: "Weapon" (string) or 1.0 (float) if numeric
-     *
-     * $code = $element->get('@Code');
-     * // Returns: attribute from current element
-     * @example <caption>Predicate and Defaults</caption>
-     * $weapon = $element->get("Components/AttachDef[@Type='Weapon']");
-     * // Returns: first AttachDef with Type=Weapon
-     *
-     * $missing = $element->get('Does/Not/Exist', 'fallback');
-     * // Returns: "fallback"
-     */
     public function get(string $xPath, $default = null, bool $raw = false): mixed
     {
         if ($this->domXPath === null) {
@@ -61,13 +19,11 @@ trait XmlAccess
 
         [$query, $attribute] = $this->splitXPathAttribute($xPath);
 
-        // Use XPath context node for correct semantics of /, //, and ./ queries
         $document = $this->getDomDocument();
         $contextNode = $this instanceof Element
             ? $this->getNode()
             : ($document->documentElement ?? $document);
 
-        // When querying only an attribute (e.g. "@name"), use the current context node
         if ($query === '') {
             $query = '.';
         }
@@ -95,7 +51,6 @@ trait XmlAccess
                                 ?? $default;
                         }
                     } catch (\Throwable) {
-                        // Service unavailable, return raw value
                     }
 
                     return $attribute;
@@ -168,7 +123,6 @@ trait XmlAccess
                             continue;
                         }
                     } catch (\Throwable) {
-                        // Service unavailable, fall through to raw value
                     }
                     $results[] = $value;
                 } else {

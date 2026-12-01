@@ -8,12 +8,6 @@ use Illuminate\Support\Arr;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ItemService;
 
-/**
- * Aggregates resource data for vehicles
- *
- * Calculates shields, distortion pool, ammunition capacity, weapon storage slots, and loadout mass.
- * Also extracts weapon/suit storage from interior socpak entities that are not part of the vehicle XML.
- */
 final readonly class ResourceAggregator implements VehicleDataCalculator
 {
     private ItemTypeResolver $itemTypeResolver;
@@ -77,8 +71,6 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
 
             $loadoutMass += Arr::get($stdItem, 'Mass', 0.0);
 
-            // Shields: denominator uses all installed shield generator max power;
-            // HP/regen/contribution use only active shield generators.
             if (Arr::has($stdItem ?? [], 'Shield')) {
                 $shieldPowerMaximum = $this->deriveShieldPowerMaximum($stdItem);
                 $installedShieldPowerMaxTotal += $shieldPowerMaximum;
@@ -93,24 +85,19 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
                 }
             }
 
-            // Distortion pool
             $distortionPool += (float) Arr::get($stdItem ?? [], 'Distortion.Maximum', 0.0);
 
-            // Ammunition / missiles
             $type = $this->itemTypeResolver->resolveSemanticType($item);
             $typeLower = is_string($type) ? strtolower($type) : null;
 
-            // Count actual ordnance only; racks and controllers also lowercase to 'missile*'
             if (is_string($typeLower) && (str_starts_with($typeLower, 'missile.') || str_starts_with($typeLower, 'bomb.'))) {
                 $missileCount++;
             }
 
-            // Missile rack capacity
             if (is_string($typeLower) && str_starts_with($typeLower, 'missilelauncher')) {
                 $missileRackAmmo += (float) Arr::get($stdItem ?? [], 'MissileRack.MissileCount', 0.0);
             }
 
-            // Weapon racks / lockers (capacity overview)
             $ports = $this->extractPorts($item);
             $className = strtolower((string) Arr::get($stdItem ?? [], 'ClassName', Arr::get($item, 'ClassName', Arr::get($item, 'className', ''))));
 
@@ -155,7 +142,6 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
                 ];
             }
 
-            // Suit storage / lockers (class names: Locker_Suit_*, *_suit_locker_*, Useable_suit_locker_*)
             $isSuitLocker = str_contains($className, 'locker_suit') || str_contains($className, 'suit_locker');
 
             $lockerSuitSlots = 0;
@@ -192,8 +178,6 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
             }
         }
 
-        // Post-process: find weapon/suit storage in interior socpak entities
-        // that are not represented as parts in the vehicle XML.
         $weaponStorage = [
             'lockers' => $weaponLockers > 0 ? $weaponLockers : null,
             'slots_total' => $weaponSlotsTotal > 0 ? $weaponSlotsTotal : null,
@@ -433,11 +417,6 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
         return $types;
     }
 
-    /**
-     * Normalize vehicle shield pool max count.
-     *
-     * Resource-network dynamic pools use -1 to mean unlimited, not zero.
-     */
     private function normalizeShieldPoolMaxCount(?int $maxCount): int
     {
         if ($maxCount === null || $maxCount < 0) {
@@ -447,9 +426,6 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
         return $maxCount;
     }
 
-    /**
-     * Normalize port definitions from either stdItem or raw Components.
-     */
     private function extractPorts(?array $item = null): array
     {
         $ports = Arr::get($item, 'stdItem.Ports', []);
@@ -484,9 +460,6 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
         }, $rawPorts);
     }
 
-    /**
-     * Extract a flat list of type strings (e.g. "WeaponPersonal.Small") from a raw port definition.
-     */
     private function extractPortTypes(array $port): array
     {
         $types = [];
@@ -540,17 +513,11 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
         return $types;
     }
 
-    /**
-     * Detect whether a port accepts personal weapons (any subtype).
-     */
     private function isWeaponPersonalPort(array $types): bool
     {
         return array_any($types, fn ($type) => str_starts_with(strtolower((string) $type), 'weaponpersonal'));
     }
 
-    /**
-     * Detect whether a port accepts suit/armor items (Char_Armor_* or Suit.* types).
-     */
     private function isSuitStoragePort(array $types): bool
     {
         return array_any($types, function ($type) {
@@ -618,9 +585,6 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
         return [$regenRaw, $regenMinPower];
     }
 
-    /**
-     * Calculate theoretical max shield regen by assigning active shields their high-power state.
-     */
     private function calculateTheoreticalShieldRegen(float $regenRaw, float $shieldPowerMaxTotal, mixed $totalPowerPool): float
     {
         if ($regenRaw <= 0.0) {

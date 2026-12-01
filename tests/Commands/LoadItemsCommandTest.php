@@ -334,8 +334,6 @@ final class LoadItemsCommandTest extends ScDataTestCase
         ]);
     }
 
-    // -- Type filter tests (merged from LoadItemsTest) --
-
     public function test_type_filter_extends_defaults_instead_of_replacing_them(): void
     {
         $command = new LoadItems;

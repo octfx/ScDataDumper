@@ -17,9 +17,6 @@ class ElementDefinitionFactory
 {
     private static ?ElementDefinitionFactory $instance = null;
 
-    /**
-     * Maps element names to Class Names from `Definitions` folder
-     */
     private array $definitions;
 
     public function __construct()
@@ -72,7 +69,6 @@ class ElementDefinitionFactory
             $res = array_filter($this->definitions, static fn ($classPath) => str_ends_with($classPath, $path));
 
             if (! empty($res)) {
-                /** @var Element $vals */
                 $vals = array_values($res)[0];
 
                 return new $vals($element);
@@ -86,12 +82,6 @@ class ElementDefinitionFactory
         return new $this->definitions[$element->nodeName]($element);
     }
 
-    /**
-     * Tries to load an XML Element representation from the Definitions folder.
-     * If a prefix is provided, it first tries to match this against the folder structure, e.g. the prefix EntityClassDefinition\Components\Foo would search for a class Foo in EntityClassDefinition/Components
-     *
-     * If a prefix was provided but no class was found, the name of the provided element is used to search for a matching class definition
-     */
     public static function getDefinition(DOMNode $element): ?Element
     {
         if (static::$instance === null) {

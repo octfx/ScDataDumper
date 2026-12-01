@@ -7,12 +7,6 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 use Octfx\ScDataDumper\DocumentTypes\RootDocument;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 
-/**
- * Resolve actor stance speed from the 3-hop reference chain:
- * SActorComponentParams@stancesDataRecord -> ActorStanceConfig -> stanceSpeeds/Reference -> ActorStanceSpeedsInfo
- *
- * Only applies to actor-based vehicles (like ATLS powersuits).
- */
 final class StanceSpeedExtractor
 {
     private const M_TO_KPH_FACTOR = 3.6;

@@ -13,9 +13,6 @@ use XMLReader;
 
 final readonly class CacheService
 {
-    /**
-     * @param  string  $scDataDir  Path to unforged SC Data, i.e. folder Containing `Data` and `Engine` folder
-     */
     public function __construct(
         private string $scDataDir,
         private SymfonyStyle $io
@@ -95,8 +92,6 @@ final readonly class CacheService
             throw new \RuntimeException('No usable records found. Provide extracted Foundry records or a valid Data/Game2.xml.');
         }
 
-        // array_flip() casts numeric-string keys (e.g. class name "987") to int;
-        // build the map manually to keep all keys as strings.
         $classToUuidMap = [];
 
         foreach ($uuidToClassMap as $uuid => $className) {

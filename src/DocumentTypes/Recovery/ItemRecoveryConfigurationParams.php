@@ -6,20 +6,8 @@ namespace Octfx\ScDataDumper\DocumentTypes\Recovery;
 
 use Octfx\ScDataDumper\DocumentTypes\RootDocument;
 
-/**
- * Represents the global ItemRecoveryConfigurationParams record.
- *
- * Parsed from `libs/foundry/records/entitlementpolicies/globalitemrecovery.xml`.
- * Defines which item types are insurable, bricked, or force-transferred,
- * and per-ship-class cost/cooldown multiplier overrides.
- *
- * Root element: `ItemRecoveryConfigurationParams.GlobalItemRecovery`
- */
 final class ItemRecoveryConfigurationParams extends RootDocument
 {
-    /**
-     * Recovery categories that map to top-level XML element names.
-     */
     private const array CATEGORIES = [
         'Insurable',
         'ReplenishOnRearm',
@@ -59,12 +47,6 @@ final class ItemRecoveryConfigurationParams extends RootDocument
      */
     private ?array $costOverrides = null;
 
-    /**
-     * Check if a given type (and optional subType) matches the named recovery category.
-     *
-     * A category entry with `subType="UNDEFINED"` matches any subType of that type.
-     * A category entry with a specific subType only matches that exact subType.
-     */
     public function matchesCategory(string $category, string $type, ?string $subType = null): bool
     {
         $entries = $this->getCategoryEntries($category);
@@ -74,12 +56,10 @@ final class ItemRecoveryConfigurationParams extends RootDocument
                 continue;
             }
 
-            // UNDEFINED subType in the config means "match any subType"
             if ($entry['subType'] === 'UNDEFINED') {
                 return true;
             }
 
-            // Specific subType match
             if ($subType !== null && $entry['subType'] === $subType) {
                 return true;
             }
@@ -123,29 +103,16 @@ final class ItemRecoveryConfigurationParams extends RootDocument
         return $this->matchesCategory('NeverRepair', $type, $subType);
     }
 
-    /**
-     * Look up the cooldown multiplier for a ship class UUID.
-     *
-     * @return float|null The multiplier, or null if no override exists (defaults to 1.0).
-     */
     public function getCooldownMultiplierForClass(string $classUuid): ?float
     {
         return $this->getOverrideMultiplier($this->getCooldownOverrides(), $classUuid);
     }
 
-    /**
-     * Look up the cost multiplier for a ship class UUID.
-     *
-     * @return float|null The multiplier, or null if no override exists (defaults to 1.0).
-     */
     public function getCostMultiplierForClass(string $classUuid): ?float
     {
         return $this->getOverrideMultiplier($this->getCostOverrides(), $classUuid);
     }
 
-    /**
-     * Get the global brick timer in seconds.
-     */
     public function getGlobalBrickTimer(): int
     {
         return $this->getEconomyParams()['globalBrickTimer'];

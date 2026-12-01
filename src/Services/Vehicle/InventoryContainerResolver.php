@@ -14,7 +14,6 @@ use Octfx\ScDataDumper\ValueObjects\ScuCalculator;
 final class InventoryContainerResolver
 {
     /** @var list<string> */
-    // TODO: Prefer component-driven detection over class-name prefixes so renamed personal storage entities are not missed.
     private const array PERSONAL_STORAGE_PREFIXES = ['PersonalStorage_'];
 
     /**
@@ -44,8 +43,6 @@ final class InventoryContainerResolver
                 continue;
             }
 
-            // Skip loadout items whose container UUID matches the vehicle container
-            // (prevents double-counting, e.g. Gladius SeatAccess referencing vehicle template)
             if ($vehicleContainerUuid !== null && $key === $vehicleContainerUuid) {
                 continue;
             }
@@ -60,8 +57,6 @@ final class InventoryContainerResolver
                 $containerData['itemClass'] = $entry['className'];
             }
 
-            // Scope the dedup key to the hardpoint so the same container document
-            // instantiated on multiple ports is counted once per port, not once globally.
             $dedupKey = ($entry['portName'] ?? null) !== null
                 ? $entry['portName'].':'.$key
                 : $key;
@@ -69,7 +64,6 @@ final class InventoryContainerResolver
             $result->addContainer($containerData, $dedupKey, $isClosed);
         }
 
-        // Extract PersonalStorage items from pre-collected socpak interior files.
         foreach ($socpakObjects as $psItem) {
             if (! $this->isPersonalStorage($psItem->className)) {
                 continue;
@@ -96,11 +90,8 @@ final class InventoryContainerResolver
                 'source' => 'socpak',
             ];
 
-            // Each object placement is a unique physical locker. Include path and
-            // section to avoid suppressing module lockers that reuse instance names.
             $dedupKey = 'socpak:'.$psItem->socpakPath.':'.$psItem->section.':'.$psItem->instanceName;
 
-            // true = isClosedContainer; PersonalStorage lockers are always closed containers
             $result->addContainer($containerData, $dedupKey, true);
         }
 
@@ -142,8 +133,7 @@ final class InventoryContainerResolver
         }
 
         $containerData = $this->formatContainer($container);
-        // Ship_TempItemCarryingCapacity_* containers are physics-based loose-item
-        // carrying volumes, not personal storage. Exclude them from stowage.
+
         if (str_contains(strtolower($container->getClassName()), 'tempitemcarryingcapacity')) {
             return null;
         }

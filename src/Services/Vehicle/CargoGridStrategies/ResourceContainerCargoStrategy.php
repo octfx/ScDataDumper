@@ -7,13 +7,6 @@ use Octfx\ScDataDumper\Helper\VehicleWrapper;
 use Octfx\ScDataDumper\Services\ItemClassifierService;
 use Octfx\ScDataDumper\ValueObjects\CargoGridResult;
 
-/**
- * Add ResourceContainer-based cargo capacity
- *
- * Some vehicles have cargo capacity defined directly in ResourceContainer
- * components rather than as physical cargo grids. This strategy detects
- * and adds this capacity to the total.
- */
 final class ResourceContainerCargoStrategy implements CargoGridStrategyInterface
 {
     public function resolve(VehicleWrapper $vehicle, CargoGridResult $result): void
