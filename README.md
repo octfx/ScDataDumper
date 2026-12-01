@@ -4,7 +4,7 @@ A PHP CLI tool for extracting and converting Star Citizen XML data into structur
 
 ## Quickstart
 
-Unpack game data using [unp4k](https://github.com/dolkensp/unp4k):
+For the legacy workflow, use the [unp4k](https://github.com/dolkensp/unp4k) and `unforge` versions that produce `Data/Game2.xml`:
 ```shell
 ./unp4k.exe 'C:\Program Files\Roberts Space Industries\StarCitizen\LIVE\Data.p4k' *.xml
 ./unp4k.exe 'C:\Program Files\Roberts Space Industries\StarCitizen\LIVE\Data.p4k' *.ini
@@ -26,6 +26,28 @@ docker compose exec scdatadumper php cli.php load:data import export
 
 Or run individual commands (see [Commands](#commands) below).
 
+## Upstream import (opt-in)
+
+Use the `unp4k` and `unforge` binaries from [v5.0.5](https://github.com/dolkensp/unp4k/releases/tag/v5.0.5).
+The Linux commands below assume both binaries are on `PATH`.
+
+1. Create a fresh import directory.
+2. Run these commands from that directory:
+
+   ```shell
+   unp4k /path/to/Data.p4k '*.xml'
+   unp4k /path/to/Data.p4k '*.ini'
+   unp4k /path/to/Data.p4k '*.socpak'
+   unforge.cli .
+   ```
+
+3. Verify that `Data/Game2.xml` is absent.
+4. Run `php cli.php load:data /path/to/import /path/to/export` from this checkout.
+
+The `*.xml` filter also extracts `Data/Game2.dcb`. `unforge` writes the record XML under `Data/libs/foundry/records/`.
+Cache generation splits grouped XML into the top-level `Game2/` without changing the source XML.
+Reserve `Game2/` for generated files in upstream imports. Use a separate import directory for the legacy workflow.
+
 ## Non-Docker installation
 
 ```shell
@@ -46,12 +68,15 @@ php cli.php load:data <scDataPath> <jsonOutPath> [--overwrite]
 
 ### `generate:cache`
 
-When calling commands individually, this MUST run first.  
-Generates cache files (class/path/type/UUID maps, entity metadata) and `socpak_mappings.json`. Automatically skipped if all cache files already exist.
+Run this command first when you call the export commands individually.
+It generates record maps, entity metadata, and `socpak_mappings.json`.
+It reuses the record maps if all six exist and you omit `--overwrite`.
 
 ```shell
 php cli.php generate:cache <scDataPath> [--overwrite]
 ```
+
+Run `generate:cache --overwrite` after you change the source XML. This rebuilds the maps and removes obsolete files from the generated upstream `Game2/` tree.
 
 ### `load:items`
 

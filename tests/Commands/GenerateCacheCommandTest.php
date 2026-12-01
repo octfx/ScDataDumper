@@ -7,6 +7,7 @@ namespace Octfx\ScDataDumper\Tests\Commands;
 use Octfx\ScDataDumper\Commands\GenerateCache;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
 use ZipArchive;
@@ -98,7 +99,7 @@ final class GenerateCacheCommandTest extends ScDataTestCase
     public function test_indexes_extracted_and_pre_extracted_records(): void
     {
         $this->writeFile('extracted/Data/Game2.xml', sprintf(
-            '<Game2><Tag.Extracted __ref="%s" __path="libs/tags/extracted.xml" /></Game2>',
+            '<DataForge><Tag.Extracted __ref="%s" __path="libs/tags/extracted.xml" /></DataForge>',
             self::PLANET_UUID,
         ));
 
@@ -117,6 +118,151 @@ final class GenerateCacheCommandTest extends ScDataTestCase
         $map = $this->readJsonFile(sprintf('pre-extracted/uuidToClassMap-%s.json', PHP_OS_FAMILY));
 
         self::assertSame('PlanetA', $map[self::PLANET_UUID] ?? null);
+    }
+
+    public function test_indexes_upstream_singletons_and_direct_children_of_groups(): void
+    {
+        $tag = <<<'XML'
+            <Tag.First __type="Tag" __ref="10000000-0000-0000-0000-000000000001" __path="libs/foundry/records/shared.xml" __team="tags">
+                <Nested __ref="10000000-0000-0000-0000-000000000004" __path="libs/foundry/records/nested.xml" value="a &amp; b" />
+            </Tag.First>
+            XML;
+        $mission = '<MissionBrokerEntry.Second __ref="10000000-0000-0000-0000-000000000002" __path="libs/foundry/records/shared.xml" />';
+        $group = "<Records __path=\"libs/foundry/records/shared.xml\">\n$tag\n$mission\n</Records>";
+        $singleton = '<Tag.Single __ref="10000000-0000-0000-0000-000000000003" __path="libs/foundry/records/single.xml" />';
+        $groupPath = $this->writeFile('Data/libs/foundry/records/shared.xml', $group);
+        $singletonPath = $this->writeFile('Data/libs/foundry/records/single.xml', $singleton);
+        $tester = new CommandTester(new GenerateCache);
+
+        self::assertSame(Command::SUCCESS, $tester->execute(['path' => $this->tempDir]), $tester->getDisplay());
+
+        $uuidPaths = $this->readJsonFile(sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY));
+        $classPaths = $this->readJsonFile(sprintf('classToPathMap-%s.json', PHP_OS_FAMILY));
+        $splitDir = dirname($singletonPath, 5).'/Game2/libs/foundry/records';
+        $tagPath = $splitDir.'/10000000-0000-0000-0000-000000000001.xml';
+        $missionPath = $splitDir.'/10000000-0000-0000-0000-000000000002.xml';
+
+        self::assertCount(3, $uuidPaths);
+        self::assertSame($tagPath, $uuidPaths['10000000-0000-0000-0000-000000000001']);
+        self::assertSame($missionPath, $uuidPaths['10000000-0000-0000-0000-000000000002']);
+        self::assertSame($singletonPath, $uuidPaths['10000000-0000-0000-0000-000000000003']);
+        self::assertSame($tagPath, $classPaths['Tag']['First']);
+        self::assertSame($missionPath, $classPaths['MissionBrokerEntry']['Second']);
+        self::assertSame($singletonPath, $classPaths['Tag']['Single']);
+        self::assertXmlStringEqualsXmlFile($tagPath, $tag);
+        self::assertXmlStringEqualsXmlFile($missionPath, $mission);
+        self::assertFileDoesNotExist($splitDir.'/10000000-0000-0000-0000-000000000004.xml');
+        self::assertSame($group.PHP_EOL, file_get_contents($groupPath));
+        self::assertSame($singleton.PHP_EOL, file_get_contents($singletonPath));
+        self::assertStringNotContainsString('Game2.xml not found', $tester->getDisplay());
+    }
+
+    public function test_overwrite_removes_obsolete_grouped_records_even_after_the_last_group_disappears(): void
+    {
+        $source = 'Data/libs/foundry/records/shared.xml';
+        $firstId = '10000000-0000-0000-0000-000000000001';
+        $secondId = '10000000-0000-0000-0000-000000000002';
+        $first = '<Tag.First __ref="'.$firstId.'" __path="libs/foundry/records/shared.xml" />';
+        $second = '<Tag.Second __ref="'.$secondId.'" __path="libs/foundry/records/shared.xml" />';
+        $groupPath = $this->writeFile($source, '<Records __path="libs/foundry/records/shared.xml">'.$first.$second.'</Records>');
+        $singlePath = $this->writeFile('Data/libs/foundry/records/single.xml', '<Tag.Single __ref="'.self::PLANET_UUID.'" />');
+        $uuidMapFile = sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY);
+        $classMapFile = sprintf('classToPathMap-%s.json', PHP_OS_FAMILY);
+
+        $this->generateCache($this->tempDir);
+
+        $original = $this->readJsonFile($uuidMapFile);
+
+        $this->writeFile($source, '<Records __path="libs/foundry/records/shared.xml">'.$first.'</Records>');
+        $this->generateCache($this->tempDir);
+        self::assertSame($original, $this->readJsonFile($uuidMapFile));
+
+        $this->generateCache($this->tempDir, overwrite: true);
+
+        self::assertFileDoesNotExist($original[$secondId]);
+        self::assertArrayNotHasKey($secondId, $this->readJsonFile($uuidMapFile));
+        self::assertArrayNotHasKey('Second', $this->readJsonFile($classMapFile)['Tag']);
+        self::assertFileExists($original[$firstId]);
+
+        self::assertTrue(unlink($groupPath));
+        $this->generateCache($this->tempDir, overwrite: true);
+
+        self::assertFileDoesNotExist($original[$firstId]);
+        self::assertSame([self::PLANET_UUID => $singlePath], $this->readJsonFile($uuidMapFile));
+        self::assertSame(['Tag' => ['Single' => $singlePath]], $this->readJsonFile($classMapFile));
+    }
+
+    public function test_rejects_mixed_imports_without_changing_the_inputs(): void
+    {
+        foreach (['Data/Game2.xml', 'Game2/legacy.xml'] as $index => $legacyPath) {
+            $build = "mixed-$index";
+            $legacy = '<DataForge><Tag.Legacy __ref="'.self::PLANET_UUID.'" __path="libs/legacy.xml" /></DataForge>';
+            $group = '<Records __path="libs/foundry/records/shared.xml"><Tag.New __ref="10000000-0000-0000-0000-000000000001" __path="libs/foundry/records/shared.xml" /></Records>';
+            $legacyFile = $this->writeFile("$build/$legacyPath", $legacy);
+            $groupFile = $this->writeFile("$build/Data/libs/foundry/records/shared.xml", $group);
+            $tester = new CommandTester(new GenerateCache);
+
+            self::assertSame(Command::FAILURE, $tester->execute(['path' => $this->tempDir."/$build"]), $tester->getDisplay());
+            self::assertStringContainsString('Use a fresh import', $tester->getDisplay());
+            self::assertSame([], glob($this->tempDir."/$build/*Map-*.json"));
+            self::assertSame($legacy.PHP_EOL, file_get_contents($legacyFile));
+            self::assertSame($group.PHP_EOL, file_get_contents($groupFile));
+        }
+    }
+
+    #[DataProvider('invalidRecordChildren')]
+    public function test_rejects_invalid_groups_without_publishing_a_partial_cache(string $invalidChild): void
+    {
+        $source = 'Data/libs/foundry/records/shared.xml';
+        $firstId = '10000000-0000-0000-0000-000000000001';
+        $group = '<Records __path="libs/foundry/records/shared.xml"><Tag.First __ref="'.$firstId.'" __path="libs/foundry/records/shared.xml" />';
+        $groupPath = $this->writeFile($source, $group.$invalidChild.'</Records>');
+        $tester = new CommandTester(new GenerateCache);
+
+        self::assertSame(Command::FAILURE, $tester->execute(['path' => $this->tempDir]), $tester->getDisplay());
+        self::assertStringContainsString('shared.xml', $tester->getDisplay());
+        self::assertSame([], glob($this->tempDir.'/*Map-*.json'));
+        self::assertDirectoryDoesNotExist($this->tempDir.'/Game2');
+        self::assertSame($group.$invalidChild.'</Records>'.PHP_EOL, file_get_contents($groupPath));
+
+        $this->writeFile($source, $group.'</Records>');
+        $this->generateCache($this->tempDir);
+
+        $uuidPaths = $this->readJsonFile(sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY));
+
+        self::assertCount(1, $uuidPaths);
+        self::assertFileExists($uuidPaths[$firstId]);
+    }
+
+    public static function invalidRecordChildren(): iterable
+    {
+        yield 'malformed XML' => ['<Tag.Bad>'];
+        yield 'missing UUID' => ['<Tag.Bad __path="libs/foundry/records/shared.xml" />'];
+        yield 'missing path' => ['<Tag.Bad __ref="10000000-0000-0000-0000-000000000002" />'];
+        yield 'unsafe path' => ['<Tag.Bad __ref="10000000-0000-0000-0000-000000000002" __path="../outside.xml" />'];
+        yield 'blocked output directory' => ['<Tag.Bad __ref="10000000-0000-0000-0000-000000000002" __path="libs/foundry/records/10000000-0000-0000-0000-000000000001.xml/blocked.xml" />'];
+    }
+
+    public function test_failed_group_rebuild_keeps_the_previous_records_and_maps(): void
+    {
+        $source = 'Data/libs/foundry/records/shared.xml';
+        $record = '<Tag.Found __ref="'.self::PLANET_UUID.'" __path="libs/foundry/records/shared.xml" value="previous" />';
+        $oldGroup = '<Records __path="libs/foundry/records/shared.xml">'.$record.'</Records>';
+        $mapFile = sprintf('uuidToPathMap-%s.json', PHP_OS_FAMILY);
+
+        $this->writeFile($source, $oldGroup);
+        $this->generateCache($this->tempDir);
+
+        $map = $this->readJsonFile($mapFile);
+        $invalidGroup = str_replace(['previous', '</Records>'], ['changed', '<Tag.Bad /></Records>'], $oldGroup);
+
+        $this->writeFile($source, $invalidGroup);
+
+        $tester = new CommandTester(new GenerateCache);
+
+        self::assertSame(Command::FAILURE, $tester->execute(['path' => $this->tempDir, '--overwrite' => true]), $tester->getDisplay());
+        self::assertSame($map, $this->readJsonFile($mapFile));
+        self::assertXmlStringEqualsXmlFile($map[self::PLANET_UUID], $record);
     }
 
     public function test_typed_services_use_their_own_record_uuid(): void

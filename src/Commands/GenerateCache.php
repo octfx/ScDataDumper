@@ -78,23 +78,22 @@ class GenerateCache extends Command
             return Command::SUCCESS;
         }
 
-        $io->title('[ScDataDumper] Extracting missing Game2 files');
-        $service = new Game2ExtractorService($input->getArgument('path'), $io);
-        $service->extract();
-
-        $io->title('[ScDataDumper] Generating cache files');
-
-        $service = new CacheService($input->getArgument('path'), $io);
-
-        $io->progressStart();
-        $start = microtime(true);
         try {
-            $service->makeCacheFiles();
+            $io->title('[ScDataDumper] Preparing Game2 records');
+            new Game2ExtractorService($input->getArgument('path'), $io)->extract();
+
+            $io->title('[ScDataDumper] Generating cache files');
+            $io->progressStart();
+
+            $start = microtime(true);
+
+            new CacheService($input->getArgument('path'), $io)->makeCacheFiles();
         } catch (Exception $e) {
             $io->error($e->getMessage());
 
             return Command::FAILURE;
         }
+
         $end = microtime(true);
         $io->progressFinish();
         $duration = $end - $start;
