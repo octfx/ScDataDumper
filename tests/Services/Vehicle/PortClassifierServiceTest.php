@@ -312,7 +312,7 @@ final class PortClassifierServiceTest extends TestCase
         self::assertSame(['Weapons', 'Weapon hardpoints'], $this->service->classifyPort($port, null));
     }
 
-    public function test_weapon_mount_autonomous_turret(): void
+    public function test_weapon_mount_with_controller_socket(): void
     {
         $installedItem = $this->makeInstalledItem('WeaponGun', 'Gun', ports: [
             ['Types' => ['WeaponController.Gun']],
@@ -320,7 +320,7 @@ final class PortClassifierServiceTest extends TestCase
 
         $port = $this->makePort(types: ['WeaponMount'], installedItem: $installedItem);
 
-        self::assertSame(['Weapons', 'Autonomous turrets'], $this->service->classifyPort($port, $installedItem));
+        self::assertSame(['Weapons', 'Controller-compatible weapons'], $this->service->classifyPort($port, $installedItem));
     }
 
     public function test_weapon_gun(): void
@@ -330,7 +330,7 @@ final class PortClassifierServiceTest extends TestCase
         self::assertSame(['Weapons', 'Weapon hardpoints'], $this->service->classifyPort($port, null));
     }
 
-    public function test_weapon_gun_autonomous_turret(): void
+    public function test_weapon_gun_with_controller_socket(): void
     {
         $installedItem = $this->makeInstalledItem('WeaponGun', 'Gun', ports: [
             ['Types' => ['WeaponController.Gun']],
@@ -338,7 +338,7 @@ final class PortClassifierServiceTest extends TestCase
 
         $port = $this->makePort(types: ['WeaponGun'], installedItem: $installedItem);
 
-        self::assertSame(['Weapons', 'Autonomous turrets'], $this->service->classifyPort($port, $installedItem));
+        self::assertSame(['Weapons', 'Controller-compatible weapons'], $this->service->classifyPort($port, $installedItem));
     }
 
     public function test_missile(): void

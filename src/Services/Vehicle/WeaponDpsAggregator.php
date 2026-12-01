@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Octfx\ScDataDumper\Services\Vehicle;
 
 use Illuminate\Support\Arr;
+use Octfx\ScDataDumper\Services\PortClassifierService;
 
 /**
  * Aggregates weapon DPS/alpha, missile damage, and countermeasure counts
@@ -233,7 +234,10 @@ final readonly class WeaponDpsAggregator implements VehicleDataCalculator
         $category = $port['Category'] ?? null;
 
         if ($category !== null) {
-            return in_array($category, ['Remote turrets', 'Manned turrets', 'PDC turrets', 'Autonomous turrets'], true);
+            return in_array($category, [
+                'Remote turrets', 'Manned turrets', 'PDC turrets', 'Autonomous turrets',
+                PortClassifierService::CONTROLLER_COMPATIBLE_WEAPONS,
+            ], true);
         }
 
         return false;

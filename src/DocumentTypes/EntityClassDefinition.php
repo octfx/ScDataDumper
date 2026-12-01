@@ -14,6 +14,8 @@ class EntityClassDefinition extends RootDocument
 {
     private const int RS_SIGNATURE_INDEX = 4;
 
+    private const string ENABLED_ALIGNMENT_SLOTS = "Components/SActorUsableParams/useSlots/UsableUseSlot[@available='1']/useChannelInstances/UsableUseChannelInstance[@isEnabled='1']/alignmentSlots/";
+
     public function hasIntegratedSeat(): bool
     {
         return $this->get('Components/SCItemSeatParams') !== null;
@@ -26,7 +28,7 @@ class EntityClassDefinition extends RootDocument
 
     public function isPlayerOperableSeat(): bool
     {
-        return $this->hasIntegratedSeat() && $this->get("Components/SActorUsableParams/useSlots/UsableUseSlot[@available='1']/useChannelInstances/UsableUseChannelInstance[@isEnabled='1']/alignmentSlots/OperatorSeatAlignmentSlot[@available='1' and @canPlayerUse='1']") !== null;
+        return $this->hasIntegratedSeat() && $this->get(self::ENABLED_ALIGNMENT_SLOTS."OperatorSeatAlignmentSlot[@available='1' and @canPlayerUse='1']") !== null;
     }
 
     public function requiresRemoteTurretView(): bool
@@ -47,6 +49,14 @@ class EntityClassDefinition extends RootDocument
         $joint = 'SCItemTurretJointMovementParams';
 
         return $turret->get("movementList/{$joint}[$pitch and normalize-space(@jointName) and @jointName != ../{$joint}[$yaw and normalize-space(@jointName)]/@jointName]") !== null;
+    }
+
+    public function hasWeaponMountArticulationAndStandingPlayerUse(): bool
+    {
+        $joint = 'SCMountRotationAxisParams[normalize-space(@jointName)]/@jointName';
+
+        return $this->get("Components/SCEntityWeaponMountParams[pitchAxis/{$joint} != yawAxis/{$joint}]") !== null
+            && $this->get(self::ENABLED_ALIGNMENT_SLOTS."PointAlignmentSlot[@available='1' and @canPlayerUse='1' and @stance='Stand']") !== null;
     }
 
     public function hasRemoteViewWithoutEquipment(): bool

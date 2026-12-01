@@ -319,16 +319,14 @@ final class WeaponDpsAggregatorTest extends TestCase
         self::assertFalse($weapons[0]['IsPilotSlaveable']);
     }
 
-    public function test_autonomous_turret_detected_by_port_category(): void
+    public function test_controller_compatible_mount_keeps_legacy_dps_attribution(): void
     {
-        // Asgard-style autonomous door turret: WeaponGun.Gun mount with port category 'Autonomous turrets'
-        // The mount contains a WeaponController sub-port, which contains the actual weapon
         $parts = [
             [
                 'Name' => 'hardpoint_door_left',
                 'Port' => [
                     'PortName' => 'hardpoint_door_left',
-                    'Category' => 'Autonomous turrets',
+                    'Category' => 'Controller-compatible weapons',
                     'InstalledItem' => array_merge(
                         $this->makeItem('WeaponGun.Gun'),
                         [

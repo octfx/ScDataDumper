@@ -160,6 +160,11 @@ final class MountingPositionBuilder
             $role = null;
         }
 
+        if ($type === 'weaponmount.weaponcontrol' && $role === null) {
+            $assembly = isset($entry['UUID']) ? ServiceFactory::getItemService()->getByReference($entry['UUID']) : null;
+            $mount = $assembly?->hasWeaponMountArticulationAndStandingPlayerUse() ? 'Turret' : null;
+        }
+
         $id = $entry['PortId'];
         $positions[$id] = [
             'PortId' => $id,

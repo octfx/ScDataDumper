@@ -7,6 +7,8 @@ use Octfx\ScDataDumper\Services\Vehicle\ItemTypeResolver;
 
 final readonly class PortClassifierService
 {
+    public const string CONTROLLER_COMPATIBLE_WEAPONS = 'Controller-compatible weapons';
+
     private ItemTypeResolver $itemTypeResolver;
 
     public function __construct(?ItemTypeResolver $itemTypeResolver = null)
@@ -127,19 +129,9 @@ final readonly class PortClassifierService
         if (ItemPort::accepts($port, 'MissileLauncher.MissileRack')) {
             return ['Weapons', 'Missile racks'];
         }
-        if (ItemPort::accepts($port, 'WeaponMount')) {
-            if ($this->isAutonomousTurret($installedItem)) {
-                return ['Weapons', 'Autonomous turrets'];
-            }
 
-            return ['Weapons', 'Weapon hardpoints'];
-        }
-        if (ItemPort::accepts($port, 'WeaponGun')) {
-            if ($this->isAutonomousTurret($installedItem)) {
-                return ['Weapons', 'Autonomous turrets'];
-            }
-
-            return ['Weapons', 'Weapon hardpoints'];
+        if (ItemPort::accepts($port, 'WeaponMount') || ItemPort::accepts($port, 'WeaponGun')) {
+            return ['Weapons', $this->hasWeaponControllerSocket($installedItem) ? self::CONTROLLER_COMPATIBLE_WEAPONS : 'Weapon hardpoints'];
         }
         if (ItemPort::accepts($port, 'Missile.Missile')) {
             return ['Weapons', 'Missiles'];
@@ -446,27 +438,11 @@ final readonly class PortClassifierService
         return $hasUtility ? 'utility' : null;
     }
 
-    /**
-     * Check if an installed item is an autonomous turret mount.
-     * Autonomous turrets are WeaponGun.Gun items that contain a WeaponController sub-port
-     * (e.g., the Asgard's YellowJacket door turrets).
-     */
-    private function isAutonomousTurret(?array $installedItem): bool
+    private function hasWeaponControllerSocket(?array $installedItem): bool
     {
-        if ($installedItem === null) {
-            return false;
-        }
-
-        $ports = $installedItem['stdItem']['Ports'] ?? [];
-
-        foreach ($ports as $port) {
-            $types = $port['Types'] ?? [];
-
-            if (array_any($types, fn ($type) => str_starts_with(strtolower($type), 'weaponcontroller'))) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(
+            $installedItem['stdItem']['Ports'] ?? [],
+            static fn ($port) => is_array($port) && ItemPort::accepts($port, 'WeaponController'),
+        );
     }
 }
