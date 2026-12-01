@@ -1839,28 +1839,28 @@ final class Contract extends BaseFormat
     {
         $sets = [];
 
-        $unconditionalItems = [];
-        $unconditionalOwner = false;
-
         foreach ($results->getItemResults() as $item) {
+            $setIndex = array_key_last($sets);
+            $ownerOnly = $item['awardOnlyToMissionOwner'];
+
+            if ($setIndex === null || $sets[$setIndex]['award_only_to_mission_owner'] !== $ownerOnly) {
+                $setIndex = count($sets);
+                $sets[] = [
+                    'weight' => null,
+                    'award_only_to_mission_owner' => $ownerOnly,
+                    'items' => [],
+                ];
+            }
+
             $entity = $item['entityClass'] !== null
                 ? $itemService->getByReference($item['entityClass'])
                 : null;
 
-            $unconditionalItems[] = [
+            $sets[$setIndex]['items'][] = [
                 'name' => $entity?->getDisplayName(),
                 'uuid' => $item['entityClass'],
                 'amount' => $item['amount'],
                 'send_to_home' => $item['sendToPlayerHomeLocation'],
-            ];
-            $unconditionalOwner = $item['awardOnlyToMissionOwner'];
-        }
-
-        if ($unconditionalItems !== []) {
-            $sets[] = [
-                'weight' => null,
-                'award_only_to_mission_owner' => $unconditionalOwner,
-                'items' => $unconditionalItems,
             ];
         }
 

@@ -12,6 +12,7 @@ use Octfx\ScDataDumper\Formats\ScUnpacked\Contract;
 use Octfx\ScDataDumper\Services\FoundryLookupService;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ContractTest extends ScDataTestCase
 {
@@ -903,6 +904,90 @@ final class ContractTest extends ScDataTestCase
 
         self::assertArrayHasKey(50, $byAmount);
         self::assertSame('unconditional', $byAmount[50]['outcome']);
+    }
+
+    #[DataProvider('provideRewardOwnerFlags')]
+    public function test_reward_items_keep_owner_flags_and_source_order(array $ownerFlags, array $expected): void
+    {
+        $this->writeCacheFiles();
+        $this->bootServices();
+
+        [$first, $second, $third, $fourth] = $ownerFlags;
+        $uuid = '0df18692-2cc7-4d9d-af85-95b8a7a45419';
+        $record = new ContractGeneratorRecord;
+
+        $record->loadXML(<<<XML
+            <ContractGenerator.Test>
+                <generators>
+                    <ContractGeneratorHandler_List debugName="Rewards">
+                        <contracts>
+                            <Contract id="e1" debugName="Rewards">
+                                <contractResults>
+                                    <contractResults>
+                                        <ContractResult_Item entityClass="$uuid" amount="1" sendToPlayerHomeLocation="1" awardOnlyToMissionOwner="$first" />
+                                        <ContractResult_Item entityClass="$uuid" amount="2" sendToPlayerHomeLocation="0" awardOnlyToMissionOwner="$second" />
+                                        <ContractResult_Item entityClass="$uuid" amount="3" sendToPlayerHomeLocation="1" awardOnlyToMissionOwner="$third" />
+                                        <ContractResult_Item entityClass="$uuid" amount="4" sendToPlayerHomeLocation="0" awardOnlyToMissionOwner="$fourth" />
+                                        <ContractResult_ItemsWeighting awardOnlyToMissionOwner="1">
+                                            <itemAwardStructure>
+                                                <ItemAwardWeightings weighting="1">
+                                                    <awards>
+                                                        <ItemAwardEntityClass entityClass="$uuid" amountToAward="5" />
+                                                        <ItemAwardEntityClass entityClass="$uuid" amountToAward="6" />
+                                                    </awards>
+                                                </ItemAwardWeightings>
+                                                <ItemAwardWeightings weighting="0">
+                                                    <awards>
+                                                        <ItemAwardEntityClass entityClass="$uuid" amountToAward="7" />
+                                                    </awards>
+                                                </ItemAwardWeightings>
+                                            </itemAwardStructure>
+                                        </ContractResult_ItemsWeighting>
+                                    </contractResults>
+                                </contractResults>
+                            </Contract>
+                        </contracts>
+                    </ContractGeneratorHandler_List>
+                </generators>
+            </ContractGenerator.Test>
+            XML);
+
+        $handler = $record->getHandlers()[0];
+        $contract = new Contract($handler->getContracts()[0], $handler, $record);
+        $groups = $contract->toArray()['RewardItems'];
+
+        self::assertSame([
+            ...$expected,
+            [1, true, [5, 6]],
+            [0, true, [7]],
+        ], array_map(static fn (array $group): array => [
+            $group['Weight'] ?? null,
+            $group['AwardOnlyToMissionOwner'],
+            array_column($group['Items'], 'Amount'),
+        ], $groups));
+    }
+
+    public static function provideRewardOwnerFlags(): iterable
+    {
+        yield 'owner only, shared, then owner only' => [
+            [1, 1, 0, 1],
+            [[null, true, [1, 2]], [null, false, [3]], [null, true, [4]]],
+        ];
+
+        yield 'shared then owner only' => [
+            [0, 0, 1, 1],
+            [[null, false, [1, 2]], [null, true, [3, 4]]],
+        ];
+
+        yield 'owner only then shared' => [
+            [1, 1, 0, 0],
+            [[null, true, [1, 2]], [null, false, [3, 4]]],
+        ];
+
+        yield 'uniform owner flag' => [
+            [1, 1, 1, 1],
+            [[null, true, [1, 2, 3, 4]]],
+        ];
     }
 
     public function test_subcontract_localities_merge_into_availability_locations(): void
