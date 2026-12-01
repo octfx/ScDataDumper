@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\DocumentTypes\Contract;
 
+use Octfx\ScDataDumper\DocumentTypes\FoundryRecord;
 use Octfx\ScDataDumper\DocumentTypes\RootDocument;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ServiceFactory;
@@ -36,6 +37,34 @@ class ContractEntry extends RootDocument
     public function getTemplateReference(): ?string
     {
         return $this->getString('@template');
+    }
+
+    public function getTemplateFlags(): array
+    {
+        $reference = $this->getTemplateReference();
+
+        if ($reference === null || ! ServiceFactory::isInitialized()) {
+            return [];
+        }
+
+        $lookup = ServiceFactory::getFoundryLookupService();
+        $template = $lookup->getContractTemplateByReference($reference);
+
+        if ($template === null) {
+            $record = $lookup->getByReference($reference);
+
+            if (! $record instanceof FoundryRecord || $record->getType() !== 'ContractTemplate') {
+                return [];
+            }
+
+            $template = $record;
+        }
+
+        return [
+            'shareable' => $template->getBoolValue('contractClass/ContractClass_Contract/additionalParams@canBeShared'),
+            'illegal' => $template->getBoolValue('contractDisplayInfo/ContractDisplayInfo@illegal'),
+            'fail_if_became_criminal' => $template->getBoolValue('contractClass/ContractClass_Contract/autoFinishSettings@failIfBecameCriminal'),
+        ];
     }
 
     public function getMissionBrokerEntryReference(): ?string
