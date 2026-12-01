@@ -13,7 +13,7 @@ final class ShipCameraMountingPositionTest extends ScDataTestCase
 {
     public function test_polaris_torpedo_camera_keeps_its_position_without_turret_labels(): void
     {
-        $camera = 'c765234f-2f12-4027-81cb-32601ac81b7d';
+        $camera = '11111111-1111-4111-8111-111111111111';
         $rack = '30111111-1111-4111-8111-111111111111';
         $cameraPort = 'hardpoint_turret_torpedo_camera';
         $rackPort = 'hardpoint_torpedo_left_upper';
@@ -52,8 +52,8 @@ final class ShipCameraMountingPositionTest extends ScDataTestCase
         }
     }
 
-    #[TestWith(['30e5fb7f-35c1-47af-92b9-0ebca8200464'], 'canonical UUID')]
-    #[TestWith(['30E5FB7F-35C1-47AF-92B9-0EBCA8200464'], 'uppercase UUID')]
+    #[TestWith(['abcd1111-1111-4111-8111-111111111111'], 'canonical UUID')]
+    #[TestWith(['ABCD1111-1111-4111-8111-111111111111'], 'uppercase UUID')]
     public function test_polaris_hangar_camera_stays_in_loadout_only(string $camera): void
     {
         $port = 'hardpoint_copilot_turret_hangar';
@@ -77,17 +77,16 @@ final class ShipCameraMountingPositionTest extends ScDataTestCase
         self::assertArrayNotHasKey('TurretRole', $entry);
     }
 
-    #[TestWith(['RSI_Perseus_Remote_Turret_Torpedo', 'dbd219ff-eca1-4e6b-8426-783f119e102a', 'hardpoint_turret_torpedo_camera'])]
-    #[TestWith(['MISC_Starlancer_Remote_Turret_Missile_Camera', 'e24dc01c-60df-4687-8010-c2fe558212ff', 'hardpoint_missile_turret_camera'])]
-    #[TestWith(['RSI_Scorpius_Antares_SCItem_Remote_Turret_Missile', 'b854cb5f-38f1-435c-9d7a-3335a75f861f', 'hardpoint_turret_missile_camera'])]
-    #[TestWith(['MISC_Reliant_Mako_Camera_Mount', '0de812e9-3003-4d7d-858c-51d16cfdb0de', 'Hardpoint_Weapon_Wing_Tip_S3_Right', true])]
-    #[TestWith(['MISC_Reliant_Sen_Sensor_Mount', 'a587ba9e-7cc9-49c8-bf63-d6bae4a8a9b8', 'Hardpoint_Weapon_Wing_Tip_S3_Right', true])]
-    public function test_camera_assemblies_keep_their_typed_position_without_turret_labels(string $className, string $uuid, string $port, bool $editable = false): void
+    #[TestWith([false], 'required remote view')]
+    #[TestWith([true], 'optional remote view')]
+    public function test_view_assembly_keeps_its_typed_position_without_turret_labels(bool $editable): void
     {
+        $uuid = '22222222-2222-4222-8222-222222222222';
+        $port = 'hardpoint_attachment';
         $flags = $editable ? '$editable' : '$uneditable';
         $ship = $this->exportShip(
             [$port => $uuid],
-            [$uuid => $this->writeRemoteAssembly($className, $uuid, remoteViewRequired: (int) ! $editable)],
+            [$uuid => $this->writeRemoteAssembly('TEST_ASSEMBLY', $uuid, remoteViewRequired: (int) ! $editable)],
             <<<XML
                 <Part name="{$port}">
                     <ItemPort flags="{$flags}"><Types><Type type="Turret" subtypes="GunTurret"/></Types></ItemPort>
@@ -143,7 +142,28 @@ final class ShipCameraMountingPositionTest extends ScDataTestCase
         }
     }
 
-    private function writeRemoteAssembly(string $className, string $uuid, string $ports = '', int $remoteViewRequired = 1): string
+    #[TestWith(['', '00000000-0000-0000-0000-000000000000'], 'no camera reference')]
+    #[TestWith(['<SCItemWeaponComponentParams><fireActions/></SCItemWeaponComponentParams>'], 'integral weapon')]
+    #[TestWith(['<SInteractionStateMachineParams/>'], 'other authored behavior')]
+    #[TestWith(['<SEntityComponentEffects><entityEffects><lightEffects/></entityEffects></SEntityComponentEffects>'], 'lighting equipment')]
+    public function test_portless_turret_without_view_only_evidence_keeps_its_classification(string $components, string $remoteCamera = '33333333-3333-4333-8333-333333333333'): void
+    {
+        $uuid = '44444444-4444-4444-8444-444444444444';
+        $ship = $this->exportShip(
+            ['hardpoint_attachment' => $uuid],
+            [$uuid => $this->writeRemoteAssembly('TEST_ASSEMBLY', $uuid, components: $components, remoteCamera: $remoteCamera)],
+            '<Part name="hardpoint_attachment"><ItemPort><Types><Type type="Turret" subtypes="GunTurret"/></Types></ItemPort></Part>',
+        );
+        $entry = $ship['Loadout'][0];
+        $position = array_column($ship['MountingPositions'], null, 'PortId')[$entry['PortId']];
+
+        foreach ([$entry, $position] as $row) {
+            self::assertSame('Turret', $row['MountType']);
+            self::assertSame('Remote', $row['TurretRole']);
+        }
+    }
+
+    private function writeRemoteAssembly(string $className, string $uuid, string $ports = '', int $remoteViewRequired = 1, string $components = '', string $remoteCamera = '33333333-3333-4333-8333-333333333333'): string
     {
         return $this->writeFile("records/{$className}.xml", <<<XML
             <EntityClassDefinition.{$className} __ref="{$uuid}">
@@ -159,10 +179,11 @@ final class ShipCameraMountingPositionTest extends ScDataTestCase
                             </SCItemTurretJointMovementParams>
                         </movementList>
                         <remoteTurret>
-                            <SCItemTurretRemoteParams remoteCamera="d3229aff-2599-4ec0-9251-9b4147363972" turretOnlyUsableInRemoteCamera="{$remoteViewRequired}"/>
+                            <SCItemTurretRemoteParams remoteCamera="{$remoteCamera}" turretOnlyUsableInRemoteCamera="{$remoteViewRequired}"/>
                         </remoteTurret>
                     </SCItemTurretParams>
                     <SItemPortContainerComponentParams><Ports>{$ports}</Ports></SItemPortContainerComponentParams>
+                    {$components}
                 </Components>
             </EntityClassDefinition.{$className}>
             XML);
