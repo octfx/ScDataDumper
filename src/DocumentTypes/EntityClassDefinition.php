@@ -59,6 +59,17 @@ class EntityClassDefinition extends RootDocument
             && $this->get(self::ENABLED_ALIGNMENT_SLOTS."PointAlignmentSlot[@available='1' and @canPlayerUse='1' and @stance='Stand']") !== null;
     }
 
+    public function hasRemoteViewWithoutEquipment(): bool
+    {
+        $camera = trim((string) $this->get('Components/SCItemTurretParams/remoteTurret/SCItemTurretRemoteParams@remoteCamera'));
+
+        return $camera !== '' && $camera !== '00000000-0000-0000-0000-000000000000'
+            && $this->get('Components/SItemPortContainerComponentParams[not(Ports/*)]') !== null
+            && $this->get('Components[SEntityComponentDefaultLoadoutParams or SCItemSeatParams or SCItemWeaponComponentParams or SCItemEMPParams]') === null
+            && $this->get('Components[SInteractionStateMachineParams or SEntityComponentEffects/entityEffects/lightEffects]') === null
+            && $this->hasRemoteTurretArticulation();
+    }
+
     public function hasTurretParameters(): bool
     {
         return $this->get('Components/SCItemTurretParams') !== null;
