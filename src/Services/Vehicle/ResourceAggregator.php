@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Octfx\ScDataDumper\Services\Vehicle;
 
 use Illuminate\Support\Arr;
+use Octfx\ScDataDumper\Formats\ScUnpacked\ItemPort;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ItemService;
 
@@ -60,7 +61,7 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
         $missileRackAmmo = 0.0;
 
         $weaponSlots = self::EMPTY_WEAPON_SLOTS;
-        $weaponStorageByLocker = [];
+        $weaponStorage = ['by_locker' => []];
 
         $suitLockers = 0;
         $suitSlotsTotal = 0;
@@ -115,7 +116,7 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
                     $weaponSlots[$slot] += $count;
                 }
 
-                $weaponStorageByLocker[] = [
+                $weaponStorage['by_locker'][] = [
                     'name' => Arr::get($stdItem ?? [], 'Name')
                         ?? Arr::get($item, 'name')
                             ?? Arr::get($item, 'Name'),
@@ -162,9 +163,9 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
         }
 
         $weaponStorage = [
-            'lockers' => count($weaponStorageByLocker) ?: null,
+            'lockers' => count($weaponStorage['by_locker']) ?: null,
             ...array_map(static fn (int $count): ?int => $count ?: null, $weaponSlots),
-            'by_locker' => $weaponStorageByLocker !== [] ? $weaponStorageByLocker : null,
+            'by_locker' => $weaponStorage['by_locker'] ?: null,
         ];
 
         $suitStorage = [
@@ -188,7 +189,16 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
             $socpakByLocker = [];
 
             foreach ($weaponRacks as $rack) {
-                $lockerSlots = $this->countSocpakWeaponSlots($rack->className);
+                $entity = $this->itemService?->getByClassName($rack->className);
+                $ports = $entity?->get('Components/SItemPortContainerComponentParams/Ports');
+                $lockerSlots = self::EMPTY_WEAPON_SLOTS;
+
+                foreach ($ports?->children() ?? [] as $portDef) {
+                    $types = array_filter(new ItemPort($portDef)->toArray()['Types'] ?? []);
+                    $maxSize = $portDef->get('@MaxSize') ?? $portDef->get('@maxSize') ?? 0;
+
+                    $this->countWeaponPort($lockerSlots, $types ?: $this->extractPortTypesFromEntity($portDef), $maxSize);
+                }
 
                 foreach ($lockerSlots as $slot => $count) {
                     $socpakSlots[$slot] += $count;
@@ -280,18 +290,6 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
     private function isSocpakSuitLocker(string $type): bool
     {
         return array_any(self::SUIT_LOCKER_PREFIXES, fn ($prefix) => str_starts_with($type, $prefix));
-    }
-
-    private function countSocpakWeaponSlots(string $className): array
-    {
-        $ports = $this->itemService?->getByClassName($className)?->get('Components/SItemPortContainerComponentParams/Ports');
-        $slots = self::EMPTY_WEAPON_SLOTS;
-
-        foreach ($ports?->children() ?? [] as $portDef) {
-            $this->countWeaponPort($slots, $this->extractPortTypesFromEntity($portDef), $portDef->get('@MaxSize') ?? $portDef->get('@maxSize') ?? 0);
-        }
-
-        return $slots;
     }
 
     private function countSocpakSuitSlots(string $className): int
@@ -422,7 +420,8 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
             $rawSubTypes = $rawType['SubTypes'] ?? $rawType['@SubTypes'] ?? $rawType['@subtypes'] ?? null;
 
             if (is_array($rawSubTypes)) {
-                $subTypeEntries = $rawSubTypes['SItemPortDefType'] ?? $rawSubTypes;
+                $subTypeEntries = $rawSubTypes['SItemPortDefType'] ?? $rawSubTypes['Enum'] ?? $rawSubTypes;
+
                 if (! array_is_list($subTypeEntries)) {
                     $subTypeEntries = [$subTypeEntries];
                 }
@@ -460,15 +459,20 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
             static fn (string $type): bool => str_starts_with($type, 'weaponpersonal'),
         );
 
-        $slots['slots_grenade'] += (int) in_array('weaponpersonal.grenade', $types, true);
-        $slots['slots_gadget'] += (int) in_array('weaponpersonal.gadget', $types, true);
+        foreach (['weaponpersonal.grenade' => 'slots_grenade', 'weaponpersonal.gadget' => 'slots_gadget'] as $type => $slot) {
+            if (in_array($type, $types, true)) {
+                $slots[$slot]++;
 
-        if (array_diff($types, ['weaponpersonal.grenade', 'weaponpersonal.gadget']) === []) {
+                $types = array_diff($types, [$type]);
+            }
+        }
+
+        if ($types === []) {
             return;
         }
 
-        $hasPistol = array_intersect($types, ['weaponpersonal.small', 'weaponpersonal.pistol']) !== [];
-        $hasRifle = array_intersect($types, ['weaponpersonal.medium', 'weaponpersonal.rifle']) !== [];
+        $hasPistol = in_array('weaponpersonal.small', $types, true);
+        $hasRifle = in_array('weaponpersonal.medium', $types, true);
         $isPistol = $hasPistol === $hasRifle ? $maxSize !== null && (float) $maxSize <= 1 : $hasPistol;
 
         $slots[$isPistol ? 'slots_pistol' : 'slots_rifle']++;
@@ -630,11 +634,7 @@ final readonly class ResourceAggregator implements VehicleDataCalculator
             ],
             'weapon_storage' => [
                 'lockers' => null,
-                'slots_total' => null,
-                'slots_rifle' => null,
-                'slots_pistol' => null,
-                'slots_grenade' => null,
-                'slots_gadget' => null,
+                ...array_fill_keys(array_keys(self::EMPTY_WEAPON_SLOTS), null),
                 'by_locker' => null,
             ],
             'suit_storage' => [

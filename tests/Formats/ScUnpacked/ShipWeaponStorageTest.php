@@ -26,7 +26,7 @@ final class ShipWeaponStorageTest extends ScDataTestCase
                             <SItemPortDef Name="sidearm" MaxSize="4"><Types><SItemPortDefTypes Type="WeaponPersonal"><SubTypes><SItemPortDefType value="Small"/></SubTypes></SItemPortDefTypes></Types></SItemPortDef>
                             <SItemPortDef Name="compact" MaxSize="1"><Types><SItemPortDefTypes Type="WeaponPersonal"><SubTypes><SItemPortDefType value="Medium"/><SItemPortDefType value="Small"/></SubTypes></SItemPortDefTypes></Types></SItemPortDef>
                             <SItemPortDef Name="shared" MaxSize="4"><Types><SItemPortDefTypes Type="WeaponPersonal"><SubTypes><SItemPortDefType value="Medium"/><SItemPortDefType value="Gadget"/></SubTypes></SItemPortDefTypes></Types></SItemPortDef>
-                            <SItemPortDef Name="tool" MaxSize="2"><Types><SItemPortDefTypes Type="WeaponPersonal"><SubTypes><SItemPortDefType value="Gadget"/></SubTypes></SItemPortDefTypes></Types></SItemPortDef>
+                            <SItemPortDef Name="tool" MaxSize="2"><Types><SItemPortDefTypes Type="WeaponPersonal" SubTypes="Gadget"/></Types></SItemPortDef>
                             <SItemPortDef Name="grenade" MaxSize="1"><Types><SItemPortDefTypes Type="WeaponPersonal"><SubTypes><SItemPortDefType value="Grenade"/></SubTypes></SItemPortDefTypes></Types></SItemPortDef>
                         </Ports>
                     </SItemPortContainerComponentParams>

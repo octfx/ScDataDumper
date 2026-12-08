@@ -351,13 +351,13 @@ final class ResourceAggregatorTest extends TestCase
             'Ports' => [
                 [
                     'PortName' => 'SidearmSlot',
-                    'MaxSize' => 2.0,
-                    'Types' => ['WeaponPersonal.Pistol'],
+                    'MaxSize' => 4.0,
+                    'Types' => ['WeaponPersonal.Small'],
                 ],
                 [
                     'PortName' => 'RifleSlot',
-                    'MaxSize' => 4.0,
-                    'Types' => ['WeaponPersonal.Rifle'],
+                    'MaxSize' => 2.0,
+                    'Types' => ['WeaponPersonal.Pistol'],
                 ],
             ],
         ]);
@@ -507,7 +507,7 @@ final class ResourceAggregatorTest extends TestCase
                                     'Types' => [
                                         'SItemPortDefTypes' => [
                                             '@Type' => 'WeaponPersonal',
-                                            '@SubTypes' => 'Pistol',
+                                            '@SubTypes' => 'Small',
                                         ],
                                     ],
                                 ],
@@ -519,9 +519,19 @@ final class ResourceAggregatorTest extends TestCase
                                             'Type' => 'WeaponPersonal',
                                             'SubTypes' => [
                                                 'SItemPortDefType' => [
-                                                    ['value' => 'Rifle'],
+                                                    ['value' => 'Medium'],
                                                 ],
                                             ],
+                                        ],
+                                    ],
+                                ],
+                                [
+                                    '@Name' => 'ToolSlot',
+                                    '@MaxSize' => 2,
+                                    'Types' => [
+                                        'SItemPortDefTypes' => [
+                                            '@Type' => 'WeaponPersonal',
+                                            'SubTypes' => ['Enum' => ['@value' => 'Gadget']],
                                         ],
                                     ],
                                 ],
@@ -541,6 +551,8 @@ final class ResourceAggregatorTest extends TestCase
         self::assertSame(1, $weaponStorage['slots_pistol']);
         self::assertIsArray($weaponStorage['by_locker']);
         self::assertCount(1, $weaponStorage['by_locker']);
+        self::assertSame(1, $weaponStorage['slots_gadget']);
+        self::assertSame(1, $weaponStorage['by_locker'][0]['slots_gadget']);
         self::assertSame('Raw Locker', $weaponStorage['by_locker'][0]['name']);
         self::assertSame('raw_weapon_station', $weaponStorage['by_locker'][0]['class_name']);
         self::assertSame('Port 0', $weaponStorage['by_locker'][0]['port']);
