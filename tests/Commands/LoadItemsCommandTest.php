@@ -244,6 +244,39 @@ final class LoadItemsCommandTest extends ScDataTestCase
         }
     }
 
+    public function test_execute_exports_tuned_flight_blade_stats(): void
+    {
+        $records = file_get_contents(__DIR__.'/../Fixtures/xml/flight-blades.xml');
+
+        self::assertNotFalse($records);
+        $this->writeFile('Data/libs/foundry/records/flight-blades.xml', $records);
+        $this->writeFile('Data/Localization/english/global.ini', 'LOC_EMPTY=');
+
+        $tester = new CommandTester(new LoadItems);
+
+        $tester->execute([
+            'scDataPath' => $this->tempDir,
+            'jsonOutPath' => $this->tempDir,
+        ]);
+
+        $tester->assertCommandIsSuccessful();
+
+        $fields = [
+            'ScmSpeed', 'BoostSpeedForward', 'MaxSpeed', 'BoostSpeedBackward',
+            'Pitch', 'Yaw', 'Roll', 'PitchBoosted', 'YawBoosted', 'RollBoosted',
+        ];
+
+        foreach ([
+            'controller_flight_test' => [262, 610, 1425, 280, 53, 48, 190, 64, 58, 228],
+            'controller_flight_test_blade_hnd' => [254, 600, 1415, 255, 54, 49, 192, 64, 58, 226],
+            'controller_flight_test_blade_spd' => [270, 620, 1435, 305, 52, 47, 188, 63, 57, 230],
+        ] as $class => $expected) {
+            $ifcs = $this->readJsonFile("items/{$class}.json")['Item']['stdItem']['Ifcs'];
+
+            self::assertSame($expected, array_map(static fn (string $field) => $ifcs[$field], $fields), $class);
+        }
+    }
+
     public function test_execute_preserves_small_inventory_volumes(): void
     {
         $items = [

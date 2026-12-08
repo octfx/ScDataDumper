@@ -1,0 +1,59 @@
+<Records>
+    <EntityClassDefinition.Controller_Flight_Test __type="EntityClassDefinition" __ref="00000000-0000-0000-0000-000000000001" __path="libs/foundry/records/entities/scitem/ships/controller/controller_flight_test.xml">
+        <Components>
+            <SAttachableComponentParams><AttachDef Type="FlightController" SubType="UNDEFINED" /></SAttachableComponentParams>
+            <IFCSParams scmSpeed="262" boostSpeedForward="610" maxSpeed="1425" boostSpeedBackward="280">
+                <maxAngularVelocity x="53" y="190" z="48" />
+                <afterburner capacitorRegenPerSec="1"><afterburnAngVelocityMultiplier x="1.2" y="1.2" z="1.2" /></afterburner>
+            </IFCSParams>
+        </Components>
+    </EntityClassDefinition.Controller_Flight_Test>
+    <EntityClassDefinition.Controller_Flight_Test_Blade_HND __type="EntityClassDefinition" __ref="00000000-0000-0000-0000-000000000002" __path="libs/foundry/records/entities/scitem/ships/controller/controller_flight_test_blade_hnd.xml">
+        <Components>
+            <SAttachableComponentParams><AttachDef Type="FlightController" SubType="UNDEFINED" /></SAttachableComponentParams>
+            <IFCSParams modifiersLegacy="259a3037-6cb0-4e5d-ad62-56a2c2046b1b" scmSpeed="262" boostSpeedForward="610" maxSpeed="1425" boostSpeedBackward="280">
+                <maxAngularVelocity x="53" y="190" z="48" />
+                <afterburner capacitorRegenPerSec="1"><afterburnAngVelocityMultiplier x="1.2" y="1.2" z="1.2" /></afterburner>
+            </IFCSParams>
+        </Components>
+    </EntityClassDefinition.Controller_Flight_Test_Blade_HND>
+    <EntityClassDefinition.Controller_Flight_Test_Blade_SPD __type="EntityClassDefinition" __ref="00000000-0000-0000-0000-000000000003" __path="libs/foundry/records/entities/scitem/ships/controller/controller_flight_test_blade_spd.xml">
+        <Components>
+            <SAttachableComponentParams><AttachDef Type="FlightController" SubType="UNDEFINED" /></SAttachableComponentParams>
+            <IFCSParams modifiersLegacy="46cb2fca-924f-496f-b8a9-85d4102325b4" scmSpeed="262" boostSpeedForward="610" maxSpeed="1425" boostSpeedBackward="280">
+                <maxAngularVelocity x="53" y="190" z="48" />
+                <afterburner capacitorRegenPerSec="1"><afterburnAngVelocityMultiplier x="1.2" y="1.2" z="1.2" /></afterburner>
+            </IFCSParams>
+        </Components>
+    </EntityClassDefinition.Controller_Flight_Test_Blade_SPD>
+    <SIFCSModifiersLegacy.FlightBlade_HND __type="SIFCSModifiersLegacy" __ref="259a3037-6cb0-4e5d-ad62-56a2c2046b1b" __path="libs/foundry/records/entities/scitem/ships/blades/flight/flightblade_hnd.xml">
+        <numbers>
+            <SIFCSModifierNumber value="-8" type="Additive" />
+            <SIFCSModifierNumber value="-10" type="Additive" />
+            <SIFCSModifierNumber value="-10" type="Additive" />
+            <SIFCSModifierNumber value="-25" type="Additive" />
+        </numbers>
+        <vectors>
+            <SIFCSModifierVector type="Additive"><value x="1" y="2" z="1" /></SIFCSModifierVector>
+            <SIFCSModifierVector type="Scalar"><value x="1.01" y="0.99" z="1.01" /></SIFCSModifierVector>
+            <SIFCSModifierVector type="Scalar"><value x="1.01" y="0.99" z="1.01" /></SIFCSModifierVector>
+            <SIFCSModifierVector type="Scalar"><value x="1.01" y="1.01" z="1.01" /></SIFCSModifierVector>
+            <SIFCSModifierVector type="Scalar"><value x="1.01" y="1.01" z="1.01" /></SIFCSModifierVector>
+        </vectors>
+    </SIFCSModifiersLegacy.FlightBlade_HND>
+    <SIFCSModifiersLegacy.FlightBlade_SPD __type="SIFCSModifiersLegacy" __ref="46cb2fca-924f-496f-b8a9-85d4102325b4" __path="libs/foundry/records/entities/scitem/ships/blades/flight/flightblade_spd.xml">
+        <numbers>
+            <SIFCSModifierNumber value="8" type="Additive" />
+            <SIFCSModifierNumber value="10" type="Additive" />
+            <SIFCSModifierNumber value="10" type="Additive" />
+            <SIFCSModifierNumber value="25" type="Additive" />
+        </numbers>
+        <vectors>
+            <SIFCSModifierVector type="Additive"><value x="-1" y="-2" z="-1" /></SIFCSModifierVector>
+            <SIFCSModifierVector type="Scalar"><value x="0.99" y="1.01" z="0.99" /></SIFCSModifierVector>
+            <SIFCSModifierVector type="Scalar"><value x="0.99" y="1.01" z="0.99" /></SIFCSModifierVector>
+            <SIFCSModifierVector type="Scalar"><value x="0.99" y="0.99" z="0.99" /></SIFCSModifierVector>
+            <SIFCSModifierVector type="Scalar"><value x="0.99" y="0.99" z="0.99" /></SIFCSModifierVector>
+        </vectors>
+    </SIFCSModifiersLegacy.FlightBlade_SPD>
+</Records>

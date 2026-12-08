@@ -293,6 +293,23 @@ class EntityClassDefinition extends RootDocument
         return $ammoParams instanceof AmmoParams ? $ammoParams : null;
     }
 
+    public function getIfcsModifiersLegacy(): ?FoundryRecord
+    {
+        $reference = $this->getString('Components/IFCSParams@modifiersLegacy');
+
+        if ($reference === null || ! ServiceFactory::isInitialized()) {
+            return null;
+        }
+
+        $record = ServiceFactory::getFoundryLookupService()->getByReference($reference);
+
+        if ($record !== null && ! str_starts_with($record->documentElement?->nodeName ?? '', 'SIFCSModifiersLegacy.')) {
+            throw new RuntimeException(sprintf('Expected an SIFCSModifiersLegacy record for %s', $reference));
+        }
+
+        return $record;
+    }
+
     public function getRadarSystemReference(): ?string
     {
         return $this->get('Components/SCItemRadarComponentParams@sharedParams');
