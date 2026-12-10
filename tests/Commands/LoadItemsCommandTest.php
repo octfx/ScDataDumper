@@ -182,6 +182,27 @@ final class LoadItemsCommandTest extends ScDataTestCase
             'Fallback Industries',
             $itemFile['Raw']['Entity']['Components']['SAttachableComponentParams']['AttachDef']['Manufacturer']['Localization']['English']['Name']
         );
+
+        $this->writeCacheFiles(
+            classToPathMap: ['EntityClassDefinition' => ['TEST_ITEM' => $entityPath]],
+            uuidToClassMap: ['11111111-1111-1111-1111-111111111111' => 'FALLBACK'],
+            classToUuidMap: ['FALLBACK' => '11111111-1111-1111-1111-111111111111'],
+            uuidToPathMap: ['11111111-1111-1111-1111-111111111111' => $manufacturerPath]
+        );
+
+        $this->writeFile('socpak_mappings.json', '{}');
+
+        $tester = new CommandTester(new LoadItems);
+
+        $tester->execute([
+            'scDataPath' => $this->tempDir,
+            'jsonOutPath' => $this->tempDir,
+            '--overwrite' => true,
+        ]);
+
+        $tester->assertCommandIsSuccessful();
+
+        self::assertSame($itemFile['Raw'], $this->readJsonFile('items/test_item.json')['Raw']);
     }
 
     public function test_execute_classifies_gimbal_mounts_independently_of_gun_turrets(): void

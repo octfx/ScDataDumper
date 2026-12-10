@@ -2,6 +2,7 @@
 
 namespace Octfx\ScDataDumper\Loader;
 
+use DOMElement;
 use DOMNode;
 use Octfx\ScDataDumper\DocumentTypes\RootDocument;
 use Octfx\ScDataDumper\ElementDefinitionFactory;
@@ -13,28 +14,40 @@ class ElementLoader
 {
     public static function load(RootDocument $entity): void
     {
-        self::walkDomNodes($entity->documentElement, static function (DOMNode $node) use ($entity) {
-            if ($node->nodeType !== XML_ELEMENT_NODE) {
-                return;
-            }
+        $root = $entity->documentElement;
 
-            $def = ElementDefinitionFactory::getDefinition($node);
-            if (! $def) {
-                return;
-            }
+        if ($root === null) {
+            return;
+        }
 
-            $def->initialize($entity);
-        });
+        $factory = ElementDefinitionFactory::getInstance();
+
+        if ($entity->doctype !== null) {
+            self::hydrateNodeTree($root, $entity, $factory);
+
+            return;
+        }
+
+        $factory->getElementDefinition($root)?->initialize($entity);
+        self::hydrateChildren($root, $entity, $factory);
     }
 
-    private static function walkDomNodes(DOMNode $node, callable $callback): void
+    private static function hydrateNodeTree(DOMNode $node, RootDocument $entity, ElementDefinitionFactory $factory): void
     {
-        $callback($node);
+        if ($node instanceof DOMElement) {
+            $factory->getElementDefinition($node)?->initialize($entity);
+        }
 
-        if ($node->hasChildNodes()) {
-            foreach ($node->childNodes as $child) {
-                self::walkDomNodes($child, $callback);
-            }
+        foreach ($node->childNodes as $child) {
+            self::hydrateNodeTree($child, $entity, $factory);
+        }
+    }
+
+    private static function hydrateChildren(DOMElement $element, RootDocument $entity, ElementDefinitionFactory $factory): void
+    {
+        for ($child = $element->firstElementChild; $child !== null; $child = $child->nextElementSibling) {
+            $factory->getNamedDefinition($child)?->initialize($entity);
+            self::hydrateChildren($child, $entity, $factory);
         }
     }
 }

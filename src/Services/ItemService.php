@@ -52,6 +52,13 @@ final class ItemService extends BaseService
         }
     }
 
+    public function iterateUncached(): Generator
+    {
+        foreach ($this->entityPaths as $path) {
+            yield $this->loadDocument($path, EntityClassDefinition::class);
+        }
+    }
+
     public function getByClassName(?string $className): ?EntityClassDefinition
     {
         if ($className === null || ! isset($this->entityPaths[$className])) {
