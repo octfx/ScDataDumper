@@ -11,6 +11,7 @@ use Octfx\ScDataDumper\Formats\ScUnpacked\Item as ScUnpackedItem;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Services\ItemClassifierService;
 use Octfx\ScDataDumper\Services\ItemService;
+use WeakMap;
 
 final class LoadoutBuilder
 {
@@ -20,6 +21,14 @@ final class LoadoutBuilder
 
     private array $formattedCache = [];
 
+    private WeakMap $formats;
+
+    private WeakMap $rawItems;
+
+    private WeakMap $loadouts;
+
+    private ?bool $hydrationMode = null;
+
     public function __construct(
         private readonly ItemService $itemService,
         private readonly ItemClassifierService $classifierService
@@ -27,6 +36,17 @@ final class LoadoutBuilder
 
     public function build(Element|RootDocument $loadoutParams): array
     {
+        $this->itemCache = [];
+        $this->formattedCache = [];
+        $mode = $this->itemService->isReferenceHydrationEnabled();
+
+        if ($mode !== $this->hydrationMode) {
+            $this->formats = new WeakMap;
+            $this->rawItems = new WeakMap;
+            $this->loadouts = new WeakMap;
+            $this->hydrationMode = $mode;
+        }
+
         $entries = [];
         $entriesNode = $loadoutParams->get('./entries');
 
@@ -83,7 +103,7 @@ final class LoadoutBuilder
 
         if ($entity !== null) {
             $itemKey = $entity->getUuid() ?: $entity->getClassName();
-            $entry['ItemRaw'] = $entity->toArray();
+            $entry['ItemRaw'] = $this->rawItems[$entity] ??= $entity->toArray();
             $entry['Item'] = $this->formatItem($entity);
 
             if (isset($visited[$itemKey]) || str_starts_with($entry['Item']['type'] ?? '', 'NOITEM_Vehicle')) {
@@ -175,7 +195,7 @@ final class LoadoutBuilder
 
     private function loadItemLoadout(EntityClassDefinition $entity): array
     {
-        return array_map(
+        return $this->loadouts[$entity] ??= array_map(
             static fn (LoadoutEntry $entry): array => $entry->toDefinitionArray(),
             $entity->getDefaultLoadoutEntries()
         );
@@ -276,18 +296,19 @@ final class LoadoutBuilder
     {
         $cacheKey = $entity->getUuid() ?: $entity->getClassName();
 
-        if ($cacheKey !== null && isset($this->formattedCache[$cacheKey])) {
+        if (isset($this->formattedCache[$cacheKey])) {
             return $this->formattedCache[$cacheKey];
         }
 
-        $formatted = new ScUnpackedItem($entity)->toArray();
-        $this->applyCanonicalClassification($formatted);
+        if (! isset($this->formats[$entity])) {
+            $formatted = new ScUnpackedItem($entity)->toArray();
 
-        if ($cacheKey !== null) {
-            $this->formattedCache[$cacheKey] = $formatted;
+            $this->applyCanonicalClassification($formatted);
+
+            $this->formats[$entity] = $formatted;
         }
 
-        return $formatted;
+        return $this->formattedCache[$cacheKey] = $this->formats[$entity];
     }
 
     private function applyCanonicalClassification(array &$item): void
