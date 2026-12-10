@@ -24,6 +24,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 )]
 class LoadVehicles extends AbstractDataCommand
 {
+    private bool $withRaw = false;
+
     /**
      * @throws JsonException|ExceptionInterface
      */
@@ -37,7 +39,8 @@ class LoadVehicles extends AbstractDataCommand
         $overwrite = ($input->getOption('overwrite') ?? false) === true;
         $nameFilter = $this->normalizeFilter($input->getOption('filter'));
         $overwrite = $overwrite || $nameFilter !== null;
-        $withRaw = ($input->getOption('with-raw') ?? false) === true;
+        $this->withRaw = ($input->getOption('with-raw') ?? false) === true;
+
         $io->progressStart($this->getVehicleExportCount());
 
         $outDir = sprintf('%s%sships', $input->getArgument('jsonOutPath'), DIRECTORY_SEPARATOR);
@@ -56,15 +59,6 @@ class LoadVehicles extends AbstractDataCommand
         $start = microtime(true);
 
         foreach ($this->iterateVehicleExports($nameFilter) as $vehicleExport) {
-            $out = [
-                'Raw' => [
-                    'Entity' => $vehicleExport['entity'],
-                ],
-                'Vehicle' => $vehicleExport['vehicle'],
-                'Loadout' => $vehicleExport['loadout'],
-                'ScVehicle' => $vehicleExport['formatted'],
-            ];
-
             $fileName = strtolower((string) $vehicleExport['className']);
             $filePathRaw = sprintf('%s%s%s-raw.json', $outDir, DIRECTORY_SEPARATOR, $fileName);
             $filePathShip = sprintf('%s%s%s.json', $outDir, DIRECTORY_SEPARATOR, $fileName);
@@ -85,8 +79,16 @@ class LoadVehicles extends AbstractDataCommand
             }
 
             try {
-                if ($withRaw) {
-                    $jsonRaw = json_encode($out, JSON_THROW_ON_ERROR);
+                if ($this->withRaw) {
+                    $jsonRaw = json_encode([
+                        'Raw' => [
+                            'Entity' => $vehicleExport['entity'],
+                        ],
+                        'Vehicle' => $vehicleExport['vehicle'],
+                        'Loadout' => $vehicleExport['loadout'],
+                        'ScVehicle' => $vehicleExport['formatted'],
+                    ], JSON_THROW_ON_ERROR);
+
                     if (! $this->writeJsonFile($filePathRaw, $jsonRaw, $io)) {
                         $io->warning(sprintf('Skipping vehicle %s due to write failure', $fileName));
                         $io->progressAdvance();
@@ -139,9 +141,9 @@ class LoadVehicles extends AbstractDataCommand
             yield [
                 'className' => $vehicle->entity->getClassName(),
                 'formatted' => new Ship($vehicle)->toArray(),
-                'entity' => $vehicle->getVehicleEntityArray(),
-                'vehicle' => $vehicle->getVehicleArray(),
-                'loadout' => $vehicle->loadout,
+                'entity' => $this->withRaw ? $vehicle->getVehicleEntityArray() : [],
+                'vehicle' => $this->withRaw ? $vehicle->getVehicleArray() : null,
+                'loadout' => $this->withRaw ? $vehicle->loadout : [],
             ];
         }
     }

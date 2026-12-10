@@ -20,6 +20,8 @@ final class VehicleService extends BaseService
 {
     private array $vehicles;
 
+    private ?LoadoutBuilder $loadoutBuilder = null;
+
     /**
      * LRU document cache keyed by file path or composite key.
      *
@@ -181,11 +183,12 @@ final class VehicleService extends BaseService
 
         $loadout = [];
         if ($manualLoadout) {
-            $loadoutBuilder = new LoadoutBuilder(
+            $this->loadoutBuilder ??= new LoadoutBuilder(
                 ServiceFactory::getItemService(),
                 new ItemClassifierService
             );
-            $loadout = $loadoutBuilder->build($manualLoadout);
+
+            $loadout = $this->loadoutBuilder->build($manualLoadout);
         }
 
         $vehicle->initXPath();
