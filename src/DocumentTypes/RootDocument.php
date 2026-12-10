@@ -8,7 +8,6 @@ use DOMDocument;
 use DOMElement;
 use DOMNode;
 use JsonException;
-use Octfx\ScDataDumper\ElementDefinitionFactory;
 use Octfx\ScDataDumper\Helper\Element;
 use Octfx\ScDataDumper\Helper\XmlAccess;
 use Octfx\ScDataDumper\Loader\ElementLoader;
@@ -279,26 +278,32 @@ abstract class RootDocument extends DOMDocument
 
     protected function toArrayRecursive(DOMElement|Element $element): array
     {
-        if (! $element instanceof Element) {
-            $element = new Element($element);
+        $node = $element instanceof Element ? $element->getNode() : $element;
+
+        if (! $node instanceof DOMElement) {
+            return [];
         }
 
-        $data = $element->attributesToArray();
+        $data = $node->hasAttributes() ? ($element instanceof Element ? $element : new Element($node))->attributesToArray() : [];
+        $first = $node->firstElementChild;
 
-        if ($element->childNodes->length > 0) {
-            $childNameCounts = [];
+        if ($first !== null && $first->nextElementSibling === null) {
+            $data[$first->nodeName] = $this->toArrayRecursive($first);
+        } elseif ($first !== null) {
+            $counts = [];
 
-            foreach ($element->childNodes as $node) {
-                if ($node->nodeType === XML_ELEMENT_NODE) {
-                    $childNameCounts[$node->nodeName] = ($childNameCounts[$node->nodeName] ?? 0) + 1;
-                }
+            for ($child = $first; $child !== null; $child = $child->nextElementSibling) {
+                $name = $child->nodeName;
+                $counts[$name] = ($counts[$name] ?? 0) + 1;
             }
 
-            foreach ($element->children() as $child) {
-                if ($childNameCounts[$child->nodeName] > 1) {
+            for ($child = $first; $child !== null; $child = $child->nextElementSibling) {
+                $name = $child->nodeName;
+
+                if ($counts[$name] > 1) {
                     $data[] = $this->toArrayRecursive($child);
                 } else {
-                    $data[$child->nodeName] = $this->toArrayRecursive($child);
+                    $data[$name] = $this->toArrayRecursive($child);
                 }
             }
         }
@@ -325,10 +330,10 @@ abstract class RootDocument extends DOMDocument
 
     private function initializeLoadedDocument(): void
     {
+        $this->domXPath = null;
+
         if ($this->referenceHydrationEnabled) {
             ElementLoader::load($this);
         }
-
-        $this->initXPath();
     }
 }
