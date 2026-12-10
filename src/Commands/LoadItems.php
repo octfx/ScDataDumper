@@ -7,6 +7,7 @@ namespace Octfx\ScDataDumper\Commands;
 use JsonException;
 use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\Formats\ScUnpacked\Item;
+use Octfx\ScDataDumper\Loader\ElementLoader;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use RuntimeException;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -105,7 +106,7 @@ class LoadItems extends AbstractDataCommand
             }
 
             try {
-                $rawEntity = $this->buildRawEntity($itemExport['item'], $stdItem['type'] ?? null);
+                $rawEntity = $this->buildRawEntity($itemExport['item'], $stdItem['type'] ?? null, $itemExport['ownsDocument'] ?? false);
                 $json = json_encode([
                     'Raw' => [
                         'Entity' => [
@@ -163,7 +164,7 @@ class LoadItems extends AbstractDataCommand
     {
         $avoids = $this->buildTypeFilterAvoidList($typeFilter);
 
-        foreach (ServiceFactory::getItemService()->iterator() as $item) {
+        foreach (ServiceFactory::getItemService()->iterateUncached() as $item) {
             $attach = $item->getAttachDef();
             $type = $item->getAttachType();
 
@@ -180,6 +181,7 @@ class LoadItems extends AbstractDataCommand
                 'className' => $item->getClassName(),
                 'formatted' => new Item($item)->toArray(),
                 'item' => $item,
+                'ownsDocument' => true,
             ];
         }
     }
@@ -266,13 +268,20 @@ class LoadItems extends AbstractDataCommand
      *
      * @return array<string, mixed>
      */
-    private function buildRawEntity(object $item, ?string $type = null): array
+    private function buildRawEntity(object $item, ?string $type, bool $ownsDocument): array
     {
         if ($type === 'NOITEM_Vehicle') {
             return $item->toArray();
         }
 
         if ($item instanceof EntityClassDefinition) {
+            if ($ownsDocument && $item->doctype === null && ! $item->isReferenceHydrationEnabled()) {
+                $item->setReferenceHydrationEnabled(true);
+                ElementLoader::load($item);
+
+                return $item->toArray();
+            }
+
             $hydrated = EntityClassDefinition::fromNode($item->documentElement, true);
 
             if ($hydrated instanceof EntityClassDefinition) {

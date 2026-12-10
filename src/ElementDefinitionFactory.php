@@ -51,7 +51,6 @@ class ElementDefinitionFactory
     public function getElementDefinition(DOMNode $element): ?Element
     {
         $path = $element->parentNode instanceof DOMElement ? null : $element->getNodePath();
-        $name = $element->nodeName;
 
         if ($path) {
             $parts = explode('/', ltrim($path, '/'));
@@ -76,19 +75,23 @@ class ElementDefinitionFactory
             }
         }
 
-        if (! isset($this->definitions[$name])) {
-            return null;
-        }
+        return $this->getNamedDefinition($element);
+    }
 
-        return new $this->definitions[$element->nodeName]($element);
+    public function getNamedDefinition(DOMNode $element): ?Element
+    {
+        $class = $this->definitions[$element->nodeName] ?? null;
+
+        return $class === null ? null : new $class($element);
     }
 
     public static function getDefinition(DOMNode $element): ?Element
     {
-        if (static::$instance === null) {
-            static::$instance = new ElementDefinitionFactory;
-        }
+        return self::getInstance()->getElementDefinition($element);
+    }
 
-        return static::$instance->getElementDefinition($element);
+    public static function getInstance(): self
+    {
+        return self::$instance ??= new self;
     }
 }
