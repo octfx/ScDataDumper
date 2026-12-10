@@ -130,6 +130,21 @@ class XmlAccessTraitTest extends ScDataTestCase
         $this->assertEquals('2', $absoluteChild->getAttribute('id'), 'Absolute element should expose correct attribute value');
     }
 
+    public function test_self_attribute_queries_keep_context_and_defaults(): void
+    {
+        $document = new TestRootDocument;
+
+        $document->loadXML('<root id="3"><child id="007"/><child id="8"/></root>');
+
+        $child = $document->get("child[@id='007']");
+
+        self::assertSame(3.0, $document->get('@id'));
+        self::assertSame(7.0, $child->get('./@id'));
+        self::assertSame('missing', $child->get('@absent', 'missing'));
+        self::assertSame('child', $child->get('')->nodeName);
+        self::assertSame(8.0, $document->get("child[@id='8']/@id"));
+    }
+
     public function test_get_with_predicate_and_slash_attribute(): void
     {
         $domDocument = new DOMDocument;

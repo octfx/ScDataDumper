@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper;
 
+use DOMElement;
 use DOMNode;
 use Octfx\ScDataDumper\Helper\Element;
 use RecursiveDirectoryIterator;
@@ -49,7 +50,7 @@ class ElementDefinitionFactory
 
     public function getElementDefinition(DOMNode $element): ?Element
     {
-        $path = $element->getNodePath();
+        $path = $element->parentNode instanceof DOMElement ? null : $element->getNodePath();
         $name = $element->nodeName;
 
         if ($path) {

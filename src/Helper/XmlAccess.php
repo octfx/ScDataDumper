@@ -13,56 +13,52 @@ trait XmlAccess
 
     public function get(string $xPath, $default = null, bool $raw = false): mixed
     {
-        if ($this->domXPath === null) {
-            $this->initXPath();
-        }
-
         [$query, $attribute] = $this->splitXPathAttribute($xPath);
 
-        $document = $this->getDomDocument();
-        $contextNode = $this instanceof Element
-            ? $this->getNode()
-            : ($document->documentElement ?? $document);
-
-        if ($query === '') {
-            $query = '.';
+        if ($this instanceof Element) {
+            $node = $this->getNode();
+        } else {
+            $document = $this->getDomDocument();
+            $node = $document->documentElement ?? $document;
         }
 
-        $nodes = $this->domXPath->query($query, $contextNode);
-
-        if ($nodes !== false && $nodes->length > 0) {
-            $node = $nodes->item(0);
-
-            if ($attribute) {
-                $attribute = $node?->attributes?->getNamedItem($attribute)?->nodeValue;
-
-                if ($attribute === null) {
-                    return $default;
-                }
-
-                if (is_numeric($attribute)) {
-                    return (float) $attribute;
-                }
-
-                if (! $raw && str_starts_with($attribute, '@')) {
-                    try {
-                        if (ServiceFactory::isInitialized()) {
-                            return ServiceFactory::getLocalizationService()->translateValue($attribute)
-                                ?? $default;
-                        }
-                    } catch (\Throwable) {
-                    }
-
-                    return $attribute;
-                }
-
-                return $attribute;
+        if ($query !== '' && $query !== '.') {
+            if ($this->domXPath === null) {
+                $this->initXPath();
             }
 
-            return $node ? new Element($node) : $default;
+            $nodes = $this->domXPath->query($query, $node);
+            $node = $nodes === false ? null : $nodes->item(0);
         }
 
-        return $default;
+        if ($node === null) {
+            return $default;
+        }
+
+        if (! $attribute) {
+            return new Element($node);
+        }
+
+        $value = $node->attributes?->getNamedItem($attribute)?->nodeValue;
+
+        if ($value === null) {
+            return $default;
+        }
+
+        if (is_numeric($value)) {
+            return (float) $value;
+        }
+
+        if (! $raw && str_starts_with($value, '@')) {
+            try {
+                if (ServiceFactory::isInitialized()) {
+                    return ServiceFactory::getLocalizationService()->translateValue($value) ?? $default;
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        return $value;
     }
 
     /**
@@ -147,22 +143,26 @@ trait XmlAccess
      */
     private function splitXPathAttribute(string $xPath): array
     {
-        $depth = 0;
-        $attributePos = -1;
+        $attributePos = strrpos($xPath, '@');
 
-        for ($i = 0, $length = strlen($xPath); $i < $length; $i++) {
-            $char = $xPath[$i];
+        if ($attributePos !== false && str_contains($xPath, '[')) {
+            $depth = 0;
+            $attributePos = false;
 
-            if ($char === '[') {
-                $depth++;
-            } elseif ($char === ']') {
-                $depth = max(0, $depth - 1);
-            } elseif ($char === '@' && $depth === 0) {
-                $attributePos = $i;
+            for ($i = 0, $length = strlen($xPath); $i < $length; $i++) {
+                $char = $xPath[$i];
+
+                if ($char === '[') {
+                    $depth++;
+                } elseif ($char === ']') {
+                    $depth = max(0, $depth - 1);
+                } elseif ($char === '@' && $depth === 0) {
+                    $attributePos = $i;
+                }
             }
         }
 
-        if ($attributePos === -1) {
+        if ($attributePos === false) {
             return [$xPath, null];
         }
 

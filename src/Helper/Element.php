@@ -22,7 +22,9 @@ class Element
 
     private static ?WeakMap $xPathCache = null;
 
-    public function __construct(protected readonly DOMNode $node)
+    public function __construct(protected readonly DOMNode $node) {}
+
+    public function initXPath(): void
     {
         $doc = $this->getDomDocument();
 
