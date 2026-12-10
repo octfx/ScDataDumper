@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Octfx\ScDataDumper\Commands;
 
+use Octfx\ScDataDumper\Services\Resource\CommodityEntityTags;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -39,6 +40,8 @@ class LoadData extends Command
             return Command::FAILURE;
         }
 
+        $commodityEntityTags = new CommodityEntityTags;
+
         foreach ($this->subcommands() as $definition) {
             $io->section($definition['label']);
 
@@ -46,7 +49,8 @@ class LoadData extends Command
                 $application,
                 $output,
                 $definition['name'],
-                $this->buildSubcommandArguments($definition['name'], $definition['options'], $scDataPath, $jsonOutPath, $overwrite, $scUnpackedFormat)
+                $this->buildSubcommandArguments($definition['name'], $definition['options'], $scDataPath, $jsonOutPath, $overwrite, $scUnpackedFormat),
+                $commodityEntityTags,
             );
 
             if ($result !== Command::SUCCESS) {
@@ -141,10 +145,21 @@ class LoadData extends Command
         OutputInterface $output,
         string $name,
         array $arguments,
+        CommodityEntityTags $commodityEntityTags,
     ): int {
         $command = $application->find($name);
         $commandInput = new ArrayInput($arguments);
         $commandInput->setInteractive(false);
+
+        if ($command instanceof LoadResources || $command instanceof LoadCommodityTradeLocations) {
+            $command->useCommodityEntityTags($commodityEntityTags);
+
+            try {
+                return $command->run($commandInput, $output);
+            } finally {
+                $command->useCommodityEntityTags(null);
+            }
+        }
 
         return $command->run($commandInput, $output);
     }

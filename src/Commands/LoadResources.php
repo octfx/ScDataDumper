@@ -15,6 +15,7 @@ use Octfx\ScDataDumper\DocumentTypes\Harvestable\SubHarvestableSlot;
 use Octfx\ScDataDumper\DocumentTypes\Harvestable\TaggedSubHarvestableConfig;
 use Octfx\ScDataDumper\Formats\ScUnpacked\ResourceLocation as ResourceLocationFormat;
 use Octfx\ScDataDumper\Services\Resource\CaveHarvestableResolver;
+use Octfx\ScDataDumper\Services\Resource\CommodityEntityTags;
 use Octfx\ScDataDumper\Services\Resource\HarvestableProviderStarmapResolver;
 use Octfx\ScDataDumper\Services\Resource\QualityRangeResolver;
 use Octfx\ScDataDumper\Services\Resource\ResourceIndexBuilder;
@@ -51,6 +52,13 @@ final class LoadResources extends AbstractDataCommand
         'parts',
         'tier',
     ];
+
+    private ?CommodityEntityTags $commodityEntityTags = null;
+
+    public function useCommodityEntityTags(?CommodityEntityTags $tags): void
+    {
+        $this->commodityEntityTags = $tags;
+    }
 
     /**
      * @throws ExceptionInterface|JsonException
@@ -144,8 +152,13 @@ final class LoadResources extends AbstractDataCommand
         $io->progressStart(ServiceFactory::getItemService()->count() + $providerCount + $caveConfigCount);
 
         [$providerEntries, $providerTargets, $providerPresets] = $this->collectProviderData($entryBuilder);
+        $entities = ServiceFactory::getItemService()->iterator();
 
-        foreach (ServiceFactory::getItemService()->iterator() as $item) {
+        if ($this->commodityEntityTags !== null) {
+            $entities = $this->commodityEntityTags->collectWhileIterating($entities);
+        }
+
+        foreach ($entities as $item) {
             $presetResult = is_array($providerPresets[$item->getUuid()] ?? null) ? $providerPresets[$item->getUuid()] : null;
             $presetData = $presetResult['preset'] ?? null;
             $presetParts = $presetResult['parts'] ?? null;
