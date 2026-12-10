@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Octfx\ScDataDumper\Commands;
 
 use JsonException;
+use Octfx\ScDataDumper\Services\Resource\CommodityEntityTags;
 use Octfx\ScDataDumper\Services\Resource\CommodityTradeLocationResolver;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 use RuntimeException;
@@ -23,6 +24,13 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 )]
 class LoadCommodityTradeLocations extends AbstractDataCommand
 {
+    private ?CommodityEntityTags $commodityEntityTags = null;
+
+    public function useCommodityEntityTags(?CommodityEntityTags $tags): void
+    {
+        $this->commodityEntityTags = $tags;
+    }
+
     /**
      * @throws JsonException
      */
@@ -52,7 +60,7 @@ class LoadCommodityTradeLocations extends AbstractDataCommand
 
         $resolver = $this->withLazyReferenceHydration(
             [ServiceFactory::getFoundryLookupService()],
-            static fn (): CommodityTradeLocationResolver => new CommodityTradeLocationResolver
+            fn (): CommodityTradeLocationResolver => new CommodityTradeLocationResolver($this->commodityEntityTags)
         );
 
         $results = $resolver->resolveAll();

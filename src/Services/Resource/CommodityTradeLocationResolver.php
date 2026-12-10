@@ -7,7 +7,6 @@ namespace Octfx\ScDataDumper\Services\Resource;
 use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\DocumentTypes\MissionLocationTemplate;
 use Octfx\ScDataDumper\DocumentTypes\ResourceType;
-use Octfx\ScDataDumper\Services\FoundryLookupService;
 use Octfx\ScDataDumper\Services\ServiceFactory;
 
 final class CommodityTradeLocationResolver
@@ -37,9 +36,9 @@ final class CommodityTradeLocationResolver
      */
     private array $resolvedStarmapUuids = [];
 
-    public function __construct()
+    public function __construct(?CommodityEntityTags $commodityEntityTags = null)
     {
-        $this->buildCommodityTagIndex();
+        $this->buildCommodityTagIndex($commodityEntityTags ?? new CommodityEntityTags);
         $this->buildTradeLocationIndex();
         $this->resolveStarmapLinks();
     }
@@ -117,52 +116,26 @@ final class CommodityTradeLocationResolver
         return $results;
     }
 
-    private function buildCommodityTagIndex(): void
+    private function buildCommodityTagIndex(CommodityEntityTags $commodityEntityTags): void
     {
         $lookup = ServiceFactory::getFoundryLookupService();
-
-        $entityIndex = $this->buildCommodityEntityIndex($lookup);
+        $tagsByClass = $commodityEntityTags->resolve(
+            $lookup->getDocumentType('EntityClassDefinition', EntityClassDefinition::class)
+        );
 
         foreach ($lookup->getDocumentType('ResourceType', ResourceType::class) as $resourceType) {
             $rtClassName = $resourceType->getClassName();
             $normalizedKey = $this->normalizeResourceTypeKey($rtClassName);
+            $tagUuids = $tagsByClass[$normalizedKey] ?? [];
 
-            $entity = $entityIndex[$normalizedKey] ?? null;
-            if ($entity === null) {
-                continue;
-            }
-
-            $tagUuids = $entity->getEntityTagReferences();
             if ($tagUuids === []) {
                 continue;
             }
 
-            $this->commodityTagsByNormalizedKey[$normalizedKey] = array_map('strtolower', $tagUuids);
+            $this->commodityTagsByNormalizedKey[$normalizedKey] = $tagUuids;
             $this->uuidByNormalizedKey[$normalizedKey] = $resourceType->getUuid();
             $this->classNameByNormalizedKey[$normalizedKey] = $rtClassName;
         }
-    }
-
-    /**
-     * @return array<string, EntityClassDefinition>
-     */
-    private function buildCommodityEntityIndex(FoundryLookupService $lookup): array
-    {
-        $index = [];
-
-        foreach ($lookup->getDocumentType('EntityClassDefinition', EntityClassDefinition::class) as $entity) {
-            $path = strtolower($entity->getPath());
-            if (! str_contains($path, 'commodit')) {
-                continue;
-            }
-
-            $className = strtolower($entity->getClassName());
-            if ($className !== '' && ! isset($index[$className])) {
-                $index[$className] = $entity;
-            }
-        }
-
-        return $index;
     }
 
     private function buildTradeLocationIndex(): void
