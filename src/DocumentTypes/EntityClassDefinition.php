@@ -31,6 +31,39 @@ class EntityClassDefinition extends RootDocument
         return $this->hasIntegratedSeat() && $this->get(self::ENABLED_ALIGNMENT_SLOTS."OperatorSeatAlignmentSlot[@available='1' and @canPlayerUse='1']") !== null;
     }
 
+    public function providesSeatEntrance(string $hardpoint): bool
+    {
+        $interactable = $this->get('Components/SEntityInteractableParams/Interactable[count(SharedInteractions/*) = 2 and count(SharedInteractions/SSharedInteractionParams[@available="1"]) = 2]');
+
+        if ($interactable === null) {
+            return false;
+        }
+
+        $names = $interactable->getAll('SharedInteractions/SSharedInteractionParams@Name');
+        $interactions = $interactable->getAll('InteractionPoints/SInteractionPointParams/Interactions/SInteractionParams/Interaction@value');
+        $pointer = '/\ASSharedInteractionParams\[([0-9a-fA-F]{4,8})\]\z/';
+
+        foreach ($this->getAll('Components/SCItemSeatAccessParams/entrances/SCSeatAccessEntranceInteractionParams') as $entrance) {
+            $name = (string) $entrance->get('@name');
+
+            if (! str_ends_with($name, 'Entrance') || $entrance->get('seatConnection/seatItemPort/SCSeatItemPort@itemPortName') !== $hardpoint) {
+                continue;
+            }
+
+            $prefix = substr($name, 0, -strlen('Entrance'));
+            $enter = (string) $entrance->get('enterState/SCSeatAccessEntranceInteractionStateParams[attachment/SCSeatActorAttachmentParams[@type="Seat" and @stance="Seated"]]/interaction@value');
+            $exit = (string) $entrance->get('exitState/SCSeatAccessEntranceInteractionStateParams/interaction@value');
+
+            if ($names === [$prefix.'Enter', $prefix.'Exit'] && in_array($enter, $interactions, true)
+                && preg_match($pointer, $enter, $first) === 1 && preg_match($pointer, $exit, $last) === 1
+                && hexdec($first[1]) + 1 === hexdec($last[1])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function requiresRemoteTurretView(): bool
     {
         return (string) $this->get('Components/SCItemTurretParams/remoteTurret/SCItemTurretRemoteParams@turretOnlyUsableInRemoteCamera') === '1';

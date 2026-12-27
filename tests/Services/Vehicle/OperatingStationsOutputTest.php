@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Octfx\ScDataDumper\Tests\Services\Vehicle;
 
 use Octfx\ScDataDumper\DocumentTypes\Vehicle;
+use Octfx\ScDataDumper\DocumentTypes\VehicleDefinition;
+use Octfx\ScDataDumper\Formats\ScUnpacked\Ship;
+use Octfx\ScDataDumper\Helper\VehicleWrapper;
 use Octfx\ScDataDumper\Services\Vehicle\MountingPositionBuilder;
 use Octfx\ScDataDumper\Services\Vehicle\OperatingStationResolver;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 
 final class OperatingStationsOutputTest extends ScDataTestCase
 {
@@ -715,6 +719,192 @@ final class OperatingStationsOutputTest extends ScDataTestCase
         }
     }
 
+    public function test_ballista_5_0_rear_missile_turret_publishes_the_gunner_station(): void
+    {
+        [$parts, $loadout] = $this->ballistaRearTurret();
+        $expected = [['Kind' => 'Crew', 'SeatPortId' => 'loadout.0', 'Name' => 'Gunner seat']];
+
+        $nominalWeaponController = str_replace('<Type type="MissileController"/>', '<Type type="WeaponController"/>', $parts);
+        $withoutWeaponMembership = str_replace('itemType="WeaponController"', 'itemType="Display"', $parts);
+
+        foreach ([$parts, $nominalWeaponController, $withoutWeaponMembership] as $xml) {
+            $position = $this->positions($xml, $loadout, false)[0];
+
+            self::assertSame('hardpoint_remote_turret', $position['HardpointName']);
+            self::assertSame('loadout.2', $position['PortId']);
+            self::assertTrue($position['Occupied']);
+            self::assertSame($expected, $position['OperatingStations'] ?? []);
+        }
+    }
+
+    #[TestWith(['hardpoint_seat_gunner', true], 'matching entrance')]
+    #[TestWith(['hardpoint_seat_driver', false], 'entrance to another seat')]
+    #[TestWith(['hardpoint_seat_gunner', false, 'SSharedInteractionParams[FFFF]'], 'invalid interaction reference')]
+    public function test_ballista_5_0_ship_json_requires_a_matching_seat_entrance(string $hardpoint, bool $matches, string $interaction = 'SSharedInteractionParams[0242]'): void
+    {
+        [$parts, $loadout] = $this->ballistaRearTurret($hardpoint, $interaction);
+        $position = $this->ballistaShipJson($parts, $loadout)['MountingPositions'][0];
+
+        self::assertSame('hardpoint_remote_turret', $position['HardpointName']);
+
+        if ($matches) {
+            self::assertSame([
+                ['Kind' => 'Crew', 'SeatPortId' => 'loadout.0', 'Name' => 'Gunner seat'],
+            ], $position['OperatingStations']);
+        } else {
+            self::assertArrayNotHasKey('OperatingStations', $position);
+        }
+
+        array_pop($loadout);
+
+        self::assertArrayNotHasKey('OperatingStations', $this->ballistaShipJson($parts, $loadout)['MountingPositions'][0]);
+    }
+
+    public function test_ballista_5_0_rear_missile_turret_rejects_incomplete_or_competing_claims(): void
+    {
+        [$parts, $loadout] = $this->ballistaRearTurret();
+        $seat = substr($parts, 0, strpos($parts, '</Part>') + 7);
+        $controller = substr($parts, strlen($seat), strpos($parts, '<Part name="hardpoint_remote_turret"') - strlen($seat));
+        $rival = '<Part name="rival"><ItemPort><ControllerDef><UserDef><PriorityGroups><PriorityGroup itemType="MissileController" defaultPriority="10"/></PriorityGroups></UserDef></ControllerDef></ItemPort></Part>';
+        $noLauncher = $emptyRack = $wrongMissile = $loadout[2];
+        $noLauncher['Loadout'] = $loadout[2]['Loadout'][0]['Loadout'];
+
+        unset($emptyRack['Loadout'][0]['Loadout']);
+
+        $wrongMissile['Loadout'][0]['Loadout'][0]['Type'] = 'Missile.Missile';
+        $otherController = array_replace($loadout[1], ['Type' => 'CommsController.UNDEFINED']);
+
+        foreach ([
+            'empty rack' => [$parts, [$loadout[0], $loadout[1], $emptyRack]],
+            'no launcher' => [$parts, [$loadout[0], $loadout[1], $noLauncher]],
+            'wrong missile subtype' => [$parts, [$loadout[0], $loadout[1], $wrongMissile]],
+            'wrong installed controller' => [$parts, [$loadout[0], $otherController, $loadout[2]]],
+            'unresolved controller' => [$parts, [$loadout[0], array_replace($loadout[1], ['UUID' => null]), $loadout[2]]],
+            'unresolved seat' => [$parts, [array_replace($loadout[0], ['UUID' => null]), $loadout[1], $loadout[2]]],
+            'orphan controller' => [$parts, [...$loadout, self::entry('orphan', 'MissileController.UNDEFINED')]],
+            'wrong mount tag' => [str_replace('controllableTags="rear_remote_turret"/>', 'controllableTags="other"/>', $parts), $loadout],
+            'wrong controller tag' => [str_replace('controllableTags="rear_remote_turret"><UsableDef>', 'controllableTags="other"><UsableDef>', $parts), $loadout],
+            'aim only' => [str_replace('itemType="GroundVehicleMissile"', 'itemType="Display"', $parts), $loadout],
+            'ambiguous action grant' => [str_replace('itemType="GroundVehicleMissile"', 'itemType="GroundVehicleMissile" maxTargets="2"', $parts), $loadout],
+            'missing launcher grant' => [str_replace('itemType="GroundVehicleMissileLauncher"', 'itemType="Display"', $parts), $loadout],
+            'no missile membership' => [str_replace('itemType="MissileController"', 'itemType="Display"', $parts), $loadout],
+            'numeric missile membership' => [str_replace('value="exclusive_control"', 'value="10"', $seat).substr($parts, strlen($seat)), $loadout],
+            'competing exclusive holder' => [$parts.str_replace('hardpoint_seat_gunner', 'rival', $seat), [...$loadout, self::entry('rival', 'Seat.Operator')]],
+            'competing numeric holder' => [$parts.$rival, [...$loadout, self::entry('rival', 'Seat.Operator')]],
+            'competing non-seat holder' => [$parts.$rival, [...$loadout, self::entry('rival', 'SeatAccess.UNDEFINED')]],
+            'competing missile controller' => [$parts.str_replace('hardpoint_controller_weapon_gunner', 'rival', $controller), [...$loadout, array_replace($loadout[1], ['HardpointName' => 'rival'])]],
+        ] as $case => [$xml, $entries]) {
+            self::assertArrayNotHasKey('OperatingStations', $this->positions($xml, $entries, false)[0], $case);
+        }
+    }
+
+    public function test_ballista_4_10_rear_missile_turret_keeps_the_gunner_station(): void
+    {
+        [, $loadout] = $this->ballistaRearTurret();
+        $parts = '<Part name="hardpoint_seat_gunner"><ItemPort><ControllerDef controllableTags="coPilotSeat"><UserDef><PriorityGroups>
+                <PriorityGroup itemType="WeaponController" defaultPriority="no_control"><tags tag="remote_torpedo_turret"><Priority value="exclusive_control"/></tags></PriorityGroup>
+                <PriorityGroup itemType="MissileController"/>
+            </PriorityGroups></UserDef></ControllerDef></ItemPort></Part>
+            <Part name="hardpoint_controller_weapon_gunner"><ItemPort><ControllerDef controllableTags="remote_torpedo_turret"><UsableDef><PriorityGroups>
+                <PriorityGroup itemType="Turret" defaultPriority="no_control"><tags tag="remote_torpedo_turret"><Priority value="15"/></tags></PriorityGroup>
+            </PriorityGroups></UsableDef></ControllerDef></ItemPort></Part>
+            <Part name="hardpoint_controller_missile_gunner"><ItemPort><ControllerDef controllableTags="remote_torpedo_turret"><UsableDef><PriorityGroups>
+                <PriorityGroup itemType="MissileLauncher"/><PriorityGroup itemType="Missile"/><PriorityGroup itemType="GroundVehicleMissileLauncher"/><PriorityGroup itemType="GroundVehicleMissile"/>
+            </PriorityGroups></UsableDef></ControllerDef></ItemPort></Part>
+            <Part name="hardpoint_torpedo_turret"><ItemPort defaultWeaponGroup="1"><ControllerDef controllableTags="remote_torpedo_turret"/></ItemPort></Part>';
+        $loadout[1]['Type'] = 'WeaponController.UNDEFINED';
+        $loadout[2]['HardpointName'] = 'hardpoint_torpedo_turret';
+        $loadout[] = self::entry('hardpoint_controller_missile_gunner', 'MissileController.UNDEFINED');
+
+        $position = $this->positions($parts, $loadout, false)[0];
+
+        self::assertSame('hardpoint_torpedo_turret', $position['HardpointName']);
+        self::assertSame([['Kind' => 'Crew', 'SeatPortId' => 'loadout.0', 'Name' => 'Gunner seat']], $position['OperatingStations'] ?? []);
+    }
+
+    private function ballistaShipJson(string $parts, array $loadout): array
+    {
+        $this->initializeMinimalItemServices();
+
+        $vehicle = new Vehicle;
+        $entity = new VehicleDefinition;
+        $ports = [];
+        $entries = [];
+
+        $vehicle->loadXML('<Vehicle.Ballista><Parts>'.$parts.'</Parts></Vehicle.Ballista>');
+        $entity->loadXML('<VehicleDefinition.Ballista><Components><SAttachableComponentParams><AttachDef Type="Vehicle"><Localization Name="Ballista" Description="Test vehicle." /></AttachDef></SAttachableComponentParams></Components></VehicleDefinition.Ballista>');
+
+        foreach ($loadout as $i => $entry) {
+            $port = $this->identifySourcePort($entry, "loadout.$i", $ports);
+            $entries[] = ['portName' => $entry['HardpointName'], 'classReference' => $entry['UUID'], 'Item' => $port['InstalledItem']];
+        }
+
+        return json_decode(new Ship(new VehicleWrapper($vehicle, $entity, $entries))->toJson(), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    private function ballistaRearTurret(?string $seatEntrance = null, string $interaction = 'SSharedInteractionParams[0242]'): array
+    {
+        $group = static fn (string $type): string => '<PriorityGroup itemType="'.$type.'" defaultPriority="no_control"><tags tag="rear_remote_turret"><Priority value="exclusive_control"/></tags></PriorityGroup>';
+        $parts = '<Part name="hardpoint_seat_gunner"><ItemPort><ControllerDef controllableTags="coPilotSeat"><UserDef><PriorityGroups>'
+            .$group('MissileController').$group('WeaponController').'</PriorityGroups></UserDef></ControllerDef></ItemPort></Part>
+            <Part name="hardpoint_controller_weapon_gunner"><ItemPort><Types><Type type="MissileController"/></Types><ControllerDef controllableTags="rear_remote_turret"><UsableDef><PriorityGroups>'
+            .implode('', array_map($group, ['Turret', 'MissileLauncher', 'Missile', 'GroundVehicleMissileLauncher', 'GroundVehicleMissile']))
+            .'</PriorityGroups></UsableDef></ControllerDef></ItemPort></Part>
+            <Part name="hardpoint_remote_turret"><ItemPort><ControllerDef controllableTags="rear_remote_turret"/></ItemPort></Part>';
+        $seat = '35c36c48-24eb-46f2-8430-3879150704bc';
+        $controller = '4750556e-1afc-45be-86f7-f7adbc1fb7aa';
+        $turret = '8fafec28-467a-4672-a455-5b68997e9d86';
+        $rack = '00000000-0000-4000-8000-000000000001';
+        $missile = '00000000-0000-4000-8000-000000000002';
+        $paths = [$seat => $this->writeFile('gunner.xml', self::seatRecord($seat, $seatEntrance === null))];
+        $extra = [];
+
+        foreach ([$controller, $turret, $rack, $missile] as $uuid) {
+            $paths[$uuid] = $this->writeFile($uuid.'.xml', self::itemRecord($uuid));
+        }
+
+        if ($seatEntrance !== null) {
+            $access = '0252385f-3f85-401d-ac94-521ec902a169';
+            $paths[$access] = $this->writeFile('seat-access.xml', <<<XML
+                <EntityClassDefinition.SeatAccess __ref="$access"><Components>
+                    <SEntityInteractableParams><Interactable>
+                        <SharedInteractions>
+                            <SSharedInteractionParams Name="CoPilotEnter" available="1" />
+                            <SSharedInteractionParams Name="CoPilotExit" available="1" />
+                        </SharedInteractions>
+                        <InteractionPoints><SInteractionPointParams><Interactions><SInteractionParams>
+                            <Interaction value="$interaction" />
+                        </SInteractionParams></Interactions></SInteractionPointParams></InteractionPoints>
+                    </Interactable></SEntityInteractableParams>
+                    <SCItemSeatAccessParams><entrances><SCSeatAccessEntranceInteractionParams name="CoPilotEntrance">
+                        <seatConnection><seatItemPort><SCSeatItemPort itemPortName="$seatEntrance" /></seatItemPort></seatConnection>
+                        <enterState><SCSeatAccessEntranceInteractionStateParams>
+                            <interaction value="$interaction" />
+                            <attachment><SCSeatActorAttachmentParams type="Seat" stance="Seated" /></attachment>
+                        </SCSeatAccessEntranceInteractionStateParams></enterState>
+                        <exitState><SCSeatAccessEntranceInteractionStateParams>
+                            <interaction value="SSharedInteractionParams[0243]" />
+                        </SCSeatAccessEntranceInteractionStateParams></exitState>
+                    </SCSeatAccessEntranceInteractionParams></entrances></SCItemSeatAccessParams>
+                </Components></EntityClassDefinition.SeatAccess>
+                XML);
+            $extra[] = self::entry('hardpoint_seat_access_support', 'SeatAccess.UNDEFINED') + ['UUID' => $access];
+        }
+
+        $this->writeCacheFiles(uuidToPathMap: $paths);
+
+        return [$parts, [
+            self::entry('hardpoint_seat_gunner', 'Seat.UNDEFINED') + ['UUID' => $seat, 'PortDisplayName' => 'port_NameSeatPassenger'],
+            self::entry('hardpoint_controller_weapon_gunner', 'MissileController.UNDEFINED') + ['UUID' => $controller],
+            self::entry('hardpoint_remote_turret', 'Turret.MissileTurret') + ['UUID' => $turret, 'Loadout' => [
+                self::entry('hardpoint_missile_rack_S05_left', 'GroundVehicleMissileLauncher.GroundVehicleMissileRack') + ['UUID' => $rack, 'Loadout' => [
+                    self::entry('missile_01_attach', 'Missile.GroundVehicleMissile') + ['UUID' => $missile],
+                ]],
+            ]],
+            ...$extra,
+        ]];
+    }
+
     public function test_reclaimer_salvage_needs_side_specific_salvage_grant_in_addition_to_aim_chain(): void
     {
         $parts = str_replace('<PriorityGroup itemType="WeaponController" defaultPriority="no_control"><tags tag="crew">', '<PriorityGroup itemType="SalvageController" defaultPriority="no_control"><tags tag="crew"><Priority value="exclusive_control"/></tags></PriorityGroup><PriorityGroup itemType="WeaponController" defaultPriority="no_control"><tags tag="crew">', $this->chainParts());
@@ -926,9 +1116,11 @@ final class OperatingStationsOutputTest extends ScDataTestCase
             $entry['Loadout'][$i] = $child;
         }
 
-        return $sourcePortsById[$portId] = ['Types' => [$entry['Type']], 'InstalledItem' => ['stdItem' => [
-            'Type' => $entry['Type'], 'ClassName' => $entry['ClassName'] ?? '', 'Ports' => $ports,
-        ]]];
+        return $sourcePortsById[$portId] = ['PortName' => $entry['HardpointName'], 'Types' => [$entry['Type']], 'InstalledItem' => [
+            'type' => explode('.', $entry['Type'])[0], 'stdItem' => [
+                'Type' => $entry['Type'], 'ClassName' => $entry['ClassName'] ?? '', 'UUID' => $entry['UUID'] ?? null, 'Ports' => $ports,
+            ],
+        ]];
     }
 
     private function positions(string $parts, array $loadout, bool $writeCache = true): array

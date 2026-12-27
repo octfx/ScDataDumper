@@ -135,7 +135,9 @@ final class ItemRecoveryConfigurationParams extends RootDocument
             'globalBrickTimer' => (int) ($node?->get('@globalBrickTimer') ?? 0),
             'aUECperSecond' => (float) ($node?->get('@aUECperSecond') ?? 0),
             'claimCostMultiplier' => (float) ($node?->get('@claimCostMultiplier') ?? 0),
-            'defaultLoadoutCooldownMultiplier' => (float) ($node?->get('@defaultLoadoutCooldownMultiplier') ?? 0),
+            'defaultLoadoutCooldownMultiplier' => (float) ($node?->get('cooldownParams@defaultLoadoutMultiplier')
+                ?? $node?->get('@defaultLoadoutCooldownMultiplier')
+                ?? 0),
         ];
 
         return $this->economyParams;

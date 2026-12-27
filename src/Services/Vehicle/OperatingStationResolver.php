@@ -14,6 +14,7 @@ final class OperatingStationResolver
     public function resolve(?Vehicle $vehicle, array $loadout): array
     {
         $index = $this->indexBoundPorts($vehicle, $loadout);
+        $index['seatAccess'] = array_filter($loadout, fn (array $entry) => $this->typeRoot($entry) === 'seataccess');
         $stationsByPort = [];
 
         foreach ($index['ports'] as $mount) {
@@ -97,6 +98,7 @@ final class OperatingStationResolver
 
         yield $this->integratedSeatStation($mount, $index['ports'], $tag, $root);
         yield $this->taggedActionStation($mount, $index, $tag, $root);
+        yield $this->taggedGroundMissileTurretStation($mount, $index, $tag);
         yield from $this->matchingTagSeatStations($mount, $index, $tag, $root);
         yield from $this->directBindingStations($mount, $index['seats']);
         yield from $this->defaultMissileStations($mount, $index, $tag, $root);
@@ -148,6 +150,61 @@ final class OperatingStationResolver
         }
 
         return $this->station(array_values($operators)[0]);
+    }
+
+    private function taggedGroundMissileTurretStation(array $mount, array $index, string $tag): ?array
+    {
+        $entry = $mount['Entry'];
+        $controllers = $index['missileControllers'];
+
+        if (strtolower($entry['Type']) !== 'turret.missileturret' || $tag === '' || $mount['Controllers'] !== []
+            || $index['ambiguous'] || ! $index['seatsComplete']
+            || ($index['installedCounts']['missilecontroller'] ?? 0) !== count($controllers)
+            || ! $this->hasResolvableEntryRecord($entry)) {
+            return null;
+        }
+
+        if (! array_any($entry['Loadout'] ?? [], fn (array $rack) => $this->typeRoot($rack) === 'groundvehiclemissilelauncher'
+            && $this->hasResolvableEntryRecord($rack)
+            && array_any($rack['Loadout'] ?? [], fn (array $missile) => strtolower($missile['Type'] ?? '') === 'missile.groundvehiclemissile'
+                && $this->hasResolvableEntryRecord($missile)))) {
+            return null;
+        }
+
+        $claimants = array_filter($controllers, fn (array $controller) => array_any(['missile', 'groundvehiclemissile'],
+            fn (string $action) => ($controller['RemoteViewUse'][$action] ?? []) !== []
+                || (isset($controller['Usable'][$action]) && ! $this->strictlyDeniesTag($controller['Usable'][$action], $tag))));
+
+        if (count($claimants) !== 1) {
+            return null;
+        }
+
+        $controller = array_values($claimants)[0];
+
+        if (strtolower($controller['Tag']) !== $tag || ! $this->hasResolvableEntryRecord($controller['Entry'])
+            || array_any(['turret', 'groundvehiclemissilelauncher', 'groundvehiclemissile'],
+                fn (string $type) => ! $this->wellFormedExclusive($controller['Usable'][$type] ?? [], $tag))
+            || array_any(['turret', 'missilelauncher', 'missile', 'groundvehiclemissilelauncher', 'groundvehiclemissile'],
+                static fn (string $type) => ($controller['RemoteViewUse'][$type] ?? []) !== [])) {
+            return null;
+        }
+
+        $holders = array_filter($index['ports'], fn (array $port) => isset($port['User']['missilecontroller'])
+            && ! $this->strictlyDeniesTag($port['User']['missilecontroller'], $tag));
+
+        if (count($holders) !== 1) {
+            return null;
+        }
+
+        $name = array_key_first($holders);
+        $seat = $index['seats'][$name] ?? null;
+
+        if ($seat === null || ! $this->wellFormedExclusive($seat['User']['missilecontroller'], $tag)
+            || ! ($this->isHumanSeatPort($seat) || $this->hasSeparateSeatEntrance($seat, $index['seatAccess']))) {
+            return null;
+        }
+
+        return $this->station($seat);
     }
 
     /** @return list<array{Kind: string, SeatPortId: string, Name: string}> */
@@ -680,6 +737,14 @@ final class OperatingStationResolver
     private function isHumanSeatPort(array $port): bool
     {
         return ServiceFactory::getItemService()->getByReference($port['Entry']['UUID'] ?? null)?->isPlayerOperableSeat() ?? false;
+    }
+
+    private function hasSeparateSeatEntrance(array $seat, array $entrances): bool
+    {
+        $items = ServiceFactory::getItemService();
+
+        return $items->getByReference($seat['Entry']['UUID'] ?? null)?->hasIntegratedSeat()
+            && array_any($entrances, static fn (array $access) => $items->getByReference($access['UUID'] ?? null)?->providesSeatEntrance($seat['HardpointName']) ?? false);
     }
 
     private function station(array $seat): array
