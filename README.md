@@ -196,17 +196,44 @@ php cli.php load:resources <scDataPath> <jsonOutPath> [--overwrite]
 
 ### `schema:diff`
 
-Compares XML schema snapshots between two import directories or pre-built `.json` snapshot files.  
-Reports new/removed paths, cardinality changes, new/removed attributes, and cross-references against implemented DocumentTypes for possible breakages.  
-Exits with code 1 if changes are detected.
+Check for XML schema drift before releasing a new import:
 
 ```shell
-php cli.php schema:diff <old> <new> [--type TYPE] [-o|--output FILE] [-q|--quiet]
+php -d memory_limit=1G cli.php schema:diff import-4.10.3 import --output schema-diff.md
 ```
 
-- `--type` / `-t`: Filter to specific document types
-- `--output` / `-o`: Write the report to a file
-- `--quiet` / `-q`: Only show changes (skip unchanged types)
+The command reads Foundry records, legacy `Data/Game2.xml`, vehicle implementations, vehicle patches, and standalone loadouts.
+When both legacy sources contain a UUID, the split Foundry record takes precedence.
+Directories always use live XML. The command does not read or generate export caches.
+Large imports can exceed PHP's default memory limit.
+
+The report covers record additions and removals, matched record shapes, paths, cardinality in both directions, and fields on every element.
+It compares observed field presence, scalar kinds, and selected XML discriminators instead of sampling values.
+Code read hints help find affected readers. They do not determine the exit status.
+
+The comparison returns these exit codes:
+
+| Code | Meaning |
+|------|---------|
+| `0`  | The inputs are usable and the selected scope shows no drift. |
+| `1`  | The report contains changes. Review them before accepting a new baseline. |
+| `2`  | An input is invalid or incomplete, or the command cannot write the report. |
+
+An extraction error marker blocks the gate, even when both inputs contain it.
+The report still shows changes in readable records when the command encounters these markers.
+
+The command saves a complete `schema-snapshot.json` when the directory is writable and the file does not exist.
+Pass that file explicitly to compare a saved snapshot, for example `php cli.php schema:diff old/schema-snapshot.json new/`.
+The command rejects snapshots from older formats. Move them aside before capturing replacements.
+
+These options control the comparison and output:
+
+- `--type` / `-t`: Compare specific document types on both sides. A filter does not narrow saved snapshots.
+- `--output` / `-o`: Write the report outside the input directories. The command does not overwrite input snapshots.
+- `--quiet` / `-q`: Suppress console output apart from errors.
+
+The gate does not compare tuning values, arbitrary text, sibling order, archive contents, or exported JSON.
+Compare the JSON exports separately before release.
 
 ## Common options
 

@@ -207,9 +207,7 @@ final readonly class Game2ExtractorService
 
             if (
                 ! preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/i', $uuid)
-                || array_any(explode('/', $path), static fn (string $part): bool => $part === ''
-                    || rtrim($part, '. ') !== $part
-                    || preg_match('/[\x00-\x1f<>:"|?*]/', $part) === 1)
+                || ! self::isValidGroupedPath($path)
                 || $xml === ''
             ) {
                 throw new RuntimeException("Invalid record XML, __ref or __path for $reader->name in $source");
@@ -230,6 +228,13 @@ final readonly class Game2ExtractorService
         if (array_any(libxml_get_errors(), static fn (\LibXMLError $error): bool => $error->level >= LIBXML_ERR_ERROR)) {
             throw new RuntimeException("Malformed record group $source");
         }
+    }
+
+    public static function isValidGroupedPath(string $path): bool
+    {
+        return ! array_any(explode('/', $path), static fn (string $part): bool => $part === ''
+            || rtrim($part, '. ') !== $part
+            || preg_match('/[\x00-\x1f<>:"|?*]/', $part) === 1);
     }
 
     private function checkOwnership(string $dir, string $marker): void

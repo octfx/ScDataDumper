@@ -36,7 +36,7 @@ Key entry points:
 
 `generate:cache`, `load:items`, `load:vehicles`, `load:blueprints`, `load:commodities`, `load:commodity-trade-locations`, `load:contracts`, `load:factions`, `load:starmap`, `load:translations`, `load:manufacturers`, `load:tags`, `load:resources`
 
-`schema:diff` is a separate diagnostic command (compares XML schema snapshots between two import directories), not part of the export pipeline.
+[`schema:diff`](README.md#schemadiff) is a release gate for XML inputs. It does not run the export pipeline.
 
 Commands own orchestration only: prepare services, make output dirs, iterate records, write JSON. Export logic belongs in **formats and document types**.
 
