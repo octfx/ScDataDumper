@@ -418,6 +418,11 @@ final class LoadStarmapCommandTest extends ScDataTestCase
         $decoy = '<ObjectContainer><ChildObjectContainers><Child name="station.socpak" starMapRecord="31000000-0000-0000-0000-000000000004" /></ChildObjectContainers></ObjectContainer>';
 
         $this->writeSocpak($base.'Planet.socpak', 'Planet.xml', $station);
+
+        if ($caseTie && is_file($this->tempDir.'/'.$base.'planet.socpak')) {
+            self::markTestSkipped('Set TMPDIR to case-sensitive storage to test mixed-case archives.');
+        }
+
         $this->writeSocpak($base.($caseTie ? 'planet.socpak' : 'lagrangepoints/planet.socpak'), 'planet.xml', $decoy);
         self::assertSame(0, (new CommandTester(new GenerateCache))->execute(['path' => $this->tempDir]));
 
