@@ -270,6 +270,18 @@ final class ContractGeneratorRecordTest extends ScDataTestCase
         self::assertSame(self::GENERATOR_UUID, $generators[0]->getUuid());
     }
 
+    public function test_uncached_iteration_leaves_the_reference_cache_unchanged(): void
+    {
+        $service = ServiceFactory::getContractGeneratorService();
+        $cached = $service->getByReference(self::GENERATOR_UUID);
+        $streamed = $service->iterateUncached()->current();
+
+        self::assertInstanceOf(ContractGeneratorRecord::class, $streamed);
+        self::assertSame(self::GENERATOR_UUID, $streamed->getUuid());
+        self::assertNotSame($cached, $streamed);
+        self::assertSame($cached, $service->getByReference(self::GENERATOR_UUID));
+    }
+
     public function test_service_get_by_reference(): void
     {
         $service = ServiceFactory::getContractGeneratorService();

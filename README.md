@@ -60,6 +60,11 @@ This attribute is the zero-based slot in the source array, not the position in t
 Stock v5.0.5 does not write `__slot`. The `--paths` option alone does not recover the missing spawn rows.
 Use the legacy import if you need those rows and your XML does not include source slots.
 
+### FTL career board
+
+For 5.0.0, use an `unforge` build that writes the FTL career board's location exclusions as compact weak references.
+Run `unforge.cli Data/Game2.dcb` with that build to replace XML that has expanded exclusions.
+
 ## Non-Docker installation
 
 ```shell

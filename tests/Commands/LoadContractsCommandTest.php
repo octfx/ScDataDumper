@@ -1381,7 +1381,8 @@ final class LoadContractsCommandTest extends ScDataTestCase
     #[TestWith([1, null, 1], 'absent minimum')]
     #[TestWith([1, 0, 0], 'both bounds are zero')]
     #[TestWith([3, 1, 1], 'three cargo slots')]
-    public function test_generated_hauling_orders_use_effective_cargo_slots(int $slotCount, ?int $minItems, int $maxItems): void
+    #[TestWith([1, 1, 1, false], 'unnamed cargo slot')]
+    public function test_generated_hauling_orders_use_effective_cargo_slots(int $slotCount, ?int $minItems, int $maxItems, bool $namedCargo = true): void
     {
         $entryUuid = 'ee000000-0000-0000-0000-000000000041';
         $templateUuid = 'ee000000-0000-0000-0000-000000000042';
@@ -1408,13 +1409,14 @@ final class LoadContractsCommandTest extends ScDataTestCase
                     <Components><SAttachableComponentParams><AttachDef><Localization Name="{$name}" /></AttachDef></SAttachableComponentParams></Components>
                 </EntityClassDefinition.Cargo{$slot}>
                 XML);
-            $defaults .= <<<XML
+            $defaults .= $namedCargo ? <<<XML
                 <MissionProperty missionVariableName="Item{$slot}">
                     <value><MissionPropertyValue_MissionItem minItemsToFind="1" maxItemsToFind="1" /></value>
                 </MissionProperty>
-                XML;
+                XML : '';
+            $variableAttribute = $namedCargo ? ' missionVariableName="Item'.$slot.'"' : '';
             $overrides = <<<XML
-                <MissionProperty missionVariableName="Item{$slot}">
+                <MissionProperty{$variableAttribute}>
                     <value><MissionPropertyValue_MissionItem{$minAttribute} maxItemsToFind="{$maxItems}">
                         <matchConditions><DataSetMatchCondition_SpecificItemsDef><items>
                             <Reference value="{$itemUuid}" />
@@ -1566,6 +1568,100 @@ final class LoadContractsCommandTest extends ScDataTestCase
         self::assertSame('PickupLocation', $orders[0]['PickupPool']);
         self::assertSame('DropoffLocation', $orders[0]['DropoffPool']);
         self::assertSame(['MinItems' => 1, 'MaxItems' => 1, 'Items' => $resolvedCargo], $contract['ItemCounts']);
+    }
+
+    #[TestWith(['1772', true], 'Cornerstone relay')]
+    #[TestWith(['1773', false], 'unresolved item and pickup target')]
+    #[TestWith(['1772', true, 'ee000000-0000-0000-0000-000000000111'], 'multiple item candidates')]
+    public function test_collect_only_exports_the_cornerstone_relay_item_and_pickup_reference(
+        string $itemIndex,
+        bool $hasTarget,
+        ?string $otherItemUuid = null,
+    ): void {
+        $entryUuid = '76e05604-7cde-41f8-b83b-dd536671c49a';
+        $templateUuid = '239eee1d-a97d-4b9b-89c8-4d5e5fd05e73';
+        $itemUuid = '78038fd3-f147-41fd-a37e-1735c36793fc';
+        $entityUuid = '1f024f7b-4b63-4b8f-897f-eede4f062ff0';
+        $targetUuid = 'de32eadb-0836-4042-bf87-d4c815ca7c47';
+        $targetName = 'DeliveryTarget_ItemPort_2H_Pickup_PlasmaBattery';
+        $root = 'Game2/libs/foundry/records/';
+        $references = [
+            $templateUuid => $this->writeFile($root.'contracts/contracttemplates/poweron_relay_withbattery.xml', <<<XML
+                <ContractTemplate.PowerOn_Relay_WithBattery __type="ContractTemplate" __ref="{$templateUuid}">
+                    <contractProperties><MissionProperty missionVariableName="ItemToSpawn">
+                        <value><MissionPropertyValue_MissionItem minItemsToFind="1" maxItemsToFind="1" /></value>
+                    </MissionProperty></contractProperties>
+                    <objectiveTokens><ObjectiveToken debugName="Spawn Battery"><properties>
+                        <ObjectiveProperty_Referenced missionVariableName="PickupLocation"><property value="MissionProperty[887B]" /></ObjectiveProperty_Referenced>
+                        <ObjectiveProperty_Referenced extendedTextToken="Organization"><property value="MissionProperty[8879]" /></ObjectiveProperty_Referenced>
+                        <ObjectiveProperty_Referenced missionVariableName="ItemToSpawn"><property value="MissionProperty[887A]" /></ObjectiveProperty_Referenced>
+                    </properties><objectiveHandler><ObjectiveHandler_Hauling><haulingOrders>
+                        <HaulingOrder_CollectOnly minAmount="1" maxAmount="0">
+                            <pickUpLocation value="ObjectiveProperty_Referenced[1770]" />
+                            <pickUpTargetTypes><Reference value="{$targetUuid}" /></pickUpTargetTypes>
+                            <item value="ObjectiveProperty_Referenced[{$itemIndex}]" />
+                        </HaulingOrder_CollectOnly>
+                    </haulingOrders></ObjectiveHandler_Hauling></objectiveHandler></ObjectiveToken></objectiveTokens>
+                </ContractTemplate.PowerOn_Relay_WithBattery>
+                XML),
+            $itemUuid => $this->writeFile($root.'missiondata/pu_items/battery_plasmacanister.xml', <<<XML
+                <MissionItem.Battery_PlasmaCanister __type="MissionItem" __ref="{$itemUuid}" entityClass="{$entityUuid}" />
+                XML),
+            $entityUuid => $this->writeFile($root.'entities/scitem/canister_plasma_1_b.xml', <<<XML
+                <EntityClassDefinition.canister_plasma_1_b __type="EntityClassDefinition" __ref="{$entityUuid}">
+                    <Components><SAttachableComponentParams><AttachDef><Localization Name="@canister_plasma_1_a_name" /></AttachDef></SAttachableComponentParams></Components>
+                </EntityClassDefinition.canister_plasma_1_b>
+                XML),
+        ];
+
+        if ($hasTarget) {
+            $references[$targetUuid] = $this->writeFile($root.'missiondata/declarations/locationentitytypes/deliverytargets/pickup_plasmabattery.xml', <<<XML
+                <LocationEntityDeclaration.{$targetName} __type="LocationEntityDeclaration" __ref="{$targetUuid}" />
+                XML);
+        }
+
+        $otherItemReference = $otherItemUuid !== null ? '<Reference value="'.$otherItemUuid.'" />' : '';
+
+        $this->writeContractGenerator(<<<XML
+            <CareerContract id="{$entryUuid}" debugName="CB_URWG_R_Cornerstone_PowerOn-Relay_Single_M" template="{$templateUuid}">
+                <paramOverrides><propertyOverrides>
+                    <MissionProperty missionVariableName="PickupLocation" extendedTextToken="PickupLocation">
+                        <value><MissionPropertyValue_ScopedLocation /></value>
+                    </MissionProperty>
+                    <MissionProperty missionVariableName="ItemToSpawn">
+                        <value><MissionPropertyValue_MissionItem minItemsToFind="1" maxItemsToFind="1">
+                            <matchConditions><DataSetMatchCondition_SpecificItemsDef><items>
+                                <Reference value="{$itemUuid}" />{$otherItemReference}
+                            </items></DataSetMatchCondition_SpecificItemsDef></matchConditions>
+                        </MissionPropertyValue_MissionItem></value>
+                    </MissionProperty>
+                </propertyOverrides></paramOverrides>
+            </CareerContract>
+            XML, $references);
+
+        $this->writeFile('Data/Localization/english/global.ini', 'canister_plasma_1_a_name=Plasma Battery');
+        $this->loadContracts();
+
+        $contract = $this->readJsonFile('contracts/'.$entryUuid.'.json');
+        $item = ['UUID' => $entityUuid, 'Name' => 'Plasma Battery'];
+
+        self::assertSame([
+            [
+                'Kind' => 'CollectOnly',
+                ...($itemIndex === '1772' && $otherItemUuid === null ? $item : []),
+                'MinAmount' => 1,
+                'MaxAmount' => 0,
+                'MaxContainerSize' => -1,
+                'MinScu' => 0,
+                'MaxScu' => 0,
+                ...($otherItemUuid !== null ? ['Items' => [$item, ['UUID' => $otherItemUuid]]] : []),
+                'PickUpLocationRef' => 'ObjectiveProperty_Referenced[1770]',
+                'PickUpTargetTypes' => [['UUID' => $targetUuid, ...($hasTarget ? ['Name' => $targetName] : [])]],
+            ],
+        ], $contract['HaulingOrders']);
+
+        self::assertSame(['MinItems' => 1, 'MaxItems' => 1, 'Items' => [$item]], $contract['ItemCounts']);
+        self::assertSame([], $contract['LocationPools']);
     }
 
     private function exportCovalexIntroWithLocationGates(string $handlerGate, string $entryGate): array

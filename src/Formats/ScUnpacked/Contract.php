@@ -1192,10 +1192,10 @@ final class Contract extends BaseFormat
             $dropOffTargetTypes = $dropOffTargets !== []
                 ? ServiceFactory::getTagDatabaseService()->resolveUuidsToNameObjects($dropOffTargets)
                 : null;
-        } elseif ($kind === 'MissionItem') {
+        } elseif ($kind === 'MissionItem' || $kind === 'CollectOnly') {
             $resolved = $this->resolveTemplateMissionItemOrder($node, $overrides, $itemService, $lookup);
 
-            if ($resolved === []) {
+            if ($resolved === [] && $kind === 'MissionItem') {
                 return [];
             }
 
@@ -1203,6 +1203,8 @@ final class Contract extends BaseFormat
                 if (count($resolved['items']) === 1) {
                     $uuid = $resolved['items'][0]['uuid'];
                     $name = $resolved['items'][0]['name'];
+                } elseif ($kind === 'CollectOnly') {
+                    $items = $resolved['items'];
                 } else {
                     $multiItems = $resolved['items'];
                 }
@@ -1233,6 +1235,24 @@ final class Contract extends BaseFormat
         if ($dropOffTargetTypes !== null) {
             $baseOrder['drop_off_target_types'] = $dropOffTargetTypes;
             $baseOrder['delivery_order_input'] = $node->get('deliveryOrderInput@value');
+        }
+
+        if ($kind === 'CollectOnly') {
+            $baseOrder['pick_up_location_ref'] = $node->get('pickUpLocation@value');
+            $pickupTargets = [];
+
+            foreach ($node->getAll('pickUpTargetTypes/Reference@value') as $reference) {
+                if (! is_string($reference) || $reference === '') {
+                    continue;
+                }
+
+                $target = $lookup->getByReference($reference, ['/missiondata/declarations/locationentitytypes/']);
+                $pickupTargets[] = ['uuid' => $reference, 'name' => $target?->getClassName()];
+            }
+
+            if ($pickupTargets !== []) {
+                $baseOrder['pick_up_target_types'] = $pickupTargets;
+            }
         }
 
         if ($multiItems === null) {
@@ -1373,7 +1393,8 @@ final class Contract extends BaseFormat
 
         foreach ($this->getHaulingCargoReferences($properties) as $reference) {
             $slot = $properties[$reference - $baseOffset];
-            $slots[$reference] = $effective[$slot->getMissionVariableName()] ?? $slot;
+            $name = $slot->getMissionVariableName();
+            $slots[$reference] = $name === null ? $slot : ($effective[$name] ?? $slot);
         }
 
         ksort($slots);

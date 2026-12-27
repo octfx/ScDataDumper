@@ -56,6 +56,15 @@ abstract class DocumentPathService extends BaseService
         }
     }
 
+    public function iterateUncached(): Generator
+    {
+        $class = $this->documentClass();
+
+        foreach ($this->pathsByClass as $className => $path) {
+            yield $className => $this->loadDocument($path, $class);
+        }
+    }
+
     /**
      * @return TDocument|null
      */

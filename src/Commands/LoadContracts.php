@@ -64,9 +64,11 @@ class LoadContracts extends AbstractDataCommand
         $referencedMbeUuids = [];
 
         $this->withLazyReferenceHydration([$service, $missionBrokerService], function () use ($service, $missionBrokerService, $chainIndex, $overwrite, $io, $outDir, &$referencedMbeUuids): void {
-            foreach ($service->iterator() as $record) {
+            foreach ($service->iterateUncached() as $record) {
                 $this->processRecord($record, $chainIndex, $overwrite, $io, $outDir, $referencedMbeUuids);
             }
+
+            unset($record);
 
             $this->exportUnreferencedMBEs($missionBrokerService, $referencedMbeUuids, $io, $outDir);
         });
@@ -92,7 +94,7 @@ class LoadContracts extends AbstractDataCommand
         $required = [];
         $count = 0;
 
-        foreach ($service->iterator() as $record) {
+        foreach ($service->iterateUncached() as $record) {
             foreach ($record->getHandlers() as $handler) {
                 $entries = $this->allEntries($handler);
                 $count += count($entries);
@@ -201,18 +203,16 @@ class LoadContracts extends AbstractDataCommand
         SymfonyStyle $io,
         string $outDir,
     ): void {
-        $allEntries = iterator_to_array($service->iterator());
-
         $mbeChainIndex = [];
 
-        foreach ($allEntries as $className => $mbe) {
+        foreach ($service->iterateUncached() as $className => $mbe) {
             $uuid = $mbe->getUuid();
             if ($uuid !== '') {
                 $mbeChainIndex[strtolower($uuid)] = $className;
             }
         }
 
-        foreach ($allEntries as $mbe) {
+        foreach ($service->iterateUncached() as $mbe) {
             $uuid = strtolower($mbe->getUuid());
 
             if (isset($referencedMbeUuids[$uuid])) {
