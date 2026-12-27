@@ -12,12 +12,12 @@ final class WeaponSummaryModeTest extends ScDataTestCase
 {
     public function test_volt_parallax_uses_conditional_beam_range_but_defaults_to_rapid_fire(): void
     {
-        $ammo = $this->writeFile(
+        $ammoPath = $this->writeFile(
             'records/ammoparams/parallax.xml',
             '<AmmoParams.Parallax speed="600" lifetime="2" __type="AmmoParams" __ref="aaaaaaaa-0000-0000-0000-000000000001" />'
         );
 
-        $this->writeCacheFiles(uuidToPathMap: ['aaaaaaaa-0000-0000-0000-000000000001' => $ammo]);
+        $this->writeCacheFiles(uuidToPathMap: ['aaaaaaaa-0000-0000-0000-000000000001' => $ammoPath]);
         $this->initializeMinimalItemServices(['FireMode_Rapid' => '[AUTO]']);
 
         $path = $this->writeFile(
