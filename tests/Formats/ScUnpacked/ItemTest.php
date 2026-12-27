@@ -7,6 +7,7 @@ namespace Octfx\ScDataDumper\Tests\Formats\ScUnpacked;
 use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\Formats\ScUnpacked\Item;
 use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ItemTest extends ScDataTestCase
 {
@@ -693,5 +694,76 @@ final class ItemTest extends ScDataTestCase
         $result = (new Item($item))->toArray();
 
         self::assertSame(0.252, $result['stdItem']['Volume']);
+    }
+
+    #[DataProvider('advertisedRangeDescriptions')]
+    public function test_personal_weapon_exports_the_advertised_range_separately_from_beam_reach(string $description, ?float $range): void
+    {
+        $weapon = $this->exportBeamWeapon($description, 'WeaponPersonal');
+
+        self::assertArrayHasKey('AdvertisedRange', $weapon);
+        self::assertSame($range, $weapon['AdvertisedRange']);
+        self::assertSame(65.0, $weapon['EffectiveRange']);
+    }
+
+    public static function advertisedRangeDescriptions(): array
+    {
+        return [
+            'one distance' => ['Effective Range: 30 m', 30.0],
+            'unspaced unit' => ['Effective Range: 50m', 50.0],
+            'fractional distance' => ['Effective Range: 0.5 m', 0.5],
+            'distance span' => ["Effective Range: 15\u{2013}20 m", 20.0],
+            'several distances' => ['Effective Range: 15 m / 35 m', 35.0],
+            'charged distance is shorter' => ['Effective Range: 80 m / 10 m (Charged)', 80.0],
+            'charged distance is longer' => ['Effective Range: 10 m / 80 m (Charged)', 10.0],
+            'charged distance only' => ['Effective Range: 80 m (Charged)', 80.0],
+            'explicit uncharged qualifier' => ['Effective Range: 10 m (Uncharged) / 80 m (Charged)', 10.0],
+            'kilometers' => ['Effective Range: 2 km', 2000.0],
+            'thousands separator' => ['Effective Range: 1,200 m', 1200.0],
+            'open ended' => ['Effective Range: 150m+', 150.0],
+            'variable' => ['Effective Range: Variable (80m)', 80.0],
+            'different label' => ['Maximum Range: 65 m', null],
+            'unusable distance' => ['Effective Range: N/A', null],
+            'zero distance' => ['Effective Range: 0 m', null],
+        ];
+    }
+
+    public function test_vehicle_weapon_does_not_export_an_advertised_range(): void
+    {
+        $weapon = $this->exportBeamWeapon('Effective Range: 30 m', 'WeaponGun');
+
+        self::assertArrayNotHasKey('AdvertisedRange', $weapon);
+        self::assertSame(65.0, $weapon['EffectiveRange']);
+    }
+
+    private function exportBeamWeapon(string $description, string $weaponType): array
+    {
+        $this->writeCacheFiles();
+        $this->initializeMinimalItemServices(['test_weapon_description' => $description]);
+
+        $path = $this->writeFile('records/entities/scitem/test_beam_weapon.xml', sprintf(
+            <<<'XML'
+            <EntityClassDefinition.test_beam_weapon __type="EntityClassDefinition" __ref="11111111-1111-1111-1111-111111111111" __path="libs/foundry/records/entities/scitem/test_beam_weapon.xml">
+                <Components>
+                    <SAttachableComponentParams>
+                        <AttachDef Type="%s" SubType="Medium" Size="1">
+                            <Localization Name="Test Beam Weapon" Description="@test_weapon_description" />
+                        </AttachDef>
+                    </SAttachableComponentParams>
+                    <SCItemWeaponComponentParams>
+                        <fireActions>
+                            <SWeaponActionFireBeamParams name="Beam" fullDamageRange="65" zeroDamageRange="65" />
+                        </fireActions>
+                    </SCItemWeaponComponentParams>
+                </Components>
+            </EntityClassDefinition.test_beam_weapon>
+            XML,
+            $weaponType,
+        ));
+
+        $item = new EntityClassDefinition;
+        $item->load($path);
+
+        return (new Item($item))->toArray()['stdItem']['Weapon'];
     }
 }

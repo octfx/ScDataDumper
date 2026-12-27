@@ -205,6 +205,24 @@ class ItemDescriptionParser
         ];
     }
 
+    public static function parseAdvertisedRange(?string $rangeText): ?float
+    {
+        if ($rangeText === null) {
+            return null;
+        }
+
+        $parts = explode('/', str_replace(',', '', $rangeText));
+        $uncharged = array_filter($parts, static fn (string $part): bool => preg_match('/\bcharged\b/i', $part) !== 1);
+        preg_match_all('/(\d+(?:\.\d+)?)\s*(km)?/i', implode('/', $uncharged ?: $parts), $matches, PREG_SET_ORDER);
+
+        $range = 0.0;
+        foreach ($matches as $match) {
+            $range = max($range, (float) $match[1] * (isset($match[2]) ? 1000 : 1));
+        }
+
+        return $range > 0.0 ? $range : null;
+    }
+
     /**
      * Extract clean description text, removing data section
      *

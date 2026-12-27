@@ -188,7 +188,15 @@ final class Item extends BaseFormat
             $data['stdItem']['ResourceNetwork']['Usage']['Coolant']['Minimum'] = 0;
         }
 
-        return $this->removeNullValues($data);
+        $data = $this->removeNullValues($data);
+
+        if (($data['type'] ?? null) === 'WeaponPersonal' && isset($data['stdItem']['Weapon'])) {
+            $data['stdItem']['Weapon']['AdvertisedRange'] = ItemDescriptionParser::parseAdvertisedRange(
+                $descriptionData['data']['Effective Range'] ?? null
+            );
+        }
+
+        return $data;
     }
 
     /**
