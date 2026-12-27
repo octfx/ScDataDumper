@@ -434,14 +434,21 @@ abstract class AbstractWeapon extends BaseFormat
             return null;
         }
 
-        return match ($firstAction->nodeName) {
-            'SWeaponActionFireBeamParams' => (float) ($firstAction->get('@fullDamageRange') ?? 0) ?: null,
-            'SWeaponActionFireHealingBeamParams' => (float) ($firstAction->get('@maxDistance') ?? 0) ?: null,
-            'SWeaponActionFireSalvageRepairParams' => (float) ($firstAction->get('rangeParams@maxBeamDistance') ?? 0) ?: null,
-            'SWeaponActionGatheringBeamParams' => (float) ($firstAction->get('@maximumDistance') ?? 0) ?: null,
-            'SWeaponActionFireTractorBeamParams' => (float) ($firstAction->get('@maxDistance') ?? 0) ?: null,
-            default => null,
-        };
+        foreach ($this->expandFireAction($firstAction) as [$action]) {
+            $range = (float) match ($action->nodeName) {
+                'SWeaponActionFireBeamParams' => $action->get('@fullDamageRange'),
+                'SWeaponActionFireHealingBeamParams', 'SWeaponActionFireTractorBeamParams' => $action->get('@maxDistance'),
+                'SWeaponActionFireSalvageRepairParams' => $action->get('rangeParams@maxBeamDistance'),
+                'SWeaponActionGatheringBeamParams' => $action->get('@maximumDistance'),
+                default => null,
+            };
+
+            if ($range !== 0.0) {
+                return $range;
+            }
+        }
+
+        return null;
     }
 
     private function buildMagazine(): array

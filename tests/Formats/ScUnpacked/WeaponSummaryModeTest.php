@@ -10,9 +10,14 @@ use Octfx\ScDataDumper\Tests\Fixtures\ScDataTestCase;
 
 final class WeaponSummaryModeTest extends ScDataTestCase
 {
-    public function test_volt_parallax_summary_uses_default_after_conditional_beam(): void
+    public function test_volt_parallax_uses_conditional_beam_range_but_defaults_to_rapid_fire(): void
     {
-        $this->writeCacheFiles();
+        $ammo = $this->writeFile(
+            'records/ammoparams/parallax.xml',
+            '<AmmoParams.Parallax speed="600" lifetime="2" __type="AmmoParams" __ref="aaaaaaaa-0000-0000-0000-000000000001" />'
+        );
+
+        $this->writeCacheFiles(uuidToPathMap: ['aaaaaaaa-0000-0000-0000-000000000001' => $ammo]);
         $this->initializeMinimalItemServices(['FireMode_Rapid' => '[AUTO]']);
 
         $path = $this->writeFile(
@@ -23,6 +28,7 @@ final class WeaponSummaryModeTest extends ScDataTestCase
                     <SAttachableComponentParams>
                         <AttachDef Type="WeaponPersonal" SubType="Medium" Size="2" />
                     </SAttachableComponentParams>
+                    <SAmmoContainerComponentParams ammoParamsRecord="aaaaaaaa-0000-0000-0000-000000000001" />
                     <SCItemWeaponComponentParams>
                         <fireActions>
                             <SWeaponActionDynamicConditionParams name="RapidBeam">
@@ -34,7 +40,7 @@ final class WeaponSummaryModeTest extends ScDataTestCase
                                             </SWeaponConditionHeatLevel>
                                         </condition>
                                         <weaponAction>
-                                            <SWeaponActionFireBeamParams name="Beam" heatPerSecond="17">
+                                            <SWeaponActionFireBeamParams name="Beam" heatPerSecond="17" fullDamageRange="65" zeroDamageRange="65">
                                                 <damagePerSecond>
                                                     <DamageInfo DamageEnergy="210" DamageDistortion="50" />
                                                 </damagePerSecond>
@@ -72,6 +78,7 @@ final class WeaponSummaryModeTest extends ScDataTestCase
         self::assertSame(3.5, $result['Modes'][1]['HeatPerShot']);
         self::assertSame(600.0, $result['RateOfFire']);
         self::assertSame('Rapid', $result['FireMode']);
+        self::assertSame(65.0, $result['EffectiveRange']);
         self::assertSame(0.4, $result['Spread']['Decay']);
     }
 }
