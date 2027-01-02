@@ -6,6 +6,7 @@ namespace Octfx\ScDataDumper\Tests\Services\Vehicle;
 
 use Illuminate\Support\Collection;
 use Octfx\ScDataDumper\Services\Vehicle\CargoGridResolver;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class CargoGridResolverTest extends TestCase
@@ -61,6 +62,34 @@ final class CargoGridResolverTest extends TestCase
 
         $this->assertSame(['x' => 1.0, 'y' => 1.0, 'z' => 1.0], $limits['MinSize']);
         $this->assertSame(['x' => 3.0, 'y' => 3.0, 'z' => 3.0], $limits['MaxSize']);
+    }
+
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_takes_both_maximums_from_the_grid_with_the_largest_box(bool $reverse): void
+    {
+        $grids = [
+            ['MaxSize' => ['x' => 5.0, 'y' => 5.0, 'z' => 2.5], 'MaxScuBox' => 16],
+            ['MaxSize' => ['x' => 2.5, 'y' => 7.5, 'z' => 2.5], 'MaxScuBox' => 24],
+        ];
+
+        $limits = (new CargoGridResolver)->calculateCargoGridSizeLimits(collect($reverse ? array_reverse($grids) : $grids));
+
+        self::assertSame(['x' => 2.5, 'y' => 7.5, 'z' => 2.5], $limits['MaxSize']);
+        self::assertSame(24, $limits['MaxScuBox']);
+    }
+
+    public function test_prefers_the_larger_maximum_volume_when_box_sizes_tie(): void
+    {
+        $grids = collect([
+            ['MaxSize' => ['x' => 2.5, 'y' => 5.0, 'z' => 2.5], 'MaxScuBox' => 16],
+            ['MaxSize' => ['x' => 5.0, 'y' => 5.0, 'z' => 2.5], 'MaxScuBox' => 16],
+        ]);
+
+        $limits = (new CargoGridResolver)->calculateCargoGridSizeLimits($grids);
+
+        self::assertSame(['x' => 5.0, 'y' => 5.0, 'z' => 2.5], $limits['MaxSize']);
+        self::assertSame(16, $limits['MaxScuBox']);
     }
 
     public function test_returns_nulls_when_no_grid_has_sizes(): void

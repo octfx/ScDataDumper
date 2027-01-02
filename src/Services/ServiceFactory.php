@@ -13,7 +13,6 @@ final class ServiceFactory
         'ItemClassifierService',
         'ContractLocationResolver',
         'MissionLocationStarmapResolver',
-        'DataOverrideService',
     ];
 
     private static bool $initialized = false;
@@ -236,7 +235,7 @@ final class ServiceFactory
             'LoadoutFileService' => new LoadoutFileService(self::$activeScDataPath),
             'ContractLocationResolver' => new ContractLocationResolver,
             'MissionLocationStarmapResolver' => new MissionLocationStarmapResolver,
-            'DataOverrideService' => new DataOverrideService,
+            'DataOverrideService' => new DataOverrideService(self::$activeScDataPath),
             'ShipPoolResolver' => new ShipPoolResolver(self::$activeScDataPath),
             default => throw new RuntimeException('Unknown service: '.$serviceName),
         };

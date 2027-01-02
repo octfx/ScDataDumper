@@ -4,6 +4,7 @@ namespace Octfx\ScDataDumper\Services\Vehicle;
 
 use Illuminate\Support\Collection;
 use Octfx\ScDataDumper\Helper\VehicleWrapper;
+use Octfx\ScDataDumper\Services\ServiceFactory;
 use Octfx\ScDataDumper\Services\Vehicle\CargoGridStrategies\BaseClassCargoStrategy;
 use Octfx\ScDataDumper\Services\Vehicle\CargoGridStrategies\ConventionBasedCargoStrategy;
 use Octfx\ScDataDumper\Services\Vehicle\CargoGridStrategies\FallbackCargoStrategy;
@@ -12,6 +13,7 @@ use Octfx\ScDataDumper\Services\Vehicle\CargoGridStrategies\PrefixBasedCargoStra
 use Octfx\ScDataDumper\Services\Vehicle\CargoGridStrategies\ResourceContainerCargoStrategy;
 use Octfx\ScDataDumper\Services\Vehicle\CargoGridStrategies\VehicleComponentCargoStrategy;
 use Octfx\ScDataDumper\ValueObjects\CargoGridResult;
+use Octfx\ScDataDumper\ValueObjects\ScuBox;
 
 final class CargoGridResolver
 {
@@ -46,6 +48,9 @@ final class CargoGridResolver
 
         $this->finalizeCargo($result);
 
+        $overrides = ServiceFactory::getDataOverrideService();
+        $result->grids = $result->grids->map(static fn (array $grid): array => ScuBox::withGridLimits($grid, $overrides));
+
         return $result;
     }
 
@@ -68,46 +73,47 @@ final class CargoGridResolver
         $result->grids = $result->grids->merge($fallbackGrids);
     }
 
-    /**
-     * Calculate cargo grid size limits from a collection of cargo grids
-     *
-     * Finds the minimum and maximum cargo box sizes across all grids.
-     *
-     * @param  Collection  $cargoGrids  Collection of cargo grid arrays
-     * @return array{MinSize: array|null, MaxSize: array|null}
-     */
     public function calculateCargoGridSizeLimits(Collection $cargoGrids): array
     {
-        $size = static function (array $grid, string $key): ?array {
-            foreach ([$key, strtolower($key)] as $k) {
-                $value = $grid[$k] ?? null;
-                if (is_array($value) && isset($value['x'], $value['y'], $value['z'])) {
-                    return ['x' => $value['x'], 'y' => $value['y'], 'z' => $value['z']];
-                }
+        $minSize = null;
+        $minVolume = null;
+        $minScuBox = null;
+        $maxSize = null;
+        $maxRank = null;
+        $maxScuBox = null;
 
-                if (is_array($value) && isset($value['X'], $value['Y'], $value['Z'])) {
-                    return ['x' => $value['X'], 'y' => $value['Y'], 'z' => $value['Z']];
+        foreach ($cargoGrids as $grid) {
+            $min = ScuBox::dimensions($grid['MinSize'] ?? $grid['minsize'] ?? null);
+
+            if ($min !== null) {
+                $volume = array_product($min);
+
+                if ($minVolume === null || $volume < $minVolume) {
+                    $minSize = $min;
+                    $minVolume = $volume;
+                    $minScuBox = $grid['MinScuBox'] ?? null;
                 }
             }
 
-            return null;
-        };
+            $max = ScuBox::dimensions($grid['MaxSize'] ?? $grid['maxsize'] ?? null);
 
-        $minVolumeGrid = $cargoGrids
-            ->map(fn ($grid) => ['grid' => $grid, 'size' => $size((array) $grid, 'MinSize')])
-            ->filter(fn ($entry) => $entry['size'] !== null)
-            ->sortBy(fn ($entry) => $entry['size']['x'] * $entry['size']['y'] * $entry['size']['z'])
-            ->first()['size'] ?? null;
+            if ($max !== null) {
+                $box = $grid['MaxScuBox'] ?? null;
+                $rank = [$box ?? 0, array_product($max)];
 
-        $maxVolumeGrid = $cargoGrids
-            ->map(fn ($grid) => ['grid' => $grid, 'size' => $size((array) $grid, 'MaxSize')])
-            ->filter(fn ($entry) => $entry['size'] !== null)
-            ->sortByDesc(fn ($entry) => $entry['size']['x'] * $entry['size']['y'] * $entry['size']['z'])
-            ->first()['size'] ?? null;
+                if ($maxRank === null || $rank > $maxRank) {
+                    $maxSize = $max;
+                    $maxRank = $rank;
+                    $maxScuBox = $box;
+                }
+            }
+        }
 
         return [
-            'MinSize' => $minVolumeGrid,
-            'MaxSize' => $maxVolumeGrid,
+            'MinSize' => $minSize,
+            'MinScuBox' => $minScuBox,
+            'MaxSize' => $maxSize,
+            'MaxScuBox' => $maxScuBox,
         ];
     }
 }

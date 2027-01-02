@@ -20,6 +20,10 @@ final class DataOverrideService
 
     private static ?string $vehiclesPath = null;
 
+    private ?array $cargoGrids = null;
+
+    public function __construct(private readonly string $scDataPath) {}
+
     public static function useItemsPath(?string $path): void
     {
         self::$itemsPath = $path;
@@ -45,6 +49,14 @@ final class DataOverrideService
         return self::$items[$uuid] ?? self::$vehicles[$uuid] ?? [];
     }
 
+    public function cargoGridRule(string $uuid): array
+    {
+        $this->cargoGrids ??= $this->readFile('wiki_cargo_grids.json');
+        $rule = $this->cargoGrids[strtolower($uuid)] ?? null;
+
+        return is_array($rule) ? $rule : [];
+    }
+
     private function load(): void
     {
         if (self::$loaded) {
@@ -62,6 +74,7 @@ final class DataOverrideService
         $path = match ($name) {
             'wiki_items.json' => self::$itemsPath,
             'wiki_vehicles.json' => self::$vehiclesPath,
+            'wiki_cargo_grids.json' => $this->scDataPath.'/'.$name,
             default => null,
         } ?? dirname(__DIR__, 2).'/import/'.$name;
 

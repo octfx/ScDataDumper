@@ -3,6 +3,8 @@
 namespace Octfx\ScDataDumper\Formats\ScUnpacked;
 
 use Octfx\ScDataDumper\Formats\BaseFormat;
+use Octfx\ScDataDumper\Services\ServiceFactory;
+use Octfx\ScDataDumper\ValueObjects\ScuBox;
 
 final class InventoryContainer extends BaseFormat
 {
@@ -15,8 +17,7 @@ final class InventoryContainer extends BaseFormat
         }
 
         $container = $this->item?->getInventoryContainer();
-
-        return $this->transformArrayKeysToPascalCase([
+        $grid = [
             'SCU' => $container?->getSCU(),
             'Unit' => $container?->getScuConversionUnit(),
             'UnitName' => $container?->getCapacityName(),
@@ -27,7 +28,9 @@ final class InventoryContainer extends BaseFormat
             'IsExternalContainer' => $container?->isExternalContainer(),
             'IsClosedContainer' => $container?->isClosedContainer(),
             'UUID' => $container?->getUuid(),
-        ]);
+        ];
+
+        return $this->transformArrayKeysToPascalCase(ScuBox::withGridLimits($grid, ServiceFactory::getDataOverrideService()));
     }
 
     public function canTransform(): bool

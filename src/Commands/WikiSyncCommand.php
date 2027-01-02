@@ -28,6 +28,7 @@ class WikiSyncCommand extends Command
     private const array TABLE_PAGES = [
         'items' => 'Star_Citizen_Wiki:SCWAPI/items',
         'vehicles' => 'Star_Citizen_Wiki:SCWAPI/vehicles',
+        'cargo_grids' => 'Star_Citizen_Wiki:SCWAPI/cargo_grids',
     ];
 
     private const string USER_AGENT = 'ScDataDumper/wiki-sync (+https://star-citizen.wiki)';
@@ -62,24 +63,85 @@ class WikiSyncCommand extends Command
         }
         $validCodes = array_keys($manufacturers);
 
-        foreach (self::TABLE_PAGES as $name => $page) {
-            $this->syncTable($name, $page, $importDir, $validCodes, $io);
+        if (array_any(self::TABLE_PAGES, fn($page, $name) => $this->syncTable($name, $page, $importDir, $validCodes, $io) !== Command::SUCCESS)) {
+            return Command::FAILURE;
         }
 
         return Command::SUCCESS;
     }
 
-    private function syncTable(string $name, string $page, string $importDir, array $validCodes, SymfonyStyle $io): void
+    private function writeCargoGridOverrides(array $rows, string $page, string $path, SymfonyStyle $io): int
     {
-        $wikitext = $this->fetchPageContent($page);
-        if ($wikitext === null) {
-            $io->warning(sprintf('Page not found, writing empty overrides: %s', $page));
-            $this->writeJson($importDir.'/wiki_'.$name.'.json', []);
+        if (! isset($rows[0]['UUID'], $rows[0]['Expected Max Size (m)'], $rows[0]['Override Max Size (m)'])) {
+            $io->error(sprintf('Could not read the cargo grid overrides table: %s', $page));
 
-            return;
+            return Command::FAILURE;
+        }
+
+        $records = [];
+
+        foreach ($rows as $row) {
+            $uuid = strtolower($row['UUID']);
+            $expected = $row['Expected Max Size (m)'];
+            $override = $row['Override Max Size (m)'];
+
+            if ($uuid === '' && $expected === '' && $override === '') {
+                continue;
+            }
+
+            $expectedSize = $this->parseCargoGridSize($expected);
+            $overrideSize = $this->parseCargoGridSize($override);
+
+            if (! Str::isUuid($uuid) || isset($records[$uuid]) || $expectedSize === null || $overrideSize === null) {
+                $io->error(sprintf('Invalid or duplicate cargo grid override for UUID "%s"', $uuid));
+
+                return Command::FAILURE;
+            }
+
+            $records[$uuid] = ['expected_max_size' => $expectedSize, 'override_max_size' => $overrideSize];
+        }
+
+        $this->writeJson($path, $records);
+        $io->text(sprintf('  cargo grids: %d record(s)', count($records)));
+
+        return Command::SUCCESS;
+    }
+
+    private function parseCargoGridSize(string $value): ?array
+    {
+        $parts = array_map('trim', explode(',', $value));
+
+        if (count($parts) !== 3 || ! array_all($parts, static fn (string $part): bool => is_numeric($part) && is_finite((float) $part) && (float) $part > 0)) {
+            return null;
+        }
+
+        return ['x' => (float) $parts[0], 'y' => (float) $parts[1], 'z' => (float) $parts[2]];
+    }
+
+    private function syncTable(string $name, string $page, string $importDir, array $validCodes, SymfonyStyle $io): int
+    {
+        $path = $importDir.'/wiki_'.$name.'.json';
+        $wikitext = $this->fetchPageContent($page);
+
+        if ($wikitext === null) {
+            if ($name === 'cargo_grids') {
+                $io->error(sprintf('Could not fetch cargo grid overrides: %s', $page));
+
+                return Command::FAILURE;
+            }
+
+            $io->warning(sprintf('Page not found, writing empty overrides: %s', $page));
+            $this->writeJson($path, []);
+
+            return Command::SUCCESS;
         }
 
         $rows = WikiTableParser::parseTable($wikitext);
+
+        if ($name === 'cargo_grids') {
+            return $this->writeCargoGridOverrides($rows, $page, $path, $io);
+        }
+
         $records = [];
         $duplicates = 0;
         $badCodes = 0;
@@ -116,8 +178,10 @@ class WikiSyncCommand extends Command
             $io->warning(sprintf('%s: %d row(s) reference unknown manufacturer codes -- check against Module:Manufacturers/data.json', $name, $badCodes));
         }
 
-        $this->writeJson($importDir.'/wiki_'.$name.'.json', $records);
+        $this->writeJson($path, $records);
         $io->text(sprintf('  %s: %d record(s)%s', $name, count($records), $duplicates ? ", {$duplicates} duplicate(s)" : ''));
+
+        return Command::SUCCESS;
     }
 
     /**
@@ -152,7 +216,7 @@ class WikiSyncCommand extends Command
         return $data;
     }
 
-    private function fetchPageContent(string $page): ?string
+    protected function fetchPageContent(string $page): ?string
     {
         $url = sprintf(
             '%s?action=query&prop=revisions&titles=%s&rvprop=content&rvslots=main&format=json&formatversion=2',

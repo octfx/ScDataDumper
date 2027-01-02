@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Octfx\ScDataDumper\Tests\Formats\ScUnpacked;
 
 use JsonException;
+use Octfx\ScDataDumper\DocumentTypes\EntityClassDefinition;
 use Octfx\ScDataDumper\DocumentTypes\Vehicle;
 use Octfx\ScDataDumper\DocumentTypes\VehicleDefinition;
+use Octfx\ScDataDumper\Formats\ScUnpacked\InventoryContainer;
 use Octfx\ScDataDumper\Formats\ScUnpacked\Ship;
 use Octfx\ScDataDumper\Helper\VehicleWrapper;
 use Octfx\ScDataDumper\Services\InventoryContainerService;
@@ -853,6 +855,72 @@ final class ShipIntegrationTest extends ScDataTestCase
         self::assertSame(18.0, $result['CargoGrids'][0]['SCU']);
     }
 
+    #[TestWith([['x' => 1.25, 'y' => 1.25, 'z' => 1.25], true, ['X' => 2.5, 'Y' => 10, 'Z' => 2.5], 32])]
+    #[TestWith([['x' => 2.5, 'y' => 7.5, 'z' => 2.5], true, ['X' => 2.5, 'Y' => 7.5, 'Z' => 2.5], 24])]
+    #[TestWith([['x' => 1.25, 'y' => 1.25, 'z' => 1.25], false, ['X' => 1.25, 'Y' => 1.25, 'Z' => 1.25], 1])]
+    public function test_ship_and_grid_item_export_the_same_cargo_grid_limits(
+        array $gameMaximum,
+        bool $hasRule,
+        array $effectiveMaximum,
+        int $maxScuBox,
+    ): void {
+        $uuid = '54e1e16b-4c06-43d5-b957-8ccd42d3c851';
+        $gridPath = $this->writeInventoryContainerFile(
+            reference: $uuid,
+            dimensions: ['x' => 5.0, 'y' => 22.5, 'z' => 2.5],
+            maxSize: $gameMaximum,
+        );
+
+        if ($hasRule) {
+            $this->writeFile('wiki_cargo_grids.json', json_encode([
+                $uuid => [
+                    'expected_max_size' => ['x' => 1.25, 'y' => 1.25, 'z' => 1.25],
+                    'override_max_size' => ['x' => 2.5, 'y' => 10, 'z' => 2.5],
+                ],
+            ], JSON_THROW_ON_ERROR));
+        }
+
+        $this->writeCacheFilesWithInventoryContainers($this->writeManufacturerFile(), [
+            'TEST_CARGO_GRID' => ['uuid' => $uuid, 'path' => $gridPath],
+        ]);
+
+        $this->configureServiceFactory();
+
+        $entity = new VehicleDefinition;
+
+        $entity->load($this->writeVehicleEntityFile());
+
+        $vehicle = new Vehicle;
+
+        $vehicle->load($this->writeVehicleImplementationFile());
+
+        $item = new EntityClassDefinition;
+
+        $item->load($this->writeFile('records/entity/grid_item.xml', <<<XML
+            <EntityClassDefinition.GRID_ITEM __ref="grid-item-uuid">
+                <Components>
+                    <SCItemInventoryContainerComponentParams containerParams="{$uuid}" />
+                </Components>
+            </EntityClassDefinition.GRID_ITEM>
+            XML));
+
+        $loadout = $this->makeCargoGridLoadout($uuid);
+        $loadout[] = ['portName' => 'hardpoint_cargogrid_second'] + $loadout[0];
+        $ship = new Ship(new VehicleWrapper($vehicle, $entity, $loadout))->toArray();
+        $itemGrid = new InventoryContainer($item)->toArray();
+
+        self::assertSame(288.0, $ship['Cargo']);
+        self::assertCount(2, $ship['CargoGrids']);
+
+        foreach ([...$ship['CargoGrids'], $itemGrid, $ship['CargoSizeLimits']] as $limits) {
+            self::assertEquals($effectiveMaximum, $limits['MaxSize']);
+            self::assertSame($maxScuBox, $limits['MaxScuBox']);
+            self::assertSame(1, $limits['MinScuBox']);
+        }
+
+        self::assertSame($gameMaximum, $item->getInventoryContainer()?->getMaxPermittedItemSize());
+    }
+
     /**
      * @throws JsonException
      */
@@ -1231,7 +1299,8 @@ final class ShipIntegrationTest extends ScDataTestCase
         string $fileName = 'cargo_grid.xml',
         string $className = 'TEST_CARGO_GRID',
         string $reference = 'cargo-grid-container-uuid',
-        array $dimensions = ['x' => 3.75, 'y' => 2.5, 'z' => 3.75]
+        array $dimensions = ['x' => 3.75, 'y' => 2.5, 'z' => 3.75],
+        array $maxSize = ['x' => 2.5, 'y' => 2.5, 'z' => 2.5],
     ): string {
         $normalizedPath = sprintf('libs/foundry/records/inventorycontainers/%s', $fileName);
 
@@ -1243,7 +1312,7 @@ final class ShipIntegrationTest extends ScDataTestCase
                 <inventoryType>
                     <InventoryOpenContainerType isExternalContainer="0">
                         <minPermittedItemSize x="1.25" y="1.25" z="1.25" />
-                        <maxPermittedItemSize x="2.5" y="2.5" z="2.5" />
+                        <maxPermittedItemSize x="{$maxSize['x']}" y="{$maxSize['y']}" z="{$maxSize['z']}" />
                     </InventoryOpenContainerType>
                 </inventoryType>
             </InventoryContainer.{$className}>
@@ -1350,7 +1419,7 @@ final class ShipIntegrationTest extends ScDataTestCase
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function makeCargoGridLoadout(): array
+    private function makeCargoGridLoadout(string $uuid = 'cargo-grid-container-uuid'): array
     {
         return [[
             'portName' => 'hardpoint_cargogrid_main',
@@ -1365,7 +1434,7 @@ final class ShipIntegrationTest extends ScDataTestCase
                         ],
                     ],
                     'SCItemInventoryContainerComponentParams' => [
-                        'containerParams' => 'cargo-grid-container-uuid',
+                        'containerParams' => $uuid,
                     ],
                 ],
             ],
